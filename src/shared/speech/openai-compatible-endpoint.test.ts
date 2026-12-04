@@ -1,5 +1,41 @@
 import { describe, expect, it } from 'vitest'
-import { isSameOpenAiCompatibleEndpoint } from './openai-compatible-endpoint'
+import {
+  isSameOpenAiCompatibleEndpoint,
+  openAiCompatibleSpeechUrl,
+  openAiCompatibleTranscriptionUrl
+} from './openai-compatible-endpoint'
+
+describe('openAiCompatibleSpeechUrl', () => {
+  it('appends the speech path to a base URL', () => {
+    expect(openAiCompatibleSpeechUrl('http://127.0.0.1:8080')).toBe(
+      'http://127.0.0.1:8080/audio/speech'
+    )
+    expect(openAiCompatibleSpeechUrl('https://api.openai.com/v1/')).toBe(
+      'https://api.openai.com/v1/audio/speech'
+    )
+  })
+
+  it('accepts a base that already ends in the speech path', () => {
+    expect(openAiCompatibleSpeechUrl('https://api.openai.com/v1/audio/speech')).toBe(
+      'https://api.openai.com/v1/audio/speech'
+    )
+  })
+
+  it('shares the transcription validation', () => {
+    expect(() => openAiCompatibleSpeechUrl('api.openai.com/v1')).toThrow(
+      'Enter a full base URL, such as https://api.groq.com/openai/v1'
+    )
+    expect(() => openAiCompatibleSpeechUrl('https://user:key@api.openai.com/v1')).toThrow(
+      'Put the key in the API Key field, not in the base URL'
+    )
+  })
+
+  it('keeps transcription and speech on separate paths', () => {
+    expect(openAiCompatibleTranscriptionUrl('https://api.openai.com/v1')).toBe(
+      'https://api.openai.com/v1/audio/transcriptions'
+    )
+  })
+})
 
 describe('isSameOpenAiCompatibleEndpoint', () => {
   const saved = 'https://api.groq.com/openai/v1'

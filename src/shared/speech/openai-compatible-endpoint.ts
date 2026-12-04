@@ -1,7 +1,8 @@
 const TRANSCRIPTION_PATH = '/audio/transcriptions'
+const SPEECH_PATH = '/audio/speech'
 
-/** Accepts a base like `https://api.groq.com/openai/v1` or the full transcriptions URL. */
-export function openAiCompatibleTranscriptionUrl(baseUrl: string): string {
+/** The validated, slash-normalized path an OpenAI-compatible suffix hangs off. */
+function endpointBase(baseUrl: string): { url: URL; path: string } {
   let url: URL
   try {
     url = new URL(baseUrl.trim())
@@ -21,9 +22,23 @@ export function openAiCompatibleTranscriptionUrl(baseUrl: string): string {
   while (end > 0 && pathname[end - 1] === '/') {
     end--
   }
-  const path = pathname.slice(0, end)
-  url.pathname = path.endsWith(TRANSCRIPTION_PATH) ? path : `${path}${TRANSCRIPTION_PATH}`
+  return { url, path: pathname.slice(0, end) }
+}
+
+function withSuffix(baseUrl: string, suffix: string): string {
+  const { url, path } = endpointBase(baseUrl)
+  url.pathname = path.endsWith(suffix) ? path : `${path}${suffix}`
   return url.toString()
+}
+
+/** Accepts a base like `https://api.groq.com/openai/v1` or the full transcriptions URL. */
+export function openAiCompatibleTranscriptionUrl(baseUrl: string): string {
+  return withSuffix(baseUrl, TRANSCRIPTION_PATH)
+}
+
+/** Same base URL rules, for the speech endpoint a spoken reply is requested from. */
+export function openAiCompatibleSpeechUrl(baseUrl: string): string {
+  return withSuffix(baseUrl, SPEECH_PATH)
 }
 
 /** Whether a saved key may be reused: both base URLs must reach the same valid endpoint. */

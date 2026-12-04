@@ -1,0 +1,83 @@
+import { openAiCompatibleSpeechUrl } from '../../shared/speech/openai-compatible-endpoint'
+import type { SpeechAudio } from '../../shared/speech/speech-types'
+import { getMainHttpClient } from '../network/http-client'
+import { sanitizeOpenAiTranscriptionErrorMessage } from './openai-transcription-client'
+
+const SPEECH_TIMEOUT_MS = 30_000
+
+/** A spoken reply comes back as audio, not JSON, so it must stay well under a renderer-safe payload. */
+export const MAX_SPEECH_AUDIO_BYTES = 20 * 1024 * 1024
+
+export type SpeechSynthProvider = {
+  baseUrl: string
+  model: string
+  /** Empty lets the provider use its own default voice. */
+  voice: string
+  apiKey: string
+}
+
+function providerErrorMessage(data: unknown): string | undefined {
+  if (typeof data !== 'object' || data === null || !('error' in data)) {
+    return undefined
+  }
+  const error: unknown = data.error
+  if (typeof error !== 'object' || error === null || !('message' in error)) {
+    return undefined
+  }
+  return typeof error.message === 'string' ? error.message : undefined
+}
+
+async function readErrorBody(response: Response, apiKey: string): Promise<string | undefined> {
+  const data: unknown = await response.json().catch(() => null)
+  const message = providerErrorMessage(data)
+  return message === undefined
+    ? undefined
+    : sanitizeOpenAiTranscriptionErrorMessage(message, apiKey)
+}
+
+/** One `POST /audio/speech` for a reply's speakable text; throws a message safe to show. */
+export async function synthesizeSpeech(
+  provider: SpeechSynthProvider,
+  text: string
+): Promise<SpeechAudio> {
+  if (!text.trim()) {
+    throw new Error('There is no speakable text in this reply')
+  }
+
+  const body: { model: string; input: string; voice?: string } = {
+    model: provider.model,
+    input: text
+  }
+  if (provider.voice) {
+    body.voice = provider.voice
+  }
+
+  const url = openAiCompatibleSpeechUrl(provider.baseUrl)
+  const response = await getMainHttpClient().fetch(url, {
+    method: 'POST',
+    // Bearer auth only: keep the provider's cookies out of the shared desktop session.
+    credentials: 'omit',
+    signal: AbortSignal.timeout(SPEECH_TIMEOUT_MS),
+    headers: provider.apiKey
+      ? { 'Content-Type': 'application/json', Authorization: `Bearer ${provider.apiKey}` }
+      : { 'Content-Type': 'application/json' },
+    body: JSON.stringify(body)
+  })
+
+  if (!response.ok) {
+    const message = await readErrorBody(response, provider.apiKey)
+    throw new Error(`Speech synthesis failed: ${message ?? response.statusText}`)
+  }
+
+  const bytes = new Uint8Array(await response.arrayBuffer())
+  if (bytes.byteLength === 0) {
+    throw new Error('Speech synthesis returned no audio')
+  }
+  if (bytes.byteLength > MAX_SPEECH_AUDIO_BYTES) {
+    throw new Error('Speech synthesis returned audio that is too large to play')
+  }
+  return {
+    data: bytes.buffer,
+    mimeType: (response.headers.get('content-type') ?? 'audio/wav').split(';')[0].trim()
+  }
+}

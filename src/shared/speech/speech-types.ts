@@ -60,6 +60,8 @@ export type OpenAiCompatibleSpeechProvider = {
   model: string
   /** Empty for servers that take no key. */
   apiKey: string
+  /** Voice for spoken replies; empty when the provider has no speech endpoint or picks its own. */
+  voice?: string
 }
 
 export type OpenAiCompatibleSpeechProviderSummary = Omit<
@@ -70,6 +72,12 @@ export type OpenAiCompatibleSpeechProviderSummary = Omit<
 }
 
 export type SpeechModelStatus = 'not-downloaded' | 'downloading' | 'extracting' | 'ready' | 'error'
+
+export type SpeechAudio = {
+  /** Plain ArrayBuffer: a Blob built from it crosses contextBridge, a Uint8Array view does not. */
+  data: ArrayBuffer
+  mimeType: string
+}
 
 export type SpeechModelState = {
   id: string
@@ -146,6 +154,8 @@ export type VoiceSettings = {
   aiCleanupInstructions?: string
   /** Said to take back what came just before it; only AI cleanup acts on it. Absent = "scratch that". */
   dictationCorrectionWord?: string
+  /** Speaks each new final bot reply in the native chat. Absent = off. */
+  readRepliesAloud?: boolean
 }
 
 /** Where a dictation goes: an engine in the desktop's own process takes repoTerms, a host resolves worktreeId itself. */
