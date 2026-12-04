@@ -20,6 +20,7 @@ import {
   readPersistedHttp1CompatibilityMode
 } from './network-compatibility/http1-compatibility-profile-state'
 import { declineBackgroundClientCertificates } from './network-compatibility/background-client-certificate-guard'
+import { currentOrcaPaths, isRealSetupProfile, type OrcaPaths } from '../persistence/orca-home'
 
 const DEV_PARENT_SHUTDOWN_GRACE_MS = 3000
 const HTTP1_COMPATIBILITY_ENV_VAR = 'ORCA_DISABLE_HTTP2'
@@ -252,10 +253,14 @@ export function configureOrcaUserDataPathEnv(): void {
   stampRuntimeSourceEnv(process.env, null)
 }
 
-export function shouldInstallManagedHooks(isDev: boolean): boolean {
+export function shouldInstallManagedHooks(
+  isDev: boolean,
+  paths: OrcaPaths = currentOrcaPaths()
+): boolean {
   void isDev
   // Codex hooks now target Orca-owned homes; retain installation until every agent has its own seam.
-  return true
+  // The scripts are user-wide and the real agents read them, so an isolated profile installs none.
+  return isRealSetupProfile(paths)
 }
 
 export function installDevParentDisconnectQuit(isDev: boolean): void {
