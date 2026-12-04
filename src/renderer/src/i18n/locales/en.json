@@ -22976,6 +22976,10 @@
         "title": "Orca refused this browser",
         "retry": "Try again"
       }
+    },
+    "spokenReply": {
+      "unavailable": "Spoken replies need the desktop app",
+      "failed": "The reply could not be spoken"
     }
   },
   "components": {
@@ -25509,6 +25513,11 @@
         "seconds": "{{seconds}}s",
         "minutesSeconds": "{{minutes}}m {{seconds}}s",
         "hoursMinutesSeconds": "{{hours}}h {{minutes}}m {{seconds}}s"
+      },
+      "speakReply": {
+        "failed": "The reply could not be spoken",
+        "stop": "Stop reading aloud",
+        "play": "Read this reply aloud"
       }
     },
     "tab": {
@@ -25983,7 +25992,9 @@
           "rowMissing": "Add a base URL and model before selecting the OpenAI-compatible model.",
           "edit": "Edit",
           "removeLabel": "Remove OpenAI-compatible provider",
-          "setUp": "Set up"
+          "setUp": "Set up",
+          "voice": "Spoken replies voice",
+          "voicePlaceholder": "Provider default"
         },
         "input": {
           "title": "Input",
@@ -26149,7 +26160,13 @@
           "correctionWordDescription": "Say it to take back what you just said: “at four, {{word}}, at five”.",
           "correctionWordOff": "None"
         },
-        "localOnlyNotice": "Dictate in any pane on this computer. {{host}} keeps its own settings."
+        "localOnlyNotice": "Dictate in any pane on this computer. {{host}} keeps its own settings.",
+        "readAloud": {
+          "title": "Spoken replies",
+          "description": "Reads bot replies out loud in the native chat, using the OpenAI-compatible provider above.",
+          "toggle": "Read replies aloud",
+          "toggleDescription": "Skips code blocks, tables and markdown. Each message also has its own play button."
+        }
       },
       "advanced": {
         "localOnlyNotice": "Compatibility settings apply to this computer only. {{host}} keeps its own settings."

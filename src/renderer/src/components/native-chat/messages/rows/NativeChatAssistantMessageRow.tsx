@@ -20,6 +20,7 @@ import { NATIVE_CHAT_ROW_LANDING_RING } from './native-chat-row-landing-ring'
 import { NativeChatAgentControls } from '../actions/NativeChatAgentControls'
 import { NativeChatImageAttachments } from '../../media/images/NativeChatImageAttachments'
 import { NativeChatForkAction } from '../actions/NativeChatForkAction'
+import { ReadAloudSpokenReply } from './ReadAloudSpokenReply'
 import type { useNativeChatWorkRun } from '../../tools/runs/use-native-chat-work-run'
 import { useTranslate } from '@/i18n/use-translate'
 import { NativeChatGalleryMessageContext } from '../../media/images/gallery/native-chat-image-gallery-context'
@@ -136,6 +137,7 @@ export function NativeChatAssistantMessageRow({
         <NativeChatAgentControls
           markdown={words}
           messageId={message.role === 'assistant' ? message.id : undefined}
+          spokenMessageId={message.id}
           timestamp={message.timestamp}
           onScrollToTop={scrollToTop}
           action={fork ? <NativeChatForkAction itemId={message.id} fork={fork} /> : null}
@@ -147,6 +149,11 @@ export function NativeChatAssistantMessageRow({
           )}
         />
       ) : null}
+      <ReadAloudSpokenReply
+        messageId={message.id}
+        text={isSystem ? '' : shownWords}
+        settled={showControls && latestResponse}
+      />
     </div>
   )
 }

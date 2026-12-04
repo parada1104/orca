@@ -33,6 +33,7 @@ export function OpenAiCompatibleProviderDialog({
   const [baseUrl, setBaseUrl] = useState('')
   const [model, setModel] = useState('')
   const [apiKey, setApiKey] = useState('')
+  const [voice, setVoice] = useState('')
   const [saved, setSaved] = useState<OpenAiCompatibleSpeechProviderSummary | null>(null)
   const [pending, setPending] = useState(false)
 
@@ -50,6 +51,7 @@ export function OpenAiCompatibleProviderDialog({
         }
         setBaseUrl(summary?.baseUrl ?? '')
         setModel(summary?.model ?? '')
+        setVoice(summary?.voice ?? '')
         setSaved(summary)
       })
       .catch(() => {})
@@ -73,7 +75,7 @@ export function OpenAiCompatibleProviderDialog({
     }
     setPending(true)
     try {
-      await window.api.speech.saveOpenAiCompatibleProvider({ baseUrl, model, apiKey })
+      await window.api.speech.saveOpenAiCompatibleProvider({ baseUrl, model, apiKey, voice })
       onSaved()
       onOpenChange(false)
     } catch (err) {
@@ -157,6 +159,22 @@ export function OpenAiCompatibleProviderDialog({
               }
               disabled={pending}
               onChange={(event) => setApiKey(event.target.value)}
+            />
+          </div>
+          <div className="space-y-2">
+            <Label htmlFor="openai-compatible-voice">
+              {t('components.settings.voice.openAiCompatible.voice', 'Spoken replies voice')}
+            </Label>
+            <Input
+              id="openai-compatible-voice"
+              value={voice}
+              placeholder={t(
+                'components.settings.voice.openAiCompatible.voicePlaceholder',
+                'Provider default'
+              )}
+              spellCheck={false}
+              disabled={pending}
+              onChange={(event) => setVoice(event.target.value)}
             />
           </div>
           <p className="flex items-center gap-1.5 text-[11px] text-muted-foreground/70">

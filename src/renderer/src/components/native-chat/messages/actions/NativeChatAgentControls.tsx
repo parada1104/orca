@@ -6,8 +6,10 @@ import { useTranslate } from '../../../../i18n/use-translate'
 import { NativeChatCopyButton } from './NativeChatCopyButton'
 import { NativeChatReplyAction } from './NativeChatReplyAction'
 import { NativeChatReplyBotContext } from '../../composer/reply/native-chat-reply-context'
+import { NativeChatSpeakButton } from './NativeChatSpeakButton'
 import { NativeChatMessageTimestamp } from '../rows/NativeChatMessageTimestamp'
 import { withoutNativeChatVisualDirectiveLines } from '../../../../../../shared/native-chat/visuals/native-chat-visual-directive'
+import { speakableText } from '../../../../../../shared/speech/speakable-text'
 
 // Row actions sit a step paler than faint text (about 3:1), so they read as chrome under the reply.
 const ROW_ACTION_TONE = 'text-chat-hint'
@@ -15,6 +17,7 @@ const ROW_ACTION_TONE = 'text-chat-hint'
 export function NativeChatAgentControls({
   markdown,
   messageId,
+  spokenMessageId,
   timestamp,
   onScrollToTop,
   action,
@@ -23,6 +26,8 @@ export function NativeChatAgentControls({
   markdown: string
   /** Offers Reply when set; image-only responses have nothing to quote. */
   messageId?: string
+  /** The row this controls block belongs to; speech needs it to track which reply is playing. */
+  spokenMessageId: string
   timestamp: number | null
   onScrollToTop: () => void
   /** A row action of its own, drawn beside Copy (Fork). */
@@ -59,6 +64,12 @@ export function NativeChatAgentControls({
             ...replyBot
           }}
           className={ROW_ACTION_TONE}
+        />
+      ) : null}
+      {markdown.length > 0 ? (
+        <NativeChatSpeakButton
+          messageId={spokenMessageId}
+          text={speakableText(withoutNativeChatVisualDirectiveLines(markdown))}
         />
       ) : null}
       {action}
