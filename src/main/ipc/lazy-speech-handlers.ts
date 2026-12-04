@@ -15,6 +15,7 @@ export const SPEECH_IPC_CHANNELS = [
   'speech:getOpenAiCompatibleProvider',
   'speech:saveOpenAiCompatibleProvider',
   'speech:clearOpenAiCompatibleProvider',
+  'speech:synthesize',
   'speech:downloadModel',
   'speech:cancelDownload',
   'speech:deleteModel',

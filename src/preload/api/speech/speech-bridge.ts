@@ -6,6 +6,7 @@ import type {
   DictationContext,
   OpenAiCompatibleSpeechProvider,
   OpenAiCompatibleSpeechProviderSummary,
+  SpeechAudio,
   SpeechAudioPortMessage,
   SpeechErrorEvent,
   SpeechLifecycleEvent,
@@ -36,6 +37,8 @@ export const speechApi = {
     ipcRenderer.invoke('speech:saveOpenAiCompatibleProvider', provider),
   clearOpenAiCompatibleProvider: (): Promise<void> =>
     ipcRenderer.invoke('speech:clearOpenAiCompatibleProvider'),
+  synthesizeSpeech: (text: string): Promise<SpeechAudio> =>
+    ipcRenderer.invoke('speech:synthesize', text),
   downloadModel: (modelId: string): Promise<void> =>
     ipcRenderer.invoke('speech:downloadModel', modelId),
   cancelDownload: (modelId: string): Promise<void> =>

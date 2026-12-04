@@ -28,6 +28,7 @@ import {
   clearOpenAiCompatibleSpeechProvider,
   summarizeOpenAiCompatibleSpeechProvider
 } from '../speech/openai-compatible-speech-provider-store'
+import { registerSpeechSynthesisHandler } from './speech-synthesis'
 import type {
   DictationContext,
   OpenAiCompatibleSpeechProvider
@@ -107,6 +108,7 @@ export function registerSpeechHandlers(
       saveVerifiedOpenAiCompatibleSpeechProvider(input)
   )
   ipc.handle('speech:clearOpenAiCompatibleProvider', () => clearOpenAiCompatibleSpeechProvider())
+  registerSpeechSynthesisHandler(ipc)
 
   ipc.handle('speech:downloadModel', async (event, modelId: string) => {
     const manager = getSpeechModelManager(store)
