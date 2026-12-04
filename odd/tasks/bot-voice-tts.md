@@ -14,13 +14,15 @@ S7 «Trabaja en una rama `feat/bot-voice-tts`. Commits locales por unidad están
 
 ## Tasks
 
-- T1 (S4) Main: `POST /audio/speech` client + main-process TTS module (settings read, speakable text, provider call) + IPC channel. commit
-- T2 (S3) Speakable-text extraction helper + its unit test. commit
-- T3 (S4) Settings → Voice: TTS provider section (base URL, model, voice, save/test) reusing the STT OpenAI-compatible storage pattern. commit
-- T4 (S1,S2) Native chat: per-message play/stop button on bot messages + "read replies aloud" toggle persisted in renderer settings. commit
-- T5 (S6) `pnpm check:changed` green for touched paths. commit
-- T6 (S5) Real proof: dev with isolated profile, probe endpoint, screenshot/fixture. report
+- T1 (S4) Main speech client + IPC. done `2580b2f351f`
+- T2 (S3) `speakableText()` + unit test. done `cda3f24bf9b`
+- T3 (S4) Provider `voice` field flow: store schema, resolved input, summary, dialog input, Voice pane section. done `2580b2f351f` + `009e2904690`
+- T4 (S1,S2) Native chat speak button + read-aloud toggle. done `009e2904690`
+- T5 (S6) `pnpm check:changed` 42/42. done
+- T6 (S5) Real proof: isolated-profile dev, endpoint 200 + playback, screenshots. done `3797901fd27` (fixture)
 
 ## Log
 
 L1 (user, verbatim): «Lee el encargo completo en .git/encargos/01-tts-bots.md (ruta relativa al repo) y ejecútalo de principio a fin. Termina con la línea LISTO encargo-01.»
+L2 (evidence, T6): dev run with `ORCA_DEV_USER_DATA_PATH=$HOME/.orca-voice-dev ORCA_BACKGROUND_LAUNCH=1 pnpm dev` → renderer 15265, CDP 9338, `out/dev-instance.json` profile custom. `~/.orca` mtime unchanged (Nov 29). Provider saved through the real IPC (`voice: F2`), `speech:synthesize` returned `audio/wav` 422 996 bytes, `new Audio(blob)` reported `playing: true`, `duration: 4.795`. macos-speech-server logged `POST /v1/audio/speech 200`.
+L3 (slice boundary): 5 commits, 728 authored lines. Slice 1 (speech client + IPC, 363 lines) and slice 2 (native chat + settings, 315 lines) are the review boundaries for an upstream PR.
