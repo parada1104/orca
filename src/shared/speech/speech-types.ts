@@ -71,6 +71,20 @@ export type OpenAiCompatibleSpeechProviderSummary = Omit<
   hasApiKey: boolean
 }
 
+/** What the provider dialogs send to list models or voices; a blank key reuses the saved one. */
+export type OpenAiCompatibleCatalogRequest = {
+  baseUrl: string
+  apiKey: string
+  variant: 'speech-to-text' | 'spoken-replies'
+  model?: string
+}
+
+/** One sample sentence in the chosen voice, through the dialog's endpoint and the key saved for it. */
+export type OpenAiCompatibleVoicePreviewRequest = OpenAiCompatibleCatalogRequest & {
+  voice: string
+  text: string
+}
+
 export type SpeechModelStatus = 'not-downloaded' | 'downloading' | 'extracting' | 'ready' | 'error'
 
 export type SpeechAudio = {

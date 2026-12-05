@@ -2,6 +2,8 @@ import type { SecretAtRestProtection } from '../../../shared/secure-storage/secr
 import type { DictationCleanupResult } from '../../../shared/speech/dictation/dictation-cleanup'
 import type {
   DictationContext,
+  OpenAiCompatibleCatalogRequest,
+  OpenAiCompatibleVoicePreviewRequest,
   OpenAiCompatibleSpeechProvider,
   OpenAiCompatibleSpeechProviderSummary,
   SpeechAudio,
@@ -30,6 +32,14 @@ export type SpeechApi = {
   getOpenAiCompatibleTtsProvider: () => Promise<OpenAiCompatibleSpeechProviderSummary | null>
   saveOpenAiCompatibleTtsProvider: (provider: OpenAiCompatibleSpeechProvider) => Promise<void>
   clearOpenAiCompatibleTtsProvider: () => Promise<void>
+  /** The provider's speech models, read by the main process; absent in the paired web client. */
+  listOpenAiCompatibleModels?: (request: OpenAiCompatibleCatalogRequest) => Promise<string[]>
+  /** Null when the provider has no voice list. */
+  listOpenAiCompatibleVoices?: (request: OpenAiCompatibleCatalogRequest) => Promise<string[] | null>
+  /** Speaks a sample in one voice so ids without descriptions can be told apart. */
+  previewOpenAiCompatibleVoice?: (
+    request: OpenAiCompatibleVoicePreviewRequest
+  ) => Promise<SpeechAudio>
   /** Speaks a reply's text through the saved provider; absent in the paired web client. */
   synthesizeSpeech?: (text: string) => Promise<SpeechAudio>
   downloadModel: (modelId: string) => Promise<void>

@@ -9,6 +9,7 @@ import {
   summarizeOpenAiCompatibleTtsProvider
 } from '../speech/openai-compatible-tts-provider-store'
 import { synthesizeSpeech } from '../speech/openai-speech-client'
+import { registerSpeechProviderCatalogHandlers } from './speech-provider-catalog'
 
 /**
  * Speaks one reply's text through the saved spoken-replies provider; the renderer plays the audio.
@@ -47,4 +48,5 @@ export function registerSpeechSynthesisHandler(ipc: IpcHandleRegistrar): void {
     }
   )
   ipc.handle('speech:clearOpenAiCompatibleTtsProvider', () => clearOpenAiCompatibleTtsProvider())
+  registerSpeechProviderCatalogHandlers(ipc)
 }

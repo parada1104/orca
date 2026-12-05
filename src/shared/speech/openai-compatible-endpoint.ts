@@ -47,6 +47,20 @@ export function openAiCompatibleSpeechUrl(baseUrl: string): string {
   return withSuffix(baseUrl, SPEECH_PATH)
 }
 
+/** The model list most OpenAI-compatible servers expose next to their audio endpoints. */
+export function openAiCompatibleModelsUrl(baseUrl: string): string {
+  return withSuffix(baseUrl, '/models')
+}
+
+/** The kokoro-fastapi style voice list, narrowed to one model when there is one. */
+export function openAiCompatibleVoicesUrl(baseUrl: string, model: string): string {
+  const url = new URL(withSuffix(baseUrl, '/audio/voices'))
+  if (model.trim()) {
+    url.searchParams.set('model', model.trim())
+  }
+  return url.toString()
+}
+
 /** Whether a saved key may be reused: both base URLs must reach the same valid endpoint. */
 export function isSameOpenAiCompatibleEndpoint(savedBaseUrl: string, baseUrl: string): boolean {
   try {

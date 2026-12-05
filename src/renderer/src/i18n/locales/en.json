@@ -26017,7 +26017,13 @@
           "removeLabel": "Remove OpenAI-compatible provider",
           "setUp": "Set up",
           "voice": "Spoken replies voice",
-          "voicePlaceholder": "Provider default"
+          "voicePlaceholder": "Provider default",
+          "loadModels": "Load from server",
+          "chooseModel": "Choose a model",
+          "catalogFailed": "Could not read the server list; type the model by hand.",
+          "chooseVoice": "Choose a voice",
+          "voiceSample": "Hi, this is how this voice sounds.",
+          "listen": "Listen"
         },
         "input": {
           "title": "Input",
@@ -26234,7 +26240,7 @@
         "spokenReplies": {
           "unavailable": "Spoken replies need the desktop app",
           "title": "Spoken replies provider",
-          "description": "Speaks replies through an OpenAI-compatible speech endpoint. It is the same saved provider as the compatible speech-to-text model.",
+          "description": "Speaks replies through an OpenAI-compatible speech endpoint, saved apart from the speech-to-text provider.",
           "provider": "Provider",
           "missing": "No spoken-replies provider saved yet.",
           "edit": "Edit",

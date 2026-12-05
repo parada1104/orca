@@ -25359,7 +25359,15 @@
           "rowMissing": "Agrega una URL base y un modelo antes de seleccionar el modelo compatible con OpenAI.",
           "edit": "Editar",
           "removeLabel": "Quitar el proveedor compatible con OpenAI",
-          "setUp": "Configurar"
+          "setUp": "Configurar",
+          "voice": "Voz de las respuestas habladas",
+          "voicePlaceholder": "La predeterminada del proveedor",
+          "loadModels": "Cargar del servidor",
+          "chooseModel": "Elegir un modelo",
+          "chooseVoice": "Elegir una voz",
+          "catalogFailed": "No se pudo leer la lista del servidor; escribe el modelo a mano.",
+          "voiceSample": "Hola, así suena esta voz.",
+          "listen": "Escuchar"
         },
         "localOnlyNotice": "Dicta en cualquier panel de este equipo. {{host}} conserva sus propios ajustes.",
         "liveMode": {
@@ -25393,7 +25401,31 @@
           "measurements": "Mediciones",
           "measurementsDescription": "Latencia de esta sesión por etapa. Nada de esto llega al chat.",
           "resetMeasurements": "Reiniciar",
-          "failures": "{{count}} fallos"
+          "failures": "{{count}} fallos",
+          "policySpeakerphone": "Solo los altavoces integrados",
+          "policySpeakerphoneDescription": "Baja la respuesta solo cuando el micrófono capta tus propios altavoces.",
+          "policyNoBluetooth": "Todo menos Bluetooth",
+          "policyNoBluetoothDescription": "También baja las respuestas con auriculares con cable y audio USB.",
+          "policyEverywhere": "Todos los dispositivos",
+          "policyEverywhereDescription": "Siempre baja la respuesta.",
+          "policyNowhere": "Nunca",
+          "policyNowhereDescription": "Mantiene el volumen completo y desactiva la cancelación de eco."
+        },
+        "spokenReplies": {
+          "unavailable": "Las respuestas habladas necesitan la app de escritorio",
+          "title": "Proveedor de respuestas habladas",
+          "description": "Lee las respuestas con un endpoint de voz compatible con OpenAI, guardado aparte del proveedor de voz a texto.",
+          "provider": "Proveedor",
+          "missing": "Todavía no hay un proveedor de respuestas habladas guardado.",
+          "edit": "Editar",
+          "setUp": "Configurar",
+          "test": "Probar voz"
+        },
+        "readAloud": {
+          "title": "Respuestas habladas",
+          "description": "Lee en voz alta las respuestas de los bots en el chat nativo, con el proveedor compatible con OpenAI de arriba.",
+          "toggle": "Leer las respuestas en voz alta",
+          "toggleDescription": "Omite bloques de código, tablas y markdown. Cada mensaje también tiene su propio botón de reproducir."
         }
       },
       "advanced": {

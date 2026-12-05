@@ -3,35 +3,13 @@ import { useCallback, useEffect, useRef, useState } from 'react'
 import { Loader2, Play, Volume2 } from 'lucide-react'
 import { toast } from 'sonner'
 import { useTranslate } from '@/i18n/use-translate'
-import { readIpcErrorMessage } from '@/runtime/errors/ipc-error'
 import { Button } from '../../ui/button'
 import { OpenAiCompatibleProviderDialog } from './OpenAiCompatibleProviderDialog'
+import { playSample } from './voice-sample-playback'
 import { SettingsRow } from '../form-controls/SettingsFormControls'
 import { SettingsGroup } from '../section-layout/SettingsGroup'
 
 const SAMPLE_TEXT = 'This is how your bot will sound in live mode.'
-
-/** Synthesizes and plays the sample; returns a message to show, or null when it played. */
-async function playSample(
-  unavailable: string,
-  audioRef: { current: HTMLAudioElement | null }
-): Promise<string | null> {
-  const synthesized = await window.api.speech
-    .synthesizeSpeech?.(SAMPLE_TEXT)
-    .catch((error) => error)
-  if (!(synthesized instanceof Object) || !('data' in synthesized)) {
-    return (
-      (synthesized instanceof Error ? readIpcErrorMessage(synthesized) : undefined) ?? unavailable
-    )
-  }
-  audioRef.current?.pause()
-  const url = URL.createObjectURL(new Blob([synthesized.data], { type: synthesized.mimeType }))
-  const element = new Audio(url)
-  audioRef.current = element
-  element.onended = () => URL.revokeObjectURL(url)
-  await element.play().catch(() => undefined)
-  return null
-}
 
 /** The spoken-replies provider: the same saved endpoint the STT section uses, plus a test. */
 export function VoiceSpokenRepliesSettings(): React.JSX.Element {
@@ -54,6 +32,7 @@ export function VoiceSpokenRepliesSettings(): React.JSX.Element {
   const testVoice = useCallback(async () => {
     setTesting(true)
     const failure = await playSample(
+      () => window.api.speech.synthesizeSpeech?.(SAMPLE_TEXT),
       t(
         'components.settings.voice.spokenReplies.unavailable',
         'Spoken replies need the desktop app'
@@ -71,7 +50,7 @@ export function VoiceSpokenRepliesSettings(): React.JSX.Element {
       title={t('components.settings.voice.spokenReplies.title', 'Spoken replies provider')}
       description={t(
         'components.settings.voice.spokenReplies.description',
-        'Speaks replies through an OpenAI-compatible speech endpoint. It is the same saved provider as the compatible speech-to-text model.'
+        'Speaks replies through an OpenAI-compatible speech endpoint, saved apart from the speech-to-text provider.'
       )}
     >
       <SettingsRow

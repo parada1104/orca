@@ -4,6 +4,8 @@ import { ipcRenderer } from 'electron'
 import { subscribeToIpc } from '../subscribe-to-ipc'
 import type {
   DictationContext,
+  OpenAiCompatibleCatalogRequest,
+  OpenAiCompatibleVoicePreviewRequest,
   OpenAiCompatibleSpeechProvider,
   OpenAiCompatibleSpeechProviderSummary,
   SpeechAudio,
@@ -43,6 +45,13 @@ export const speechApi = {
     ipcRenderer.invoke('speech:saveOpenAiCompatibleTtsProvider', provider),
   clearOpenAiCompatibleTtsProvider: (): Promise<void> =>
     ipcRenderer.invoke('speech:clearOpenAiCompatibleTtsProvider'),
+  listOpenAiCompatibleModels: (request: OpenAiCompatibleCatalogRequest): Promise<string[]> =>
+    ipcRenderer.invoke('speech:listOpenAiCompatibleModels', request),
+  listOpenAiCompatibleVoices: (request: OpenAiCompatibleCatalogRequest): Promise<string[] | null> =>
+    ipcRenderer.invoke('speech:listOpenAiCompatibleVoices', request),
+  previewOpenAiCompatibleVoice: (
+    request: OpenAiCompatibleVoicePreviewRequest
+  ): Promise<SpeechAudio> => ipcRenderer.invoke('speech:previewOpenAiCompatibleVoice', request),
   synthesizeSpeech: (text: string): Promise<SpeechAudio> =>
     ipcRenderer.invoke('speech:synthesize', text),
   downloadModel: (modelId: string): Promise<void> =>
