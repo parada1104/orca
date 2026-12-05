@@ -91,8 +91,8 @@ export function useLiveVoiceMode({
     let lastTickMs = performance.now()
     const offMeter = subscribeDictationMeter((meter) => {
       const now = performance.now()
-      // The analyzer tracks its own noise floor; a fixed level is beaten by any noisy room.
-      if (meter.isSpeaking) {
+      // The level is already above the room's floor; sensitivity decides how far above counts.
+      if (meter.isSpeaking || meter.level >= config.speechLevel) {
         lastSpeechMs = now
         spokenMs += now - lastTickMs
       }
@@ -127,7 +127,7 @@ export function useLiveVoiceMode({
       offMeter()
       stopTicking()
     }
-  }, [config.endOfTurnMs, config.idleMs, dispatchLiveVoice, listening])
+  }, [config.endOfTurnMs, config.idleMs, config.speechLevel, dispatchLiveVoice, listening])
 
   // The words landed in the draft when dictation goes idle: send them and hand the turn over.
   useEffect(() => {

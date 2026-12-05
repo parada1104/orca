@@ -1,6 +1,7 @@
 import { describe, expect, it } from 'vitest'
 import { getDefaultVoiceSettings } from '../../orca-profiles/constants'
 import {
+  liveVoiceSpeechLevel,
   LIVE_VOICE_CALIBRATION_MARGIN_DB,
   LIVE_VOICE_ONSET_DB,
   liveVoiceConfig,
@@ -87,5 +88,19 @@ describe('liveVoiceConfig', () => {
     })
     expect(config.endOfTurnMs).toBe(800)
     expect(config.speed).toBe(2)
+  })
+})
+
+describe('liveVoiceSpeechLevel', () => {
+  it('maps sensitivity onto the meter level that counts as speech', () => {
+    expect(liveVoiceSpeechLevel(0)).toBeCloseTo(0.1, 5)
+    expect(liveVoiceSpeechLevel(0.5)).toBeCloseTo(0.055, 5)
+    expect(liveVoiceSpeechLevel(1)).toBeCloseTo(0.01, 5)
+  })
+
+  it('clamps out-of-range sensitivity and reaches the resolved config', () => {
+    expect(liveVoiceSpeechLevel(-1)).toBeCloseTo(0.1, 5)
+    expect(liveVoiceSpeechLevel(4)).toBeCloseTo(0.01, 5)
+    expect(liveVoiceConfig(getDefaultVoiceSettings()).speechLevel).toBeCloseTo(0.055, 5)
   })
 })

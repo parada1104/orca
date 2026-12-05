@@ -31,6 +31,8 @@ export type LiveVoiceConfig = {
   /** Cover a turn that stays silent while the agent works. */
   ack: boolean
   ackDelayMs: number
+  /** Meter level, above the room's own floor, that counts as the user talking. */
+  speechLevel: number
   interrupt: boolean
   voice: string
   speed: number
@@ -50,6 +52,11 @@ export function liveVoiceOnsetDb(sensitivity: number): number {
   return (
     LIVE_VOICE_ONSET_DB.least + (LIVE_VOICE_ONSET_DB.most - LIVE_VOICE_ONSET_DB.least) * clamped
   )
+}
+
+/** Floor-relative meter level that counts as speech: 0 matches the dictation meter, 1 hears a whisper. */
+export function liveVoiceSpeechLevel(sensitivity: number): number {
+  return 0.1 - 0.09 * clamp01(sensitivity)
 }
 
 /** Turns a measured noise floor into the sensitivity that keeps the onset clear of it. */
@@ -87,6 +94,7 @@ export function liveVoiceConfig(
     endOfTurnMs,
     idleMs,
     ack: voice?.liveVoiceAck !== false,
+    speechLevel: liveVoiceSpeechLevel(sensitivity),
     ackDelayMs,
     interrupt: voice?.liveVoiceInterrupt !== false,
     voice: voice?.liveVoiceVoice?.trim() ?? '',
