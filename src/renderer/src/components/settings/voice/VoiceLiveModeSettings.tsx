@@ -159,7 +159,7 @@ export function VoiceLiveModeSettings({
         label={t('components.settings.voice.liveMode.sensitivity', 'Mic sensitivity')}
         description={t(
           'components.settings.voice.liveMode.sensitivityDescription',
-          'Speech starts at {{db}} dB. Calibrate it in the microphone test below.',
+          'Speech starts at {{db}} dB. Measure the room below to fit this microphone.',
           { db: Math.round(liveVoiceOnsetDb(sensitivity)) }
         )}
         alignTop

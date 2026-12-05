@@ -30,13 +30,13 @@ S20 (04b) «Estado visible … con un indicador que reaccione al nivel de voz, a
 
 - T1 (S2,S7) Pure live-mode state machine + control visibility. done `9d29d095573`
 - T2 (S11-S16) Ported signal modules from voice-agent, adapted to TS, with tests. done `9afc263137d`
-- T3 (S4,S19) Settings → Voz: live-mode section (enable, end-of-turn silence, sensitivity, interrupt, voice, speed, device policy) + fixture.
-- T4 (S17) Settings → Voz: spoken-replies provider section (base URL, model, voice, speed, Test voice) with the STT section's pattern.
-- T5 (S18) Mic test panel calibration: measure the floor, set sensitivity, store it per device.
-- T6 (S2,S5,S6,S11-S14,S20) Live-mode store + hook: dictation capture/STT, sentence TTS queue, barge-in monitor, orb indicator, mute, exit, Esc, metrics recorded.
-- T7 (S1,S3,S4,S8,S20) Composer buttons (dictation, live, read aloud) gated by settings, chat read-aloud toggle, fixture with the three buttons.
-- T8 (S16,S19) Measurements surface in Settings → Voz (p50/p90 per stage, failures, reset).
-- T9 (S7,S9) `pnpm check:changed` green; E2E pending Robert's go-ahead.
+- T3 (S4,S19) Settings → Voz live-mode section. done `72b65f69619`
+- T4 (S17) Settings → Voz spoken-replies provider section with Test voice, on the saved sealed provider. done `72b65f69619`
+- T5 (S18) Calibration measured through the dictation capture, sensitivity stored per microphone. done `72b65f69619`
+- T6 (S2,S5,S6,S11-S14,S20) Live-mode store, hook, orb bar, barge-in monitor, sentence TTS queue, latency ledger. done `93c2ab98abe`
+- T7 (S1,S3,S4,S8,S20) Composer buttons gated by settings, chat read-aloud toggle, fixture with the three buttons. done `6324df497b1`
+- T8 (S16,S19) Measurements surface in the live-mode section (p50/p90 per stage, failures, reset). done `72b65f69619`
+- T9 (S7,S9) `pnpm check:changed` 44/44 green, fixtures shot; E2E pending Robert's go-ahead.
 
 ## Log
 
@@ -46,3 +46,7 @@ L3 (user, verbatim): «Robert amplió el alcance del encargo 04. Lee /Users/robe
 L4 (user, verbatim): «Para no pedir permiso archivo por archivo: copié las referencias de voice-agent dentro de tu worktree, en .voice-agent-ref/ … Lee de ahí.»
 L5 (decision): `gentle-ai-explore` reported unavailable; the map was read inline.
 L6 (decision, S6): the mic stops for the whole spoken reply, so the bot never hears itself; barge-in runs a second capture instance on the same worklet (no host feed) with the voice gate and the monitor VAD.
+L7 (checks): `pnpm test src/shared/speech/live-voice` → 64 tests in 11 files green; `pnpm tc:web` clean; `pnpm check:changed` 44/44 checks passed (89.1 s) after `pnpm run sync:localization-catalog`; `pnpm fixtures:shot` rendered `VoiceControls` (allOff shows only dictation, allOn shows the three buttons) and `VoiceLiveModeSettings` (off/on).
+L8 (delegation): both `gentle-ai-worker` attempts and the `gentle-ai-explore` attempt reported unavailable, so every task ran inline.
+L9 (pending, S9): the E2E against the Orca dev waits for Robert to free it; nothing in the dev profile or `~/.orca` was touched.
+L10 (slice boundary): the branch is one feature slice of ~4200 authored lines because 04 and 04b were merged into one assignment; the reviewable units are the four commits T2, T3/T4/T5/T8, T7 and T6.
