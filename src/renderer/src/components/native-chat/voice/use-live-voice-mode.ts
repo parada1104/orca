@@ -239,14 +239,14 @@ export function useLiveVoiceMode({
     const barge = createBargeIn({ confirmMs: config.bargeConfirmMs })
     let onsetAt = 0
     let cancelled = false
+    let policy: ReturnType<typeof outputDevicePolicy> | null = null
     const start = async (): Promise<void> => {
       const devices = await navigator.mediaDevices?.enumerateDevices?.().catch(() => [])
       const output = devices?.find((device) => device.kind === 'audiooutput')
-      const policy = outputDevicePolicy(
+      policy = outputDevicePolicy(
         classifyOutputDevice({ label: output?.label ?? '', kind: output?.kind ?? 'audiooutput' }),
         config.devicePolicy
       )
-      setSpokenReplyVolume(policy.duckVolume)
       if (cancelled) {
         return
       }
@@ -271,6 +271,9 @@ export function useLiveVoiceMode({
       intervalMs: TURN_END_TICK_MS,
       run: () => {
         const decision = barge.tick(performance.now())
+        if (decision === 'duck' && policy) {
+          setSpokenReplyVolume(policy.duck ? policy.duckVolume : 1)
+        }
         if (decision === 'restore') {
           setSpokenReplyVolume(1)
         }

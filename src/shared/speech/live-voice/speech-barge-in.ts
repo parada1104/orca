@@ -1,13 +1,15 @@
 /**
  * Barge-in decision, ported from David's voice-agent `ui/barge.js` (E1.16).
- * While a reply is playing the mic stays open: an onset ducks the volume,
- * 400 ms of sustained speech confirms and cuts the reply, and a click that
- * ends sooner restores the volume after 500 ms of quiet.
+ * While a reply is playing the monitor mic stays open (after echo cancellation):
+ * 150 ms of voiced sound ducks the volume, an unbroken run of `confirmMs`
+ * (500 ms by default) cuts the reply, and a bark or knock that ends sooner
+ * restores the volume after 500 ms of quiet.
  */
 
 export type BargeInOptions = {
   confirmMs?: number
   holdMs?: number
+  duckMs?: number
 }
 
 export type BargeInDecision = 'duck' | 'restore' | 'confirm' | null
@@ -18,18 +20,28 @@ export type BargeInDetector = {
   reset: () => void
 }
 
-export const DEFAULT_BARGE_IN: Required<BargeInOptions> = { confirmMs: 400, holdMs: 500 }
+export const DEFAULT_BARGE_IN: Required<BargeInOptions> = {
+  confirmMs: 500,
+  holdMs: 500,
+  duckMs: 150
+}
 
 /** The monitor VAD needs a short hangover, or speech_end could never arrive before confirmMs. */
 export const BARGE_MONITOR_VAD = { hangoverMs: 120 } as const
 
 export function createBargeIn(options: BargeInOptions = {}): BargeInDetector {
-  const { confirmMs, holdMs } = { ...DEFAULT_BARGE_IN, ...options }
+  const { confirmMs, holdMs, duckMs } = { ...DEFAULT_BARGE_IN, ...options }
   let ducked = false
-  let duckPending = false
   let runSinceMs: number | undefined
   let quietSinceMs: number | undefined
   let confirmed = false
+
+  const reset = (): void => {
+    ducked = false
+    runSinceMs = undefined
+    quietSinceMs = undefined
+    confirmed = false
+  }
 
   return {
     onActivity: (activity, nowMs) => {
@@ -37,47 +49,36 @@ export function createBargeIn(options: BargeInOptions = {}): BargeInDetector {
         return
       }
       if (activity === 'speech_start') {
-        if (!ducked) {
-          ducked = true
-          duckPending = true
-        }
         runSinceMs = nowMs
         quietSinceMs = undefined
         return
       }
-      if (!ducked) {
-        return
-      }
       // The run ended before confirmMs, so it can no longer confirm.
       runSinceMs = undefined
-      quietSinceMs = nowMs
+      quietSinceMs = ducked ? nowMs : undefined
     },
     tick: (nowMs) => {
-      if (duckPending) {
-        duckPending = false
-        return 'duck'
-      }
       if (confirmed) {
         return null
       }
-      if (runSinceMs !== undefined && nowMs - runSinceMs >= confirmMs) {
-        confirmed = true
-        return 'confirm'
+      if (runSinceMs !== undefined) {
+        if (nowMs - runSinceMs >= confirmMs) {
+          confirmed = true
+          return 'confirm'
+        }
+        if (!ducked && nowMs - runSinceMs >= duckMs) {
+          ducked = true
+          return 'duck'
+        }
+        return null
       }
       if (quietSinceMs !== undefined && nowMs - quietSinceMs >= holdMs) {
         ducked = false
-        runSinceMs = undefined
         quietSinceMs = undefined
         return 'restore'
       }
       return null
     },
-    reset: () => {
-      ducked = false
-      duckPending = false
-      runSinceMs = undefined
-      quietSinceMs = undefined
-      confirmed = false
-    }
+    reset
   }
 }

@@ -1,9 +1,11 @@
 import { describe, expect, it } from 'vitest'
-import { BARGE_MONITOR_VAD, createBargeIn } from './speech-barge-in'
+import { BARGE_MONITOR_VAD, DEFAULT_BARGE_IN, createBargeIn } from './speech-barge-in'
+
+type Activity = { activity: 'speech_start' | 'speech_end'; atMs: number }
 
 function decided(
   detector: ReturnType<typeof createBargeIn>,
-  run: { activity: 'speech_start' | 'speech_end'; atMs: number }[],
+  run: Activity[],
   untilMs: number
 ): string[] {
   const decisions: string[] = []
@@ -21,50 +23,67 @@ function decided(
   return decisions
 }
 
+function bursts(lengthsMs: number[], gapMs: number): Activity[] {
+  const run: Activity[] = []
+  let at = 0
+  for (const length of lengthsMs) {
+    run.push({ activity: 'speech_start', atMs: at }, { activity: 'speech_end', atMs: at + length })
+    at += length + gapMs
+  }
+  return run
+}
+
 describe('createBargeIn', () => {
-  it('ducks at the onset and confirms 400 ms of sustained speech', () => {
-    expect(decided(createBargeIn(), [{ activity: 'speech_start', atMs: 0 }], 600)).toEqual([
-      'duck@0',
-      'confirm@400'
+  it('ducks after 150 ms of speech and cuts the reply after 500 ms by default', () => {
+    expect(DEFAULT_BARGE_IN.confirmMs).toBe(500)
+    expect(decided(createBargeIn(), [{ activity: 'speech_start', atMs: 0 }], 700)).toEqual([
+      'duck@160',
+      'confirm@500'
     ])
   })
 
-  it('restores the volume when the sound was a click', () => {
-    expect(
-      decided(
-        createBargeIn(),
-        [
-          { activity: 'speech_start', atMs: 0 },
-          { activity: 'speech_end', atMs: 100 }
-        ],
-        700
-      )
-    ).toEqual(['duck@0', 'restore@600'])
+  it('never ducks for a blip shorter than the duck window, such as an echo leak or a knock', () => {
+    expect(decided(createBargeIn(), bursts([100], 0), 1500)).toEqual([])
   })
 
-  it('keeps the single duck when speech resumes inside the hold', () => {
+  it('does not cut the reply for a bark, and restores the volume once it stops', () => {
+    expect(decided(createBargeIn(), bursts([300], 0), 1200)).toEqual(['duck@160', 'restore@800'])
+  })
+
+  it('does not cut the reply for barks in a row with gaps between them', () => {
+    const decisions = decided(createBargeIn(), bursts([300, 250, 350], 200), 2500)
+    expect(decisions.some((decision) => decision.startsWith('confirm'))).toBe(false)
+  })
+
+  it('honours a longer interruption setting', () => {
+    const run = [{ activity: 'speech_start' as const, atMs: 0 }]
+    expect(decided(createBargeIn({ confirmMs: 800 }), run, 700)).toEqual(['duck@160'])
+    expect(decided(createBargeIn({ confirmMs: 800 }), run, 900)).toContain('confirm@800')
+  })
+
+  it('confirms when speech resumes inside the hold and then runs long enough', () => {
     expect(
       decided(
         createBargeIn(),
         [
           { activity: 'speech_start', atMs: 0 },
-          { activity: 'speech_end', atMs: 100 },
-          { activity: 'speech_start', atMs: 300 }
+          { activity: 'speech_end', atMs: 200 },
+          { activity: 'speech_start', atMs: 400 }
         ],
-        800
+        1000
       )
-    ).toEqual(['duck@0', 'confirm@700'])
+    ).toEqual(['duck@160', 'confirm@900'])
   })
 
   it('stays inert with no speech, and after a confirm until reset', () => {
     const detector = createBargeIn()
     expect(decided(detector, [], 1000)).toEqual([])
-    decided(detector, [{ activity: 'speech_start', atMs: 0 }], 500)
+    decided(detector, [{ activity: 'speech_start', atMs: 0 }], 600)
     detector.onActivity('speech_start', 1000)
     expect(detector.tick(2000)).toBeNull()
     detector.reset()
     detector.onActivity('speech_start', 3000)
-    expect(detector.tick(3000)).toBe('duck')
+    expect(detector.tick(3200)).toBe('duck')
   })
 
   it('needs a shorter VAD hangover than the listening indicator', () => {

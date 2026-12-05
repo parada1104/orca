@@ -26212,6 +26212,8 @@
           "sensitivityDescription": "Speech starts at {{db}} dB. Calibrate it in the microphone test below.",
           "interrupt": "Interrupt by talking",
           "interruptDescription": "Talking while the bot speaks cuts its reply.",
+          "interruptAfter": "Interrupt after",
+          "interruptAfterDescription": "How long you must keep talking over the bot to cut it. Barks and knocks are shorter.",
           "voice": "Voice",
           "voiceDescription": "Provider voice id. Empty uses the provider default.",
           "speed": "Speaking speed",

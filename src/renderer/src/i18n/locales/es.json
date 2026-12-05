@@ -25385,6 +25385,8 @@
           "sensitivityDescription": "El habla empieza a {{db}} dB. Calíbralo con la prueba de micrófono de abajo.",
           "interrupt": "Interrumpir hablando",
           "interruptDescription": "Hablar mientras el bot habla corta su respuesta.",
+          "interruptAfter": "Interrumpir tras",
+          "interruptAfterDescription": "Cuánto tienes que seguir hablando encima del bot para cortarlo. Un ladrido o un golpe duran menos.",
           "voice": "Voz",
           "voiceDescription": "Identificador de voz del proveedor. Vacío usa la del proveedor.",
           "speed": "Velocidad al hablar",

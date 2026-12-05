@@ -91,6 +91,13 @@ describe('liveVoiceConfig', () => {
   })
 })
 
+it('resolves the interruption time from the offered choices only', () => {
+  const base = getDefaultVoiceSettings()
+  expect(liveVoiceConfig(base).bargeConfirmMs).toBe(500)
+  expect(liveVoiceConfig({ ...base, liveVoiceInterruptMs: 800 }).bargeConfirmMs).toBe(800)
+  expect(liveVoiceConfig({ ...base, liveVoiceInterruptMs: 1234 }).bargeConfirmMs).toBe(500)
+})
+
 describe('liveVoiceSpeechLevel', () => {
   it('maps sensitivity onto the meter level that counts as speech', () => {
     expect(liveVoiceSpeechLevel(0)).toBeCloseTo(0.1, 5)

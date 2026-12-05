@@ -6,6 +6,7 @@ import type { VoiceSettings } from '../../../../../shared/speech/speech-types'
 import {
   DEFAULT_LIVE_VOICE_SENSITIVITY,
   LIVE_VOICE_END_OF_TURN_CHOICES_MS,
+  LIVE_VOICE_INTERRUPT_CHOICES_MS,
   MAX_LIVE_VOICE_SPEED,
   MIN_LIVE_VOICE_SPEED,
   liveVoiceOnsetDb
@@ -54,6 +55,7 @@ export function VoiceLiveModeSettings({
 }: VoiceLiveModeSettingsProps): React.JSX.Element {
   const t = useTranslate()
   const endOfTurnId = useId()
+  const interruptAfterId = useId()
   const policyId = useId()
   const speedId = useId()
   const liveVoice = voiceSettings.liveVoiceMode === true
@@ -179,6 +181,37 @@ export function VoiceLiveModeSettings({
         disabled={!liveVoice}
         onChange={() =>
           onUpdateVoiceSettings({ liveVoiceInterrupt: voiceSettings.liveVoiceInterrupt === false })
+        }
+      />
+
+      <SettingsRow
+        label={t('components.settings.voice.liveMode.interruptAfter', 'Interrupt after')}
+        description={t(
+          'components.settings.voice.liveMode.interruptAfterDescription',
+          'How long you must keep talking over the bot to cut it. Barks and knocks are shorter.'
+        )}
+        labelId={interruptAfterId}
+        control={
+          <Select
+            value={String(voiceSettings.liveVoiceInterruptMs ?? 500)}
+            onValueChange={(value) =>
+              onUpdateVoiceSettings({ liveVoiceInterruptMs: Number(value) })
+            }
+            disabled={!liveVoice || voiceSettings.liveVoiceInterrupt === false}
+          >
+            <SelectTrigger size="sm" className="min-w-32" aria-labelledby={interruptAfterId}>
+              <SelectValue />
+            </SelectTrigger>
+            <SelectContent>
+              {LIVE_VOICE_INTERRUPT_CHOICES_MS.map((milliseconds) => (
+                <SelectItem key={milliseconds} value={String(milliseconds)}>
+                  {t('components.settings.voice.liveMode.milliseconds', '{{value}} ms', {
+                    value: milliseconds
+                  })}
+                </SelectItem>
+              ))}
+            </SelectContent>
+          </Select>
         }
       />
 

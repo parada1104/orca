@@ -23,6 +23,8 @@ export const LIVE_VOICE_CALIBRATION_MARGIN_DB = 12
 
 export const LIVE_VOICE_END_OF_TURN_CHOICES_MS = [500, 800, 1200, 1600] as const
 
+export const LIVE_VOICE_INTERRUPT_CHOICES_MS = [300, 500, 800] as const
+
 export type LiveVoiceConfig = {
   endOfTurnMs: number
   /** Cover a turn that stays silent while the agent works. */
@@ -96,6 +98,8 @@ export function liveVoiceConfig(
     // The gate's energy floor follows the onset so calibration never lets noise through.
     vad: { ...DEFAULT_SPEECH_VAD, onsetDb, releaseDb: onsetDb - 5 },
     gate: { ...DEFAULT_SPEECH_GATE_THRESHOLDS, minRmsDb: onsetDb - 15 },
-    bargeConfirmMs: DEFAULT_BARGE_IN.confirmMs
+    bargeConfirmMs:
+      LIVE_VOICE_INTERRUPT_CHOICES_MS.find((choice) => choice === voice?.liveVoiceInterruptMs) ??
+      DEFAULT_BARGE_IN.confirmMs
   }
 }
