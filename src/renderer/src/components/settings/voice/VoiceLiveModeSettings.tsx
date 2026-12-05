@@ -11,7 +11,6 @@ import {
   liveVoiceOnsetDb
 } from '../../../../../shared/speech/live-voice/live-voice-settings'
 import type { OutputDevicePolicyName } from '../../../../../shared/speech/live-voice/output-device-policy'
-import { LIVE_VOICE_IDLE_CHOICES_MS } from '../../../../../shared/speech/live-voice/live-voice-turn-watch'
 import {
   DEFAULT_LIVE_VOICE_ACK_DELAY_MS,
   LIVE_VOICE_ACK_DELAY_CHOICES_MS
@@ -140,35 +139,6 @@ export function VoiceLiveModeSettings({
                 <SelectItem key={milliseconds} value={String(milliseconds)}>
                   {t('components.settings.voice.liveMode.milliseconds', '{{value}} ms', {
                     value: milliseconds
-                  })}
-                </SelectItem>
-              ))}
-            </SelectContent>
-          </Select>
-        }
-      />
-
-      <SettingsRow
-        label={t('components.settings.voice.liveMode.idle', 'Leave live mode after silence')}
-        description={t(
-          'components.settings.voice.liveMode.idleDescription',
-          'With no speech at all for this long, the microphone closes and live mode ends.'
-        )}
-        labelId={endOfTurnId}
-        control={
-          <Select
-            value={String(voiceSettings.liveVoiceIdleMs ?? 15000)}
-            onValueChange={(value) => onUpdateVoiceSettings({ liveVoiceIdleMs: Number(value) })}
-            disabled={!liveVoice}
-          >
-            <SelectTrigger size="sm" className="min-w-32" aria-labelledby={endOfTurnId}>
-              <SelectValue />
-            </SelectTrigger>
-            <SelectContent>
-              {LIVE_VOICE_IDLE_CHOICES_MS.map((milliseconds) => (
-                <SelectItem key={milliseconds} value={String(milliseconds)}>
-                  {t('components.settings.voice.liveMode.seconds', '{{value}} s', {
-                    value: milliseconds / 1000
                   })}
                 </SelectItem>
               ))}

@@ -176,8 +176,6 @@ export type VoiceSettings = {
   liveVoiceMode?: boolean
   /** Silence that ends a live turn, in ms; one of LIVE_VOICE_END_OF_TURN_CHOICES_MS. Absent = 800. */
   liveVoiceEndOfTurnMs?: number
-  /** Silence with no speech at all that closes the mic and leaves live mode, in ms. Absent = 15000. */
-  liveVoiceIdleMs?: number
   /** Says a short acknowledgement when a live turn runs long while the agent works silently. Absent = on. */
   liveVoiceAck?: boolean
   /** How long a live turn may stay silent before the acknowledgement, in ms. Absent = 3500. */

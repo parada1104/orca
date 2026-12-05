@@ -89,8 +89,7 @@ export function useLiveVoiceMode({
       return
     }
     let lastSpeechMs = 0
-    // Starts with each listening phase; a discarded blip of noise never restarts it.
-    const idleSinceMs = performance.now()
+    const turnStartedMs = performance.now()
     let spokenMs = 0
     let lastTickMs = performance.now()
     const offMeter = subscribeDictationMeter((meter) => {
@@ -108,10 +107,9 @@ export function useLiveVoiceMode({
         const now = performance.now()
         const decision = liveVoiceTurnDecision({
           nowMs: now,
-          turnStartedMs: idleSinceMs,
+          turnStartedMs,
           lastSpeechMs,
-          endOfTurnMs: config.endOfTurnMs,
-          idleMs: config.idleMs
+          endOfTurnMs: config.endOfTurnMs
         })
         if (decision === 'end_turn') {
           // A blip of noise is not a message; drop the words instead of sending them.
@@ -120,18 +118,13 @@ export function useLiveVoiceMode({
           spokenMs = 0
           dispatchDictationControl(discardTurnRef.current ? 'cancel' : 'stop')
         }
-        if (decision === 'idle_stop') {
-          // Nobody spoke: the microphone closes and the mode ends, never left open.
-          stopSpeaking()
-          dispatchLiveVoice({ type: 'stop' })
-        }
       }
     })
     return () => {
       offMeter()
       stopTicking()
     }
-  }, [config.endOfTurnMs, config.idleMs, config.speechLevel, dispatchLiveVoice, listening])
+  }, [config.endOfTurnMs, config.speechLevel, listening])
 
   // The words landed in the draft when dictation goes idle: send them and hand the turn over.
   useEffect(() => {
