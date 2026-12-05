@@ -6,6 +6,7 @@ import { flushSync } from 'react-dom'
 import { cn } from '@/lib/class-names'
 import { NativeChatComposerMenus } from '../pickers/NativeChatComposerMenus'
 import { NativeChatComposerActions } from '../controls/NativeChatComposerActions'
+import { NativeChatLiveVoiceMount } from '../../voice/NativeChatLiveVoiceMount'
 import { NativeChatComposerNotices } from '../controls/NativeChatComposerNotices'
 import { NativeChatReplyStrip } from '../reply/NativeChatReplyStrip'
 import { NativeChatImageAttachmentPreview } from '../../attachments/chips/NativeChatImageAttachmentPreview'
@@ -376,6 +377,13 @@ export function NativeChatComposerField({
                 />
               ) : null}
             </div>
+            {launch ? null : (
+              <NativeChatLiveVoiceMount
+                textareaRef={textareaRef}
+                send={send}
+                isWorking={isWorking}
+              />
+            )}
             <div className={launch ? 'shrink-0' : 'flex flex-wrap items-center gap-2 pt-0.5'}>
               <NativeChatComposerActions
                 editSession={editSession}

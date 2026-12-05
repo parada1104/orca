@@ -4,6 +4,7 @@ import { useTranslate } from '@/i18n/use-translate'
 import { getDefaultVoiceSettings } from '../../../../../../shared/orca-profiles/constants'
 import { replySpeechText, spokenProgressText } from '../../../../../../shared/speech/spoken-block'
 import { speakReplyOnce } from '@/components/native-chat/voice/spoken-reply'
+import { useChatVoiceStore } from '@/components/native-chat/voice/chat-voice-store'
 
 /** Reads each settled reply and each short progress note once while the read-aloud setting is on. */
 export function ReadAloudSpokenReply({
@@ -22,7 +23,11 @@ export function ReadAloudSpokenReply({
 }): null {
   const t = useTranslate()
   const voiceSettings = useAppStore((s) => s.settings?.voice)
-  const readAloud = (voiceSettings ?? getDefaultVoiceSettings()).readRepliesAloud === true
+  const readAloudSetting = (voiceSettings ?? getDefaultVoiceSettings()).readRepliesAloud === true
+  // Live mode speaks every reply into the conversation, and the chat button can silence the setting.
+  const chatReadAloud = useChatVoiceStore((store) => store.chatReadAloud)
+  const liveVoiceActive = useChatVoiceStore((store) => store.liveVoice.phase !== 'off')
+  const readAloud = liveVoiceActive || (readAloudSetting && chatReadAloud)
 
   useEffect(() => {
     if (!readAloud) {

@@ -23650,7 +23650,11 @@
         "uploadNotSent": "Not sent: can't reach {{host}}.",
         "uploadHostUnreachable": "Can't reach {{host}}.",
         "uploadIncomplete": "{{name}} didn't finish uploading. {{reason}}",
-        "searchBotChats": "Search chats"
+        "searchBotChats": "Search chats",
+        "stopLiveVoice": "Leave live mode",
+        "startLiveVoice": "Start live mode",
+        "muteReadAloud": "Stop reading replies aloud",
+        "unmuteReadAloud": "Read replies aloud"
       },
       "tool": {
         "exitCode": "exit {{value0}}",
@@ -25519,6 +25523,15 @@
         "stop": "Stop reading aloud",
         "play": "Read this reply aloud",
         "restOnScreen": "The rest is on screen."
+      },
+      "liveVoice": {
+        "muted": "Microphone muted",
+        "thinking": "Thinking…",
+        "speaking": "Speaking",
+        "listening": "Listening",
+        "unmute": "Unmute the microphone",
+        "mute": "Mute the microphone",
+        "leave": "Leave live mode"
       }
     },
     "tab": {
@@ -26167,6 +26180,50 @@
           "description": "Reads bot replies out loud in the native chat, using the OpenAI-compatible provider above.",
           "toggle": "Read replies aloud",
           "toggleDescription": "Skips code blocks, tables and markdown. Each message also has its own play button."
+        },
+        "liveMode": {
+          "calibrate": "Calibrate the mic",
+          "calibrateDescription": "Stay quiet for three seconds: the room decides the sensitivity.",
+          "calibrated": "Room measured at {{db}} dB. This microphone keeps its own sensitivity.",
+          "calibrateAction": "Measure",
+          "title": "Live mode",
+          "description": "Adds a hands-free conversation to the composer: it listens, sends when you stop talking, speaks the reply, then listens again.",
+          "toggle": "Live voice mode",
+          "toggleDescription": "Uses the dictation mic and the spoken replies provider. Leave it with its own button or with Esc.",
+          "endOfTurn": "End of turn",
+          "endOfTurnDescription": "Silence that sends your message.",
+          "milliseconds": "{{value}} ms",
+          "sensitivity": "Mic sensitivity",
+          "sensitivityDescription": "Speech starts at {{db}} dB. Calibrate it in the microphone test below.",
+          "interrupt": "Interrupt by talking",
+          "interruptDescription": "Talking while the bot speaks cuts its reply.",
+          "voice": "Voice",
+          "voiceDescription": "Provider voice id. Empty uses the provider default.",
+          "speed": "Speaking speed",
+          "speedValue": "{{value}}×",
+          "devicePolicy": "Lower the reply on",
+          "measurements": "Measurements",
+          "measurementsDescription": "Latency of this session per stage. Nothing here reaches the chat.",
+          "resetMeasurements": "Reset",
+          "failures": "{{count}} failed",
+          "policySpeakerphone": "Built-in speakers only",
+          "policySpeakerphoneDescription": "Lowers the reply only when the mic picks up your own speakers.",
+          "policyNoBluetooth": "Everything but Bluetooth",
+          "policyNoBluetoothDescription": "Also lowers replies on wired headsets and USB audio.",
+          "policyEverywhere": "Every device",
+          "policyEverywhereDescription": "Always lowers the reply.",
+          "policyNowhere": "Never",
+          "policyNowhereDescription": "Keeps full volume and turns echo cancellation off."
+        },
+        "spokenReplies": {
+          "unavailable": "Spoken replies need the desktop app",
+          "title": "Spoken replies provider",
+          "description": "Speaks replies through an OpenAI-compatible speech endpoint. It is the same saved provider as the compatible speech-to-text model.",
+          "provider": "Provider",
+          "missing": "No spoken-replies provider saved yet.",
+          "edit": "Edit",
+          "setUp": "Set up",
+          "test": "Test voice"
         }
       },
       "advanced": {

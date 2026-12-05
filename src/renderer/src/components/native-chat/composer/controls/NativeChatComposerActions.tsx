@@ -24,6 +24,10 @@ import { NativeChatComposerGoalChip } from './NativeChatComposerGoalChip'
 import { NativeChatComposerPrimaryButton } from './NativeChatComposerPrimaryButton'
 import { NativeChatAttachButton } from './NativeChatAttachButton'
 import { NativeChatDictationButton } from './NativeChatDictationButton'
+import { NativeChatLiveVoiceButton } from './NativeChatLiveVoiceButton'
+import { NativeChatReadAloudButton } from './NativeChatReadAloudButton'
+import { composerVoiceControls } from '../../../../../../shared/speech/live-voice/composer-voice-controls'
+import { useAppStore } from '@/store/index'
 import { NativeChatContextUsageRing } from '../../usage/NativeChatContextUsageRing'
 import type { NativeChatContextUsageSummary } from '../../../../../../shared/native-chat/native-chat-context-usage-summary'
 import type { NativeChatOptionPickerRequest } from '../../session/options/controls/native-chat-option-picker-request'
@@ -116,6 +120,8 @@ export const NativeChatComposerActions = memo(function NativeChatComposerActions
   useUiLanguageRevision()
   const saveReason =
     editSession && sendDisabled && saveReasonId ? editSession.saveBlockedReason : undefined
+  const voiceSettings = useAppStore((store) => store.settings?.voice)
+  const voiceControls = composerVoiceControls(voiceSettings)
   const roomReplies = useContext(NativeChatRoomContext)?.replies
   const mode = useNativeChatPlanMode({
     surface: sessionOptionsSurface,
@@ -299,6 +305,18 @@ export const NativeChatComposerActions = memo(function NativeChatComposerActions
         ]
       : []),
     { id: 'dictation', priority: 2, content: dictation },
+    ...(voiceControls.liveVoice
+      ? [
+          {
+            id: 'live-voice',
+            priority: 2,
+            content: <NativeChatLiveVoiceButton disabled={dictationDisabled} />
+          }
+        ]
+      : []),
+    ...(voiceControls.readAloud
+      ? [{ id: 'read-aloud', priority: 2, content: <NativeChatReadAloudButton /> }]
+      : []),
     ...(draftNotSaved
       ? [{ id: 'draft', priority: 1, content: <NativeChatComposerDraftNotSavedIcon shown /> }]
       : []),
