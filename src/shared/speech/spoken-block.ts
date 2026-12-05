@@ -6,22 +6,42 @@ export const SPOKEN_REPLY_LIMIT = 450
 /** One-line progress notes ("Dale, reviso el PR") stay under this; anything longer is real content. */
 export const SPOKEN_PROGRESS_LIMIT = 200
 
-const SPOKEN_BLOCK = /<!--\s*spoken:\s*([\s\S]*?)-->/i
-const ANY_SPOKEN_BLOCK = new RegExp(SPOKEN_BLOCK.source, 'gi')
+const SPOKEN_MARKER = /<!--\s*spoken:\s*/i
+
+/** Where the spoken text of the first block starts and ends; an unterminated block ends its paragraph. */
+function spokenBlockRange(markdown: string): { start: number; end: number; text: string } | null {
+  const marker = SPOKEN_MARKER.exec(markdown)
+  if (!marker) {
+    return null
+  }
+  const start = marker.index
+  const bodyStart = marker.index + marker[0].length
+  const close = markdown.indexOf('-->', bodyStart)
+  if (close !== -1) {
+    return { start, end: close + 3, text: markdown.slice(bodyStart, close) }
+  }
+  // Agents forget the closing comment; the paragraph break still bounds what they meant to say.
+  const paragraph = /\n\s*\n/.exec(markdown.slice(bodyStart))
+  const bodyEnd = paragraph ? bodyStart + paragraph.index : markdown.length
+  return { start, end: bodyEnd, text: markdown.slice(bodyStart, bodyEnd) }
+}
 const FENCE = /^\s*(?:```|~~~)/
 
 /** The reply's own speech: the first `<!-- spoken: … -->` block, plain text, or null. */
 export function spokenBlockText(markdown: string): string | null {
-  const match = SPOKEN_BLOCK.exec(markdown)
-  if (!match) {
-    return null
-  }
-  return speakableText(match[1]) || null
+  const range = spokenBlockRange(markdown)
+  return range ? speakableText(range.text) || null : null
 }
 
 /** A spoken block is for the ear only, so the transcript never shows it. */
 export function withoutSpokenBlock(markdown: string): string {
-  return markdown.replace(ANY_SPOKEN_BLOCK, '').trim()
+  let text = markdown
+  let range = spokenBlockRange(text)
+  while (range) {
+    text = `${text.slice(0, range.start)}${text.slice(range.end)}`
+    range = spokenBlockRange(text)
+  }
+  return text.trim()
 }
 
 /** Paragraph texts outside fenced code, in order, as prose. */

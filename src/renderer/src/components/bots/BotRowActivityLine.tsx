@@ -43,6 +43,7 @@ import {
   type BotRowLimit
 } from '../../../../shared/bots/bot-usage-limit-stop'
 import { useBotUsageLimitStops } from './use-bot-usage-limit-stops'
+import { withoutSpokenBlock } from '../../../../shared/speech/spoken-block'
 
 const NO_LINKS: NonNullable<FolderWorkspace['externalConversations']> = []
 const NO_ENTRIES: AgentStatusEntry[] = []
@@ -280,7 +281,7 @@ export function BotRowLineText({
       <>
         <BotRowPlaceLabel place={line.place} />
         {' · '}
-        {line.text}
+        {withoutSpokenBlock(line.text)}
       </>
     )
   }

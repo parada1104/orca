@@ -77,3 +77,17 @@ describe('spokenProgressText', () => {
     expect(spokenProgressText('Detalle. '.repeat(40))).toBeNull()
   })
 })
+
+describe('an unterminated spoken block', () => {
+  it('still speaks only its paragraph', () => {
+    expect(spokenBlockText('<!-- spoken: Revisé el TTS. Falta el cierre\n\nDetalle visible.')).toBe(
+      'Revisé el TTS. Falta el cierre'
+    )
+  })
+
+  it('never shows on screen', () => {
+    expect(withoutSpokenBlock('<!-- spoken: Revisé el TTS.\n\nDetalle visible.')).toBe(
+      'Detalle visible.'
+    )
+  })
+})
