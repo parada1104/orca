@@ -29,12 +29,13 @@ export function ReadAloudSpokenReply({
   // A reply that was already settled when its row mounted came from before this chat was opened.
   const [arrivedSettled] = useState(settled)
   const chatVisible = useChatVoiceStore((store) => store.chatVisible)
-  // Live mode speaks every reply into the conversation, and the chat button can silence the setting.
+  // Live mode speaks new replies too, but never one that was already on screen when it started.
   const chatReadAloud = useChatVoiceStore((store) => store.chatReadAloud)
   const liveVoiceActive = useChatVoiceStore((store) => store.liveVoice.phase !== 'off')
   const readAloud =
-    liveVoiceActive ||
-    (readAloudSetting && chatReadAloud && chatVisible && (!arrivedSettled || readLastOnOpen))
+    (liveVoiceActive || (readAloudSetting && chatReadAloud)) &&
+    chatVisible &&
+    (!arrivedSettled || readLastOnOpen)
 
   useEffect(() => {
     if (!readAloud) {

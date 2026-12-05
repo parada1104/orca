@@ -36,8 +36,6 @@ const TURN_END_TICK_MS = 100
 const ACK_TICK_MS = 200
 const LIVE_ACK_ID_PREFIX = 'live-ack-'
 const REPLY_IDLE_GRACE_MS = 1000
-/** Meter level that counts as the user talking, above room noise. */
-const SPEECH_LEVEL = 0.02
 /** Less speech than this in a turn is room noise, never a message. */
 const MIN_TURN_SPEECH_MS = 250
 
@@ -93,7 +91,8 @@ export function useLiveVoiceMode({
     let lastTickMs = performance.now()
     const offMeter = subscribeDictationMeter((meter) => {
       const now = performance.now()
-      if (meter.isSpeaking || meter.level > SPEECH_LEVEL) {
+      // The analyzer tracks its own noise floor; a fixed level is beaten by any noisy room.
+      if (meter.isSpeaking) {
         lastSpeechMs = now
         spokenMs += now - lastTickMs
       }
