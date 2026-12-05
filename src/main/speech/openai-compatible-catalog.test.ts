@@ -39,7 +39,10 @@ beforeAll(async () => {
   })
   speech = await listen((req, res) => {
     seen.push({ url: req.url ?? '', authorization: req.headers.authorization })
-    if (req.url === '/moved/models') {
+    if (req.url === '/garbled/models') {
+      res.writeHead(200, { 'content-type': 'application/json' })
+      res.end('not json, echoing sk-test')
+    } else if (req.url === '/moved/models') {
       res.writeHead(302, { location: `${elsewhere.base}/v1/models` })
       res.end()
     } else if (req.url === '/v1/models') {
@@ -117,6 +120,14 @@ describe('listOpenAiCompatibleModels', () => {
       'local-a',
       'local-b'
     ])
+  })
+
+  it('rejects an unreadable list without echoing its body', async () => {
+    const listing = listOpenAiCompatibleModels(
+      { baseUrl: `${speech.base}/garbled`, apiKey: 'sk-test' },
+      'speech-to-text'
+    )
+    await expect(listing).rejects.toThrow('The provider sent a list that is not JSON')
   })
 
   it('never follows a redirect, so the key cannot reach another host', async () => {

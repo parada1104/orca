@@ -51,7 +51,10 @@ async function getCatalog(url: string, apiKey: string): Promise<unknown> {
     }
     throw new Error(`The provider answered ${response.status}`)
   }
-  return response.json()
+  // The parser's message can quote the body, which a hostile server could fill with the key.
+  return response.json().catch(() => {
+    throw new Error('The provider sent a list that is not JSON')
+  })
 }
 
 const optionalText = () => z.string().optional().catch(undefined)
