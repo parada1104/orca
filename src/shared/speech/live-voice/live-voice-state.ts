@@ -22,7 +22,7 @@ export type LiveVoiceEvent =
   | { type: 'speech-start' }
   /** The reply finished playing, was stopped, or failed. */
   | { type: 'speech-end' }
-  /** A live acknowledgement finished: the agent is still working, so the turn stays with it. */
+  /** An acknowledgement or progress note ended while the agent still works: the turn stays with it. */
   | { type: 'ack-end' }
 
 export const initialLiveVoiceState: LiveVoiceState = { phase: 'off', muted: false }

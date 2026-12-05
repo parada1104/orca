@@ -24712,9 +24712,14 @@
         "restOnScreen": "El resto está en pantalla."
       },
       "liveVoice": {
-        "ack1": "Claro, lo reviso.",
-        "ack2": "Dame un momento.",
-        "ack3": "Voy a mirarlo ahora."
+        "ack1": "A ver…",
+        "ack2": "Dame un segundo.",
+        "ack3": "Déjame revisar.",
+        "ack4": "Ya, lo miro.",
+        "ack5": "Mmm, déjame ver.",
+        "ack6": "Un momento.",
+        "ack7": "Voy con eso.",
+        "ack8": "Lo estoy mirando."
       }
     },
     "tab": {

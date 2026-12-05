@@ -12,7 +12,10 @@ import {
 } from '../../../../../shared/speech/live-voice/live-voice-settings'
 import type { OutputDevicePolicyName } from '../../../../../shared/speech/live-voice/output-device-policy'
 import { LIVE_VOICE_IDLE_CHOICES_MS } from '../../../../../shared/speech/live-voice/live-voice-turn-watch'
-import { LIVE_VOICE_ACK_DELAY_CHOICES_MS } from '../../../../../shared/speech/live-voice/live-voice-ack'
+import {
+  DEFAULT_LIVE_VOICE_ACK_DELAY_MS,
+  LIVE_VOICE_ACK_DELAY_CHOICES_MS
+} from '../../../../../shared/speech/live-voice/live-voice-ack'
 import { useTranslate } from '@/i18n/use-translate'
 import { Input } from '../../ui/input'
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '../../ui/select'
@@ -231,7 +234,7 @@ export function VoiceLiveModeSettings({
         labelId={speedId}
         control={
           <Select
-            value={String(voiceSettings.liveVoiceAckDelayMs ?? 1800)}
+            value={String(voiceSettings.liveVoiceAckDelayMs ?? DEFAULT_LIVE_VOICE_ACK_DELAY_MS)}
             onValueChange={(value) => onUpdateVoiceSettings({ liveVoiceAckDelayMs: Number(value) })}
             disabled={!liveVoice || voiceSettings.liveVoiceAck === false}
           >

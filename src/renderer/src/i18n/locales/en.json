@@ -25533,9 +25533,14 @@
         "unmute": "Unmute the microphone",
         "mute": "Mute the microphone",
         "leave": "Leave live mode",
-        "ack1": "On it, let me look.",
-        "ack2": "Give me a moment.",
-        "ack3": "Right, checking that now."
+        "ack1": "Let me see…",
+        "ack2": "One second.",
+        "ack3": "Let me check.",
+        "ack4": "Okay, looking at it.",
+        "ack5": "Hmm, let me look.",
+        "ack6": "Give me a moment.",
+        "ack7": "On it.",
+        "ack8": "Checking now."
       }
     },
     "tab": {

@@ -14,7 +14,7 @@ import {
 import { createSpeechVad } from '../../../../../shared/speech/live-voice/speech-vad'
 import { liveVoiceTurnDecision } from '../../../../../shared/speech/live-voice/live-voice-turn-watch'
 import {
-  nextAckIndex,
+  pickAckIndex,
   shouldSayLiveAck
 } from '../../../../../shared/speech/live-voice/live-voice-ack'
 import { subscribeDictationMeter } from '@/components/dictation/dictation-meter-store'
@@ -28,6 +28,7 @@ import {
 } from '../../../../../shared/speech/live-voice/output-device-policy'
 import { installWindowVisibilityInterval } from '@/lib/window-activity/window-visibility-interval'
 import { useChatVoiceStore } from './chat-voice-store'
+import { liveVoiceAckPhrases } from './live-voice-ack-phrases'
 import { liveVoiceLatency } from './live-voice-latency-ledger'
 import { setSpokenReplyVolume, speakReply, stopSpeaking, useSpokenReplyStore } from './spoken-reply'
 import { useTranslate } from '@/i18n/use-translate'
@@ -169,24 +170,22 @@ export function useLiveVoiceMode({
         return
       }
       if (liveVoice.phase === 'speaking') {
-        // An acknowledgement only covers the wait; the agent still owns the turn.
+        // An acknowledgement or a progress note only covers the wait; a working agent keeps the turn.
         const wasAck = lastAudibleIdRef.current?.startsWith(LIVE_ACK_ID_PREFIX) === true
-        useChatVoiceStore.getState().dispatchLiveVoice({ type: wasAck ? 'ack-end' : 'speech-end' })
+        useChatVoiceStore
+          .getState()
+          .dispatchLiveVoice({ type: wasAck || isWorking ? 'ack-end' : 'speech-end' })
       }
     }
     return useSpokenReplyStore.subscribe(sync)
-  }, [])
+  }, [isWorking])
 
   // A tool-heavy turn stays silent for a while; in a spoken conversation that reads as a dropped call.
   useEffect(() => {
     if (phase !== 'thinking' || !config.ack) {
       return
     }
-    const ackPhrases = [
-      t('components.native-chat.liveVoice.ack1', 'On it, let me look.'),
-      t('components.native-chat.liveVoice.ack2', 'Give me a moment.'),
-      t('components.native-chat.liveVoice.ack3', 'Right, checking that now.')
-    ]
+    const ackPhrases = liveVoiceAckPhrases(t)
     const stopTicking = installWindowVisibilityInterval({
       intervalMs: ACK_TICK_MS,
       run: () => {
@@ -194,6 +193,9 @@ export function useLiveVoiceMode({
           nowMs: performance.now(),
           turnSentMs: turnSentAtRef.current,
           delayMs: config.ackDelayMs,
+          agentWorking: isWorking,
+          // Its own text this turn, such as the agent's own acknowledgement, makes the filler redundant.
+          agentWrote: useChatVoiceStore.getState().agentWroteAt > turnSentAtRef.current,
           spokeThisTurn: spokeThisTurnRef.current,
           alreadyAcked: ackedRef.current
         })
@@ -201,7 +203,7 @@ export function useLiveVoiceMode({
           return
         }
         ackedRef.current = true
-        ackIndexRef.current = nextAckIndex(ackIndexRef.current, ackPhrases.length)
+        ackIndexRef.current = pickAckIndex(ackIndexRef.current, ackPhrases.length, Math.random)
         const phrase = ackPhrases[ackIndexRef.current]
         // A progress clip, so the bot's own reply still cuts it and it never cuts a reply.
         void speakReply(`${LIVE_ACK_ID_PREFIX}${ackIndexRef.current}`, phrase, {
@@ -210,7 +212,7 @@ export function useLiveVoiceMode({
       }
     })
     return stopTicking
-  }, [config.ack, config.ackDelayMs, phase, t])
+  }, [config.ack, config.ackDelayMs, isWorking, phase, t])
 
   // A reply that never becomes audible must not hang the conversation.
   useEffect(() => {

@@ -37,6 +37,15 @@ export function ReadAloudSpokenReply({
     chatVisible &&
     (!arrivedSettled || readLastOnOpen)
 
+  const markAgentWrote = useChatVoiceStore((store) => store.markAgentWrote)
+  const hasText = text.trim() !== ''
+  // Live text from the agent tells the live mode its turn is no longer silent.
+  useEffect(() => {
+    if (!arrivedSettled && hasText) {
+      markAgentWrote()
+    }
+  }, [arrivedSettled, hasText, markAgentWrote])
+
   useEffect(() => {
     if (!readAloud) {
       return
