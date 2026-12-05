@@ -38,6 +38,8 @@ type StartAudioCaptureOptions = {
   onFrame?: (samples: Float32Array) => void
   /** false keeps the frames local, for a monitor that must not reach the speech host. Absent = true. */
   feedsHost?: boolean
+  /** false keeps the level absolute, so a distant voice stays quieter than a close one. Absent = true. */
+  autoGainControl?: boolean
 }
 
 // Holds everything said while the model loads, for as long as the host waits for it to load.
@@ -156,7 +158,12 @@ export function useAudioCapture(publishMeter?: DictationMeterPublisher) {
         await openMicrophoneCaptureStream({
           preferredDeviceId: options.microphoneDeviceId,
           preferredDeviceLabel: options.microphoneDeviceLabel,
-          getUserMedia: (constraints) => navigator.mediaDevices.getUserMedia(constraints),
+          getUserMedia: (constraints) =>
+            navigator.mediaDevices.getUserMedia(
+              options.autoGainControl === false && typeof constraints.audio === 'object'
+                ? { ...constraints, audio: { ...constraints.audio, autoGainControl: false } }
+                : constraints
+            ),
           enumerateDevices: navigator.mediaDevices?.enumerateDevices
             ? () => navigator.mediaDevices.enumerateDevices()
             : undefined

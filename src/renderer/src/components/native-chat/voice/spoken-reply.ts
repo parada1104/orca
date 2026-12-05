@@ -28,6 +28,19 @@ export const useSpokenReplyStore = create<SpokenReplyState>(() => ({
   spokenMessageIds: new Set()
 }))
 
+let playbackContext: AudioContext | null = null
+
+/** Measured: a bare <audio> leaks past Chromium's echo canceller, the same clip through WebAudio does not. */
+function playThroughEchoCanceller(element: HTMLAudioElement): void {
+  try {
+    playbackContext ??= new AudioContext()
+    void playbackContext.resume()
+    playbackContext.createMediaElementSource(element).connect(playbackContext.destination)
+  } catch {
+    // Without WebAudio the element still plays on its own.
+  }
+}
+
 /** One clip at a time: starting another reply stops whatever was playing. */
 let currentAudio: HTMLAudioElement | null = null
 let currentObjectUrl: string | null = null
@@ -106,6 +119,7 @@ export async function speakReply(
     }
     const url = URL.createObjectURL(new Blob([audio.data], { type: audio.mimeType }))
     const element = new Audio(url)
+    playThroughEchoCanceller(element)
     currentAudio = element
     currentObjectUrl = url
     const release = (): void => {
@@ -193,6 +207,7 @@ async function playSentence(audio: Blob, speed: number): Promise<void> {
   const url = URL.createObjectURL(audio)
   currentObjectUrl = url
   const element = new Audio(url)
+  playThroughEchoCanceller(element)
   currentAudio = element
   element.volume = playbackVolume
   element.playbackRate = speed

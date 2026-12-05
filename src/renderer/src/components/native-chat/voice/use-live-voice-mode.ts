@@ -24,10 +24,7 @@ import {
   shouldSayLiveAck
 } from '../../../../../shared/speech/live-voice/live-voice-ack'
 import { subscribeDictationMeter } from '@/components/dictation/dictation-meter-store'
-import {
-  BARGE_MONITOR_VAD,
-  createBargeIn
-} from '../../../../../shared/speech/live-voice/speech-barge-in'
+import { createBargeIn } from '../../../../../shared/speech/live-voice/speech-barge-in'
 import {
   classifyOutputDevice,
   outputDevicePolicy
@@ -235,7 +232,7 @@ export function useLiveVoiceMode({
     if (!monitorBargeIn || !config.interrupt) {
       return
     }
-    const vad = createSpeechVad(BARGE_MONITOR_VAD)
+    const vad = createSpeechVad(config.bargeVad)
     const barge = createBargeIn({ confirmMs: config.bargeConfirmMs })
     let onsetAt = 0
     let cancelled = false
@@ -252,6 +249,7 @@ export function useLiveVoiceMode({
       }
       await monitorCapture.start({
         feedsHost: false,
+        autoGainControl: false,
         onFrame: (samples) => {
           const level = gatedLevelDb(
             speechFrameFeatures(samples, DICTATION_SAMPLE_RATE),
@@ -293,6 +291,7 @@ export function useLiveVoiceMode({
     }
   }, [
     config.bargeConfirmMs,
+    config.bargeVad,
     config.devicePolicy,
     config.gate,
     config.interrupt,

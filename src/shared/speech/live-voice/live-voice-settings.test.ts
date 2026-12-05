@@ -111,3 +111,14 @@ describe('liveVoiceSpeechLevel', () => {
     expect(liveVoiceConfig(getDefaultVoiceSettings()).speechLevel).toBeCloseTo(0.055, 5)
   })
 })
+
+it('asks an interruption for a voice 8 dB above the calibrated onset, so a distant one cannot cut the reply', () => {
+  const base = getDefaultVoiceSettings()
+  const config = liveVoiceConfig(base)
+  expect(config.vad.onsetDb).toBe(-40)
+  expect(config.bargeVad.onsetDb).toBe(-32)
+  expect(config.bargeVad.releaseDb).toBe(-37)
+  expect(config.bargeVad.hangoverMs).toBeLessThan(400)
+  const calibrated = liveVoiceConfig({ ...base, liveVoiceSensitivity: 1 })
+  expect(calibrated.bargeVad.onsetDb).toBe(calibrated.vad.onsetDb + 8)
+})

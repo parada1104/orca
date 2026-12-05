@@ -2,7 +2,7 @@ import type { VoiceSettings } from '../speech-types'
 import { DEFAULT_SPEECH_GATE_THRESHOLDS, type SpeechGateThresholds } from './speech-frame-features'
 import { DEFAULT_SPEECH_VAD, type SpeechVadOptions } from './speech-vad'
 import { DEFAULT_TURN_END } from './speech-turn-end'
-import { DEFAULT_BARGE_IN } from './speech-barge-in'
+import { BARGE_MONITOR_VAD, DEFAULT_BARGE_IN } from './speech-barge-in'
 import { DEFAULT_LIVE_VOICE_ACK_DELAY_MS, LIVE_VOICE_ACK_DELAY_CHOICES_MS } from './live-voice-ack'
 import { DEFAULT_OUTPUT_DEVICE_POLICY, type OutputDevicePolicyName } from './output-device-policy'
 
@@ -20,6 +20,8 @@ export const MAX_LIVE_VOICE_SPEED = 2
 export const LIVE_VOICE_ONSET_DB = { least: -28, most: -52 } as const
 /** A calibrated onset sits this far above the measured noise floor. */
 export const LIVE_VOICE_CALIBRATION_MARGIN_DB = 12
+/** An interruption needs a voice this far above the listening onset: close speech, not the next room. */
+export const LIVE_VOICE_BARGE_MARGIN_DB = 8
 
 export const LIVE_VOICE_END_OF_TURN_CHOICES_MS = [500, 800, 1200, 1600] as const
 
@@ -37,6 +39,8 @@ export type LiveVoiceConfig = {
   speed: number
   devicePolicy: OutputDevicePolicyName
   vad: SpeechVadOptions
+  /** The monitor that hears an interruption over a reply. */
+  bargeVad: SpeechVadOptions
   gate: SpeechGateThresholds
   bargeConfirmMs: number
 }
@@ -97,6 +101,12 @@ export function liveVoiceConfig(
     devicePolicy: voice?.liveVoiceDevicePolicy ?? DEFAULT_OUTPUT_DEVICE_POLICY,
     // The gate's energy floor follows the onset so calibration never lets noise through.
     vad: { ...DEFAULT_SPEECH_VAD, onsetDb, releaseDb: onsetDb - 5 },
+    bargeVad: {
+      ...DEFAULT_SPEECH_VAD,
+      ...BARGE_MONITOR_VAD,
+      onsetDb: onsetDb + LIVE_VOICE_BARGE_MARGIN_DB,
+      releaseDb: onsetDb + LIVE_VOICE_BARGE_MARGIN_DB - 5
+    },
     gate: { ...DEFAULT_SPEECH_GATE_THRESHOLDS, minRmsDb: onsetDb - 15 },
     bargeConfirmMs:
       LIVE_VOICE_INTERRUPT_CHOICES_MS.find((choice) => choice === voice?.liveVoiceInterruptMs) ??
