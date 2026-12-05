@@ -148,6 +148,10 @@ export function useLiveVoiceMode({
       return
     }
     send()
+    // One acknowledgement per sent turn: thinking is re-entered after the ack itself.
+    turnSentAtRef.current = performance.now()
+    ackedRef.current = false
+    spokeThisTurnRef.current = false
     dispatchLiveVoice({ type: 'turn-sent' })
   }, [dictationState, dispatchLiveVoice, send, textareaRef])
 
@@ -183,9 +187,6 @@ export function useLiveVoiceMode({
       t('components.native-chat.liveVoice.ack2', 'Give me a moment.'),
       t('components.native-chat.liveVoice.ack3', 'Right, checking that now.')
     ]
-    turnSentAtRef.current = performance.now()
-    ackedRef.current = false
-    spokeThisTurnRef.current = useSpokenReplyStore.getState().playingMessageId !== null
     const stopTicking = installWindowVisibilityInterval({
       intervalMs: ACK_TICK_MS,
       run: () => {
