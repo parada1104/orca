@@ -120,5 +120,5 @@ it('asks an interruption for a voice 8 dB above the calibrated onset, so a dista
   expect(config.bargeVad.releaseDb).toBe(-37)
   expect(config.bargeVad.hangoverMs).toBeLessThan(400)
   const calibrated = liveVoiceConfig({ ...base, liveVoiceSensitivity: 1 })
-  expect(calibrated.bargeVad.onsetDb).toBe(calibrated.vad.onsetDb + 8)
+  expect(calibrated.bargeVad.onsetDb).toBe(liveVoiceOnsetDb(1) + 8)
 })
