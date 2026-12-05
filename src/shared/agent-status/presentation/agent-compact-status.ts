@@ -16,7 +16,7 @@ export type CompactAgentStatusEntry = Parameters<typeof agentVerdictStatusLine>[
 
 /** What the agent itself reported, as every compact row reads it (a sidebar card's, a bot row's on
  *  either app); null when it has said nothing yet. */
-export function compactAgentStatusLine(args: {
+function compactAgentStatusLineText(args: {
   entry: CompactAgentStatusEntry
   state: AgentRowState
   presentation: ProgramStatusPresentation
@@ -60,4 +60,11 @@ export function compactAgentStatusLine(args: {
     withoutSpokenBlock(args.lastAssistantMessage ?? entry.lastAssistantMessage?.trim() ?? '') ||
     null
   )
+}
+
+/** Its line previews on screen, so a reply's spoken block never rides along. */
+export function compactAgentStatusLine(
+  args: Parameters<typeof compactAgentStatusLineText>[0]
+): string | null {
+  return withoutSpokenBlock(compactAgentStatusLineText(args) ?? '') || null
 }
