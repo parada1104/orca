@@ -7,6 +7,7 @@ import {
 import { agentNoUpdateLabel, type AgentRowState } from './agent-row-decay-state'
 import { formatAgentToolPreview } from './agent-row-tool-preview'
 import { agentVerdictStatusLine } from './agent-verdict-status-line'
+import { withoutSpokenBlock } from '../../speech/spoken-block'
 
 export type CompactAgentStatusEntry = Parameters<typeof agentVerdictStatusLine>[0] &
   Parameters<typeof formatAgentToolPreview>[0] &
@@ -54,5 +55,9 @@ export function compactAgentStatusLine(args: {
   if (presentation.message) {
     return presentation.message
   }
-  return (args.lastAssistantMessage ?? entry.lastAssistantMessage?.trim()) || null
+  // The last message previews on screen: a spoken block belongs to the ear only.
+  return (
+    withoutSpokenBlock(args.lastAssistantMessage ?? entry.lastAssistantMessage?.trim() ?? '') ||
+    null
+  )
 }

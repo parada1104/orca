@@ -10,6 +10,7 @@ import type { BotListWait } from './bot-list-waits'
 import { newestBotActivity } from './bot-row-activity'
 import type { BotWorkspaceLiveCounts } from './bot-sidebar-workspaces'
 import { chatPaneKey } from '../agent-session/view/chat-pane-address'
+import { withoutSpokenBlock } from '../speech/spoken-block'
 
 /** Where a turn is: a thread's service and place as people name it, or (no service) a side chat's title. */
 export type BotRowPlace = { source: ConnectorSource | null; label: string }
@@ -250,8 +251,11 @@ export function botRowLineText(
       return t('bots.row.reading', 'Reading your message')
     case 'replying':
       return line.place ? botRowReplyingAt(t, line.place) : t('bots.row.replying', 'Replying')
-    case 'activity':
-      return line.place ? `${line.place.label} · ${line.text}` : line.text
+    case 'activity': {
+      // A spoken block is for the ear only: this line previews the chat text on screen.
+      const text = withoutSpokenBlock(line.text)
+      return line.place ? `${line.place.label} · ${text}` : text
+    }
     case 'needYouElsewhere':
       return t('bots.panel.needYou', '{{count}} need you', {
         count: line.count,
