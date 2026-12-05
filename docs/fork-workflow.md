@@ -94,6 +94,27 @@ pnpm build:mac
 
 To install, Robert opens Orca, holds Cmd+Option while choosing **Check for Updates…** and picks **Choose a Local Orca Build** ("Elegir una compilación local de Orca"), then selects `dist/latest-mac.yml`. The sync never installs the build. Orca rejects a build whose version equals the running one, and the install stops if the code signature does not match the running Orca.
 
+## Making the fork build the default Orca
+
+`/Applications/Orca.app` becomes the fork build and the official app stays as `/Applications/Orca - official.app` to go back. The profile does not move: the local build has the official `appId` (`com.stablyai.orca`) and product name (`config/electron-builder.config.cjs`), and a packaged app ignores `ORCA_DEV_USER_DATA_PATH`, so both open the same userData with today's bots, chats, items, automations and settings.
+
+Before the swap, in the running official Orca:
+
+1. Settings → Update behavior: choose **Check** (`automaticUpdateMode: 'notify'`). The fork build still checks the official GitHub releases, and any official `1.4.291` or later counts as newer than `1.4.291-local.*`; **Check** only offers it, **Install** would replace the fork on the next restart. The setting lives in the shared profile, so it carries over.
+2. Make sure the official app is not newer than the fork's base version (`package.json` `version`). The fork opens stores saved by a newer Orca read-only; rebase onto that tag first if it is.
+3. Quit Orca.
+
+Then, from `.worktrees/main`:
+
+```sh
+docs/install-fork.sh                 # installs dist/mac-arm64/Orca.app (or a path you pass)
+docs/install-fork.sh --rollback      # puts the official app back
+```
+
+The script refuses while Orca runs, checks that the build's bundle id matches the installed one and that its version is `*-local.*`, moves the official app aside once, and on later runs replaces the previous fork build (kept as `Orca - fork previous.app`). It never touches the profile.
+
+The local build is not signed with the official certificate, so on the first launch macOS may ask once for Keychain access to "Orca Safe Storage" (allow it, or saved keys stay unreadable) and for folder permissions again. Going back to an older official version opens stores the fork upgraded read-only until that official version catches up.
+
 ## Rules
 
 - No push, no pull request, nothing written to `~/.orca`, no secrets in the repo.
