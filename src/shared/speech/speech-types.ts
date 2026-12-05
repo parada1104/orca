@@ -156,6 +156,8 @@ export type VoiceSettings = {
   dictationCorrectionWord?: string
   /** Speaks each new final bot reply in the native chat. Absent = off. */
   readRepliesAloud?: boolean
+  /** Hands-free voice chat from the composer: listen, send, speak the reply, listen again. Absent = off. */
+  liveVoiceMode?: boolean
 }
 
 /** Where a dictation goes: an engine in the desktop's own process takes repoTerms, a host resolves worktreeId itself. */
