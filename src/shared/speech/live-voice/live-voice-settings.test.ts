@@ -68,6 +68,17 @@ describe('liveVoiceConfig', () => {
     expect(config.vad.onsetDb).toBe(LIVE_VOICE_ONSET_DB.most)
   })
 
+  it('prefers the calibration of the microphone in use', () => {
+    const voice = {
+      ...getDefaultVoiceSettings(),
+      liveVoiceSensitivity: 0.5,
+      liveVoiceSensitivityByDevice: { 'mic-a': 1 }
+    }
+    expect(liveVoiceConfig(voice, 'mic-a').vad.onsetDb).toBe(LIVE_VOICE_ONSET_DB.most)
+    expect(liveVoiceConfig(voice, 'mic-b').vad.onsetDb).toBe(-40)
+    expect(liveVoiceConfig(voice).vad.onsetDb).toBe(-40)
+  })
+
   it('rejects an end-of-turn value the pane never offers and clamps the speed', () => {
     const config = liveVoiceConfig({
       ...getDefaultVoiceSettings(),

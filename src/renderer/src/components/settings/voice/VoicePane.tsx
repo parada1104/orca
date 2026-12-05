@@ -15,6 +15,8 @@ import {
 } from './voice-dictation-toggle'
 import { VoiceWordsSettings } from './VoiceWordsSettings'
 import { VoiceReadAloudSettings } from './VoiceReadAloudSettings'
+import { VoiceLiveModeSettings } from './VoiceLiveModeSettings'
+import { VoiceSpokenRepliesSettings } from './VoiceSpokenRepliesSettings'
 import { VoiceCleanupSettings } from './VoiceCleanupSettings'
 import type { SourceControlAiSettingsPatch } from '../../../../../shared/source-control/ai/settings/source-control-ai-settings-types'
 import { VoiceInputSettings } from './VoiceInputSettings'
@@ -345,7 +347,14 @@ export function VoicePane({
         onUpdateVoiceSettings={updateVoiceSettings}
       />
 
+      <VoiceSpokenRepliesSettings />
+
       <VoiceReadAloudSettings
+        voiceSettings={voiceSettings}
+        onUpdateVoiceSettings={updateVoiceSettings}
+      />
+
+      <VoiceLiveModeSettings
         voiceSettings={voiceSettings}
         onUpdateVoiceSettings={updateVoiceSettings}
       />

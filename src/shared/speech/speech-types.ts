@@ -162,6 +162,8 @@ export type VoiceSettings = {
   liveVoiceEndOfTurnMs?: number
   /** 0 hears only loud speech, 1 hears a whisper; 0.5 is the reference -40 dB onset. Absent = 0.5. */
   liveVoiceSensitivity?: number
+  /** Calibrated sensitivity per microphone device id; it wins over liveVoiceSensitivity on that device. */
+  liveVoiceSensitivityByDevice?: Record<string, number>
   /** Talking over the bot cuts its reply. Absent = on. */
   liveVoiceInterrupt?: boolean
   /** Voice for spoken replies; empty uses the provider's own. Absent = empty. */

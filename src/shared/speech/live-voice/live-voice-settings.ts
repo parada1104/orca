@@ -55,8 +55,14 @@ export function sensitivityForNoiseFloor(noiseFloorDb: number): number {
   return clamp01((wanted - LIVE_VOICE_ONSET_DB.least) / span)
 }
 
-export function liveVoiceConfig(voice: VoiceSettings | undefined): LiveVoiceConfig {
-  const sensitivity = voice?.liveVoiceSensitivity ?? DEFAULT_LIVE_VOICE_SENSITIVITY
+export function liveVoiceConfig(
+  voice: VoiceSettings | undefined,
+  microphoneDeviceId: string | null = null
+): LiveVoiceConfig {
+  const calibrated = microphoneDeviceId
+    ? voice?.liveVoiceSensitivityByDevice?.[microphoneDeviceId]
+    : undefined
+  const sensitivity = calibrated ?? voice?.liveVoiceSensitivity ?? DEFAULT_LIVE_VOICE_SENSITIVITY
   const onsetDb = liveVoiceOnsetDb(sensitivity)
   const savedEndOfTurn = voice?.liveVoiceEndOfTurnMs
   const endOfTurnMs =
