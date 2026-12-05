@@ -1,5 +1,7 @@
 import { describe, expect, it } from 'vitest'
 import { BARGE_MONITOR_VAD, DEFAULT_BARGE_IN, createBargeIn } from './speech-barge-in'
+import { createSpeechVad } from './speech-vad'
+import { liveVoiceConfig } from './live-voice-settings'
 
 type Activity = { activity: 'speech_start' | 'speech_end'; atMs: number }
 
@@ -88,5 +90,51 @@ describe('createBargeIn', () => {
 
   it('needs a shorter VAD hangover than the listening indicator', () => {
     expect(BARGE_MONITOR_VAD.hangoverMs).toBeLessThan(400)
+  })
+})
+
+// Gated monitor levels, one per 100 ms frame, measured over a playing reply (-120 = refused by the gate).
+const BARKS = [
+  -120, -34, -22, -24, -53, -120, -26, -25, -120, -120, -24, -20, -120, -120, -54, -44, -42, -36,
+  -48
+]
+const KNOCKS = [-29, -120, -120, -120, -120, -120, -120, -25, -120, -120]
+const NEXT_ROOM = [-46, -120, -46, -49, -120, -50, -120, -47, -120, -53]
+const CLOSE_VOICE = [
+  -35, -29, -28, -42, -120, -120, -35, -30, -29, -120, -120, -27, -120, -120, -21, -23, -27, -25,
+  -29, -21, -28
+]
+
+function monitorDecisions(levels: number[]): string[] {
+  const vad = createSpeechVad(liveVoiceConfig(undefined).bargeVad)
+  const barge = createBargeIn()
+  const decisions: string[] = []
+  levels.forEach((level, index) => {
+    const now = index * 100
+    const event = vad.push(level, now)
+    if (event) {
+      barge.onActivity(event, now)
+    }
+    const decision = barge.tick(now)
+    if (decision) {
+      decisions.push(`${decision}@${now}`)
+    }
+  })
+  return decisions
+}
+
+describe('barge-in monitor over measured sounds', () => {
+  it('never cuts the reply for barks, knocks or voices from the next room', () => {
+    for (const levels of [BARKS, KNOCKS, NEXT_ROOM]) {
+      expect(monitorDecisions(levels).filter((decision) => decision.startsWith('confirm'))).toEqual(
+        []
+      )
+    }
+  })
+
+  it('cuts it for a close voice that keeps talking', () => {
+    expect(monitorDecisions(CLOSE_VOICE).some((decision) => decision.startsWith('confirm'))).toBe(
+      true
+    )
   })
 })

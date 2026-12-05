@@ -26,8 +26,8 @@ export const DEFAULT_BARGE_IN: Required<BargeInOptions> = {
   duckMs: 150
 }
 
-/** The monitor VAD needs a short hangover, or speech_end could never arrive before confirmMs. */
-export const BARGE_MONITOR_VAD = { hangoverMs: 120 } as const
+/** One 100 ms frame of hangover: a two-frame gap ends the run, so barks never add up to confirmMs. */
+export const BARGE_MONITOR_VAD = { hangoverMs: 100 } as const
 
 export function createBargeIn(options: BargeInOptions = {}): BargeInDetector {
   const { confirmMs, holdMs, duckMs } = { ...DEFAULT_BARGE_IN, ...options }
