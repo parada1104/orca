@@ -43,7 +43,9 @@ S20 (04b) «Estado visible … con un indicador que reaccione al nivel de voz, a
 - T13 (04c R3,R4) reading the last reply on open is an option that is off by default; a chat that is not on screen never speaks. done `30a27e2cef3`
 - T14 (04c, CLI) dev CLI built: `out/cli/index.js` (1190 B); the global `orca-dev` symlink needs sudo, so it was left out.
 - T15 (silence) end of turn and the 15 s idle stop read the renderer meter, not the local recognizer; leaving the mode silences and closes the mic. done `4c785cb51d6`, `f4a0e4b`
-- T16 (E2E) live run against the dev: see L11-L14.
+- T16 (E2E) live run against the dev: see L11-L14 and L18-L24.
+- T17 (ack, Robert) acknowledgement before tools: one short localized phrase (3 rotating, es/en) after 1.8 s of a silent sent turn, 1.5/2 s or off in Settings → Voz; never after the bot spoke, one per turn, the turn stays with the agent. done `1df1866e464`, `78eb0e13426`, `91112861f4f`
+- T18 (fixes found by the E2E) idle clock ignores noise blips (`0c7125ad9fc`); live mode never reads a reply already on screen (`71ff160dff6`); sensitivity sets the speech threshold (`6d8d198d3a4`); draft and visibility read the way the input exposes them (`02260140f97`).
 
 ## Log
 
@@ -64,3 +66,11 @@ L15 (E2E, 15 s idle stop): verified that live mode closes the mic without any sp
 L16 (defect seen once, not reproducible): after a burst of HMR edits the workspace pane hit a React boundary in `NativeChatLiveVoiceMount` (`useStore` over a null store). A fresh load is clean (`live bars after reload: 0`, no dialog) and no later run reproduced it; it is dev HMR fallout of the zustand module being replaced mid-session, not a fresh-load path. Reported, not hidden.
 L17 (ferretería del E2E): the acoustic run needs a real room; the microphone test reported «Muy bajo» until the input volume was raised, so the capture was real but quiet. Input volume was restored to its original 17 after the run.
 L10 (slice boundary): the branch is one feature slice of ~4200 authored lines because 04 and 04b were merged into one assignment; the reviewable units are the four commits T2, T3/T4/T5/T8, T7 and T6.
+
+L18 (user, verbatim): «si el turno empieza a usar herramientas y en unos 1,5 a 2 s no se ha dicho nada, se dice un acuse corto, localizado y variado (pocas frases que roten, configurable o desactivable en Ajustes → Voz), y no se repite si el bot ya habló. Inclúyelo en el E2E con tiempos.»
+L19 (user, verbatim): «el modo en vivo se detiene y cierra el micrófono tras 15 s de silencio sin habla (configurable en Ajustes → Voz, por defecto 15 s; aparte del fin de turno de 800 ms). Verifícalo en el E2E con evidencia de tiempos.»
+L20 (E2E, idle stop): `Listening` t+9 ms → mic closed t+14 994 ms; a second run 15 018 ms after the reply ended. In-page trace: `idle_stop` at 15 004 ms. Earlier «45 s» readings were a test-harness artifact: Playwright `locator.textContent()` waits up to 30 s for a missing element, so the bar's disappearance was seen 30 s late; replaced with `count()`.
+L21 (E2E, ack): turn sent → ack audible 1 970 ms, 1 854 ms (one ack per turn after `91112861f4f`); Irma's reply then cut the ack (4 151 ms). Before the fix a long tool turn heard two acks, and the end of an ack reopened the mic while the agent worked; both fixed and re-run.
+L22 (E2E, barge-in): talking over the reply at t+12 421 ms cut it, bar back to `Listening` at t+13 712 ms; measurements view `interrupt_stop p50 440 ms`. A run without talking over recorded no interrupt (`interrupt_stop —`), so no self-interruption from the speakers; one earlier unexplained 441 ms sample did not reproduce.
+L23 (E2E, measurements): `stt_final p50 11 228 ms` (measured from capture start, so it includes the spoken question), `first_audio p50 3 016 ms · p90 3 339 ms`, `interrupt_stop 440 ms`; `capture_start` and `first_visible` are never recorded by the hook — a known gap.
+L24 (defect, dev only): adding a hook to `useLiveVoiceMode` while the dev runs makes the lazy chunk hot-swap without Fast Refresh, and React throws in `NativeChatLiveVoiceMount` (`getSnapshot` of null); «Reintentar» or a reload clears it and no fresh load reproduces it.
