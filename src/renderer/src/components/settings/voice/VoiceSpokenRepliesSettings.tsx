@@ -11,6 +11,28 @@ import { SettingsGroup } from '../section-layout/SettingsGroup'
 
 const SAMPLE_TEXT = 'This is how your bot will sound in live mode.'
 
+/** Synthesizes and plays the sample; returns a message to show, or null when it played. */
+async function playSample(
+  unavailable: string,
+  audioRef: { current: HTMLAudioElement | null }
+): Promise<string | null> {
+  const synthesized = await window.api.speech
+    .synthesizeSpeech?.(SAMPLE_TEXT)
+    .catch((error) => error)
+  if (!(synthesized instanceof Object) || !('data' in synthesized)) {
+    return (
+      (synthesized instanceof Error ? readIpcErrorMessage(synthesized) : undefined) ?? unavailable
+    )
+  }
+  audioRef.current?.pause()
+  const url = URL.createObjectURL(new Blob([synthesized.data], { type: synthesized.mimeType }))
+  const element = new Audio(url)
+  audioRef.current = element
+  element.onended = () => URL.revokeObjectURL(url)
+  await element.play().catch(() => undefined)
+  return null
+}
+
 /** The spoken-replies provider: the same saved endpoint the STT section uses, plus a test. */
 export function VoiceSpokenRepliesSettings(): React.JSX.Element {
   const t = useTranslate()
@@ -31,26 +53,16 @@ export function VoiceSpokenRepliesSettings(): React.JSX.Element {
 
   const testVoice = useCallback(async () => {
     setTesting(true)
-    try {
-      const audio = await window.api.speech.synthesizeSpeech?.(SAMPLE_TEXT)
-      if (!audio) {
-        throw new Error(
-          t(
-            'components.settings.voice.spokenReplies.unavailable',
-            'Spoken replies need the desktop app'
-          )
-        )
-      }
-      audioRef.current?.pause()
-      const url = URL.createObjectURL(new Blob([audio.data], { type: audio.mimeType }))
-      const element = new Audio(url)
-      audioRef.current = element
-      element.onended = () => URL.revokeObjectURL(url)
-      await element.play()
-    } catch (error) {
-      toast.error(readIpcErrorMessage(error))
-    } finally {
-      setTesting(false)
+    const failure = await playSample(
+      t(
+        'components.settings.voice.spokenReplies.unavailable',
+        'Spoken replies need the desktop app'
+      ),
+      audioRef
+    )
+    setTesting(false)
+    if (failure) {
+      toast.error(failure)
     }
   }, [t])
 

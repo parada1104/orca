@@ -1,4 +1,4 @@
-import { useId, useSyncExternalStore } from 'react'
+import { useId } from 'react'
 import { liveVoiceLatency } from '@/components/native-chat/voice/live-voice-latency-ledger'
 import type { LiveVoiceStageReport } from '../../../../../shared/speech/live-voice/live-voice-latency'
 import { Button } from '../../ui/button'
@@ -43,17 +43,6 @@ function stageTiming(stage: LiveVoiceStageReport): string {
   return `p50 ${Math.round(stage.p50Ms ?? 0)} ms · p90 ${Math.round(stage.p90Ms ?? 0)} ms`
 }
 
-/** A counter so the read-only report re-reads; the ledger itself stays plain. */
-function useLatencyTick(): number {
-  return useSyncExternalStore(
-    (onChange) => {
-      const timer = setInterval(onChange, 2000)
-      return () => clearInterval(timer)
-    },
-    () => Math.floor(performance.now() / 2000)
-  )
-}
-
 /** Live voice: a hands-free conversation in the composer, speaking replies and listening again. */
 export function VoiceLiveModeSettings({
   voiceSettings,
@@ -64,7 +53,6 @@ export function VoiceLiveModeSettings({
   const policyId = useId()
   const speedId = useId()
   const liveVoice = voiceSettings.liveVoiceMode === true
-  useLatencyTick()
   const report = liveVoiceLatency.report() ?? EMPTY_REPORT
   const policyItems: { value: OutputDevicePolicyName; name: string; description: string }[] = [
     {
@@ -159,7 +147,7 @@ export function VoiceLiveModeSettings({
         label={t('components.settings.voice.liveMode.sensitivity', 'Mic sensitivity')}
         description={t(
           'components.settings.voice.liveMode.sensitivityDescription',
-          'Speech starts at {{db}} dB. Measure the room below to fit this microphone.',
+          'Speech starts at {{db}} dB. Calibrate it in the microphone test below.',
           { db: Math.round(liveVoiceOnsetDb(sensitivity)) }
         )}
         alignTop

@@ -34,16 +34,13 @@ export function VoiceLiveCalibration({
   const calibrate = useCallback(async () => {
     const levels: number[] = []
     setMeasuring(true)
-    try {
-      await capture.start({
-        feedsHost: false,
-        onFrame: (samples) => levels.push(speechFrameFeatures(samples, DICTATION_SAMPLE_RATE).rmsDb)
-      })
-      await new Promise((resolve) => setTimeout(resolve, CALIBRATION_MS))
-    } finally {
-      capture.stop()
-      setMeasuring(false)
-    }
+    await capture.start({
+      feedsHost: false,
+      onFrame: (samples) => levels.push(speechFrameFeatures(samples, DICTATION_SAMPLE_RATE).rmsDb)
+    })
+    await new Promise((resolve) => setTimeout(resolve, CALIBRATION_MS))
+    capture.stop()
+    setMeasuring(false)
     const floor = nearestRankPercentile(levels, NOISE_FLOOR_PERCENTILE)
     if (floor === null) {
       return

@@ -19,9 +19,9 @@ import {
 } from '../../../../../shared/speech/live-voice/speech-barge-in'
 import {
   classifyOutputDevice,
-  outputDevicePolicy,
-  type OutputDeviceClass
+  outputDevicePolicy
 } from '../../../../../shared/speech/live-voice/output-device-policy'
+import { installWindowVisibilityInterval } from '@/lib/window-activity/window-visibility-interval'
 import { useChatVoiceStore } from './chat-voice-store'
 import { liveVoiceLatency } from './live-voice-latency-ledger'
 import { setSpokenReplyVolume, stopSpeaking, useSpokenReplyStore } from './spoken-reply'
@@ -49,7 +49,6 @@ export function useLiveVoiceMode({
   const listening = shouldListen({ phase, muted })
   const captureStartedAtRef = useRef(0)
   const dictationEndedAtRef = useRef(0)
-  const deviceClassRef = useRef<OutputDeviceClass>('unknown')
 
   // Capture runs only while the conversation waits for the user, so the mic never hears the reply.
   useEffect(() => {
@@ -71,14 +70,17 @@ export function useLiveVoiceMode({
     const offSpeechPending = window.api.speech.onSpeechPending(({ pending }) => {
       ender.onActivity(pending ? 'speech_start' : 'speech_end', performance.now())
     })
-    const timer = setInterval(() => {
-      if (ender.tick(performance.now()) === 'end_turn') {
-        dispatchDictationControl('stop')
+    const stopTicking = installWindowVisibilityInterval({
+      intervalMs: TURN_END_TICK_MS,
+      run: () => {
+        if (ender.tick(performance.now()) === 'end_turn') {
+          dispatchDictationControl('stop')
+        }
       }
-    }, TURN_END_TICK_MS)
+    })
     return () => {
       offSpeechPending()
-      clearInterval(timer)
+      stopTicking()
     }
   }, [config.endOfTurnMs, listening])
 
@@ -133,16 +135,15 @@ export function useLiveVoiceMode({
     }
     const vad = createSpeechVad(BARGE_MONITOR_VAD)
     const barge = createBargeIn({ confirmMs: config.bargeConfirmMs })
-    let bargedAt = 0
+    let onsetAt = 0
     let cancelled = false
     const start = async (): Promise<void> => {
       const devices = await navigator.mediaDevices?.enumerateDevices?.().catch(() => [])
       const output = devices?.find((device) => device.kind === 'audiooutput')
-      deviceClassRef.current = classifyOutputDevice({
-        label: output?.label ?? '',
-        kind: output?.kind ?? 'audiooutput'
-      })
-      const policy = outputDevicePolicy(deviceClassRef.current, config.devicePolicy)
+      const policy = outputDevicePolicy(
+        classifyOutputDevice({ label: output?.label ?? '', kind: output?.kind ?? 'audiooutput' }),
+        config.devicePolicy
+      )
       setSpokenReplyVolume(policy.duckVolume)
       if (cancelled) {
         return
@@ -155,29 +156,33 @@ export function useLiveVoiceMode({
             config.gate
           )
           const event = vad.push(level, performance.now())
-          if (event) {
-            barge.onActivity(event, performance.now())
+          if (!event) {
+            return
           }
+          onsetAt = performance.now()
+          barge.onActivity(event, onsetAt)
         }
       })
     }
     void start()
-    const timer = setInterval(() => {
-      const decision = barge.tick(performance.now())
-      if (decision === 'restore') {
-        setSpokenReplyVolume(1)
+    const stopTicking = installWindowVisibilityInterval({
+      intervalMs: TURN_END_TICK_MS,
+      run: () => {
+        const decision = barge.tick(performance.now())
+        if (decision === 'restore') {
+          setSpokenReplyVolume(1)
+        }
+        if (decision === 'confirm') {
+          liveVoiceLatency.since('interrupt_stop', onsetAt, performance.now())
+          setSpokenReplyVolume(1)
+          stopSpeaking()
+          dispatchLiveVoice({ type: 'speech-end' })
+        }
       }
-      if (decision === 'confirm') {
-        bargedAt = performance.now()
-        liveVoiceLatency.since('interrupt_stop', bargedAt, performance.now())
-        setSpokenReplyVolume(1)
-        stopSpeaking()
-        dispatchLiveVoice({ type: 'speech-end' })
-      }
-    }, TURN_END_TICK_MS)
+    })
     return () => {
       cancelled = true
-      clearInterval(timer)
+      stopTicking()
       monitorCapture.stop()
       setSpokenReplyVolume(1)
     }
