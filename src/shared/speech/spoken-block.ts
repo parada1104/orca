@@ -1,0 +1,88 @@
+import { speakableText } from './speakable-text'
+
+/** Roughly 30 seconds of speech: past it, a reply is summarized instead of read whole. */
+export const SPOKEN_REPLY_LIMIT = 450
+
+/** One-line progress notes ("Dale, reviso el PR") stay under this; anything longer is real content. */
+export const SPOKEN_PROGRESS_LIMIT = 200
+
+const SPOKEN_BLOCK = /<!--\s*spoken:\s*([\s\S]*?)-->/i
+const ANY_SPOKEN_BLOCK = new RegExp(SPOKEN_BLOCK.source, 'gi')
+const FENCE = /^\s*(?:```|~~~)/
+
+/** The reply's own speech: the first `<!-- spoken: … -->` block, plain text, or null. */
+export function spokenBlockText(markdown: string): string | null {
+  const match = SPOKEN_BLOCK.exec(markdown)
+  if (!match) {
+    return null
+  }
+  return speakableText(match[1]) || null
+}
+
+/** A spoken block is for the ear only, so the transcript never shows it. */
+export function withoutSpokenBlock(markdown: string): string {
+  return markdown.replace(ANY_SPOKEN_BLOCK, '').trim()
+}
+
+/** Paragraph texts outside fenced code, in order, as prose. */
+function speakableParagraphs(markdown: string): string[] {
+  const paragraphs: string[] = []
+  let inFence = false
+  let current: string[] = []
+  const flush = (): void => {
+    const text = speakableText(current.join('\n'))
+    if (text) {
+      paragraphs.push(text)
+    }
+    current = []
+  }
+  for (const line of markdown.split(/\r?\n/)) {
+    if (FENCE.test(line)) {
+      flush()
+      inFence = !inFence
+      continue
+    }
+    if (inFence) {
+      continue
+    }
+    if (line.trim() === '') {
+      flush()
+      continue
+    }
+    current.push(line)
+  }
+  flush()
+  return paragraphs
+}
+
+function withinLimit(text: string): string {
+  if (text.length <= SPOKEN_REPLY_LIMIT) {
+    return text
+  }
+  const cut = text.slice(0, SPOKEN_REPLY_LIMIT)
+  const lastSpace = cut.lastIndexOf(' ')
+  return `${(lastSpace > 0 ? cut.slice(0, lastSpace) : cut).trimEnd()}…`
+}
+
+/** What to say for a short pre-tool note: its prose, or null when it is long enough to be content. */
+export function spokenProgressText(markdown: string): string | null {
+  const text = speakableText(withoutSpokenBlock(markdown))
+  return text !== '' && text.length <= SPOKEN_PROGRESS_LIMIT ? text : null
+}
+
+/**
+ * What to say for one reply: its own spoken block when it has one, the whole speakable text when it
+ * is short, and otherwise the first speakable paragraph plus the caller's localized closing line.
+ */
+export function replySpeechText(markdown: string, closingSentence: string): string {
+  const block = spokenBlockText(markdown)
+  if (block) {
+    return block
+  }
+  const whole = speakableText(markdown)
+  if (whole.length <= SPOKEN_REPLY_LIMIT) {
+    return whole
+  }
+  const first = speakableParagraphs(markdown)[0] ?? whole
+  return `${withinLimit(first)} ${closingSentence}`
+}
