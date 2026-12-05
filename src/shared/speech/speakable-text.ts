@@ -17,26 +17,30 @@ export function speakableText(markdown: string): string {
       continue
     }
     const trimmed = line.trim()
-    // Table rows and their separator, and horizontal rules, carry nothing to hear.
-    if (trimmed.startsWith('|') || trimmed.endsWith('|') || /^[-*_]{3,}$/.test(trimmed)) {
+    // A table row carries two or more cells; a pipe inside prose is just punctuation.
+    const cells = trimmed.split('|').length - 1
+    if ((trimmed.startsWith('|') && cells >= 2) || /^[-*_]{3,}$/.test(trimmed)) {
       continue
     }
     kept.push(trimmed)
   }
 
-  return kept
-    .map((line) =>
-      line
-        .replace(/^#{1,6}\s+/, '')
-        .replace(/^(?:[-*+]|\d+[.)])\s+/, '')
-        .replace(/^>\s?/, '')
-    )
-    .join(' ')
-    .replace(/!\[[^\]]*\]\([^)]*\)/g, ' ')
-    .replace(/\[([^\]]*)\]\([^)]*\)/g, '$1')
-    .replace(/<[^>]+>/g, ' ')
-    .replace(/`+([^`]*)`+/g, '$1')
-    .replace(/\*\*|__|~~|\*/g, '')
-    .replace(/\s+/g, ' ')
-    .trim()
+  return (
+    kept
+      .map((line) =>
+        line
+          .replace(/^#{1,6}\s+/, '')
+          .replace(/^(?:[-*+]|\d+[.)])\s+/, '')
+          .replace(/^>\s?/, '')
+      )
+      .join(' ')
+      .replace(/!\[[^\]]*\]\([^)]*\)/g, ' ')
+      .replace(/\[([^\]]*)\]\([^)]*\)/g, '$1')
+      // Only a tag-shaped span is markup; `a < b > c` is prose.
+      .replace(/<\/?[a-z][a-z0-9-]*(?:\s[^<>]*)?\/?>/gi, ' ')
+      .replace(/`+([^`]*)`+/g, '$1')
+      .replace(/\*\*|__|~~|\*/g, '')
+      .replace(/\s+/g, ' ')
+      .trim()
+  )
 }

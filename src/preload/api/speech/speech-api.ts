@@ -27,6 +27,9 @@ export type SpeechApi = {
   /** A blank key keeps the saved one while the base URL is unchanged. */
   saveOpenAiCompatibleProvider: (provider: OpenAiCompatibleSpeechProvider) => Promise<void>
   clearOpenAiCompatibleProvider: () => Promise<void>
+  getOpenAiCompatibleTtsProvider: () => Promise<OpenAiCompatibleSpeechProviderSummary | null>
+  saveOpenAiCompatibleTtsProvider: (provider: OpenAiCompatibleSpeechProvider) => Promise<void>
+  clearOpenAiCompatibleTtsProvider: () => Promise<void>
   /** Speaks a reply's text through the saved provider; absent in the paired web client. */
   synthesizeSpeech?: (text: string) => Promise<SpeechAudio>
   downloadModel: (modelId: string) => Promise<void>

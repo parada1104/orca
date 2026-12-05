@@ -21,13 +21,16 @@ import { isSameOpenAiCompatibleEndpoint } from '../../../../../shared/speech/ope
 type OpenAiCompatibleProviderDialogProps = {
   open: boolean
   onOpenChange: (open: boolean) => void
+  /** Spoken replies keep their own record: a speech model is not a transcription model. */
+  variant?: 'speech-to-text' | 'spoken-replies'
   onSaved: () => void
 }
 
 export function OpenAiCompatibleProviderDialog({
   open,
   onOpenChange,
-  onSaved
+  onSaved,
+  variant = 'speech-to-text'
 }: OpenAiCompatibleProviderDialogProps): React.JSX.Element {
   const t = useTranslate()
   const [baseUrl, setBaseUrl] = useState('')
@@ -36,6 +39,8 @@ export function OpenAiCompatibleProviderDialog({
   const [voice, setVoice] = useState('')
   const [saved, setSaved] = useState<OpenAiCompatibleSpeechProviderSummary | null>(null)
   const [pending, setPending] = useState(false)
+  // Spoken replies read and write their own sealed record; everything else is the transcription one.
+  const spokenReplies = variant === 'spoken-replies'
 
   useEffect(() => {
     if (!open) {
@@ -43,8 +48,11 @@ export function OpenAiCompatibleProviderDialog({
     }
     let cancelled = false
     setApiKey('')
-    void window.api.speech
-      .getOpenAiCompatibleProvider()
+    void (
+      spokenReplies
+        ? window.api.speech.getOpenAiCompatibleTtsProvider()
+        : window.api.speech.getOpenAiCompatibleProvider()
+    )
       .then((summary) => {
         if (cancelled) {
           return
@@ -58,7 +66,7 @@ export function OpenAiCompatibleProviderDialog({
     return () => {
       cancelled = true
     }
-  }, [open])
+  }, [open, spokenReplies])
 
   const [attempted, setAttempted] = useSubmitAttempt(open)
   const urlError = useFieldError(attempted && !baseUrl.trim())
@@ -75,7 +83,10 @@ export function OpenAiCompatibleProviderDialog({
     }
     setPending(true)
     try {
-      await window.api.speech.saveOpenAiCompatibleProvider({ baseUrl, model, apiKey, voice })
+      const provider = { baseUrl, model, apiKey, voice }
+      await (spokenReplies
+        ? window.api.speech.saveOpenAiCompatibleTtsProvider(provider)
+        : window.api.speech.saveOpenAiCompatibleProvider(provider))
       onSaved()
       onOpenChange(false)
     } catch (err) {

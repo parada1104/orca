@@ -1,4 +1,5 @@
 import { create } from 'zustand'
+import { toast } from 'sonner'
 import { translate } from '@/i18n/i18n'
 import {
   createSentenceQueue,
@@ -72,9 +73,20 @@ function markSpoken(messageId: string): void {
  * Speaks one reply through the saved OpenAI-compatible provider; the same message again stops it.
  * Audio arrives as bytes over IPC, so the endpoint never has to be reachable from the renderer.
  */
-export async function speakReply(messageId: string, text: string): Promise<void> {
+export async function speakReply(
+  messageId: string,
+  text: string,
+  { kind = 'reply' }: { kind?: 'reply' | 'progress' } = {}
+): Promise<void> {
   const { playingMessageId, loadingMessageId } = useSpokenReplyStore.getState()
   const wasActive = playingMessageId === messageId || loadingMessageId === messageId
+  // A progress note never interrupts a reply; the reply speaks alone.
+  if (kind === 'progress' && (playingMessageId !== null || loadingMessageId !== null)) {
+    return
+  }
+  if (wasActive && kind === 'progress') {
+    return
+  }
   stopSpeaking()
   if (wasActive) {
     return
@@ -124,18 +136,50 @@ export function reportSpokenReplyFailure(error: unknown): string {
     : translate('auto.spokenReply.failed', 'The reply could not be spoken')
 }
 
-/** The read-aloud setting speaks each new final reply once, however often its row re-renders. */
-export async function speakReplyOnce(messageId: string, text: string): Promise<void> {
+/**
+ * The read-aloud setting speaks each new final reply once, however often its row re-renders.
+ * A failed attempt marks nothing, retries once, and then says so instead of going mute.
+ */
+export async function speakReplyOnce(
+  messageId: string,
+  text: string,
+  { kind = 'reply' }: { kind?: 'reply' | 'progress' } = {}
+): Promise<void> {
   if (useSpokenReplyStore.getState().spokenMessageIds.has(messageId)) {
     return
   }
-  markSpoken(messageId)
-  try {
-    await speakReply(messageId, text)
-  } catch {
-    // Auto-speech stays quiet: the setting stays on and the next reply tries again.
+  lastSpokenText.set(messageId, text)
+  for (const attempt of [1, 2]) {
+    try {
+      await speakReply(messageId, text, { kind })
+      markSpoken(messageId)
+      return
+    } catch (error) {
+      if (attempt === 2) {
+        reportAutoSpeechFailure(messageId, error)
+      }
+    }
   }
 }
+
+/** One busy provider must not spam a toast per reply: the row asks again for the same message. */
+function reportAutoSpeechFailure(messageId: string, error: unknown): void {
+  toast.error(reportSpokenReplyFailure(error), {
+    id: `spoken-reply-${messageId}`,
+    action: {
+      label: translate('auto.spokenReply.retry', 'Retry'),
+      onClick: () => {
+        const stillFailed = !useSpokenReplyStore.getState().spokenMessageIds.has(messageId)
+        if (stillFailed) {
+          void speakReplyOnce(messageId, lastSpokenText.get(messageId) ?? '', { kind: 'reply' })
+        }
+      }
+    }
+  })
+}
+
+/** The text each message was last asked to say, so a retry can repeat it. */
+const lastSpokenText = new Map<string, string>()
 
 /** Sentence ends a reply keeps speaking after; a single fragment stays whole. */
 export function replySentences(text: string): string[] {

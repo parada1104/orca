@@ -1,5 +1,6 @@
 const TRANSCRIPTION_PATH = '/audio/transcriptions'
 const SPEECH_PATH = '/audio/speech'
+const SIBLING_PATHS = [TRANSCRIPTION_PATH, SPEECH_PATH]
 
 /** The validated, slash-normalized path an OpenAI-compatible suffix hangs off. */
 function endpointBase(baseUrl: string): { url: URL; path: string } {
@@ -27,7 +28,12 @@ function endpointBase(baseUrl: string): { url: URL; path: string } {
 
 function withSuffix(baseUrl: string, suffix: string): string {
   const { url, path } = endpointBase(baseUrl)
-  url.pathname = path.endsWith(suffix) ? path : `${path}${suffix}`
+  // The form also accepts the full endpoint, so a saved `/audio/transcriptions` must not stack.
+  const base = SIBLING_PATHS.reduce(
+    (current, sibling) => (current.endsWith(sibling) ? current.slice(0, -sibling.length) : current),
+    path
+  )
+  url.pathname = base.endsWith(suffix) ? base : `${base}${suffix}`
   return url.toString()
 }
 

@@ -97,7 +97,8 @@ export function spokenProgressText(markdown: string): string | null {
 export function replySpeechText(markdown: string, closingSentence: string): string {
   const block = spokenBlockText(markdown)
   if (block) {
-    return block
+    // A block is no licence to exceed the provider's input limit or the caller's patience.
+    return block.length <= SPOKEN_REPLY_LIMIT ? block : `${withinLimit(block)} ${closingSentence}`
   }
   const whole = speakableText(markdown)
   if (whole.length <= SPOKEN_REPLY_LIMIT) {

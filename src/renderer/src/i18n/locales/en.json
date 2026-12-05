@@ -22979,7 +22979,8 @@
     },
     "spokenReply": {
       "unavailable": "Spoken replies need the desktop app",
-      "failed": "The reply could not be spoken"
+      "failed": "The reply could not be spoken",
+      "retry": "Retry"
     }
   },
   "components": {

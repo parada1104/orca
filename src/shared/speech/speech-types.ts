@@ -156,6 +156,8 @@ export type VoiceSettings = {
   dictationCorrectionWord?: string
   /** Speaks each new final bot reply in the native chat. Absent = off. */
   readRepliesAloud?: boolean
+  /** Also speaks the last reply already in the chat when it opens. Absent = off. */
+  readLastReplyOnOpen?: boolean
   /** Hands-free voice chat from the composer: listen, send, speak the reply, listen again. Absent = off. */
   liveVoiceMode?: boolean
   /** Silence that ends a live turn, in ms; one of LIVE_VOICE_END_OF_TURN_CHOICES_MS. Absent = 800. */

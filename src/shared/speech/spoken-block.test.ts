@@ -9,6 +9,15 @@ import {
 
 const closing = 'El resto está en pantalla.'
 
+describe('a long spoken block', () => {
+  it('is cut and closed like any other long reply', () => {
+    const long = `${'palabra '.repeat(90)}`
+    const spoken = replySpeechText(`<!-- spoken: ${long} -->`, closing)
+    expect(spoken.endsWith(closing)).toBe(true)
+    expect(spoken.length).toBeLessThan(long.length)
+  })
+})
+
 describe('spokenBlockText', () => {
   it('returns the block text and nothing else', () => {
     expect(spokenBlockText('Hecho.\n\n<!-- spoken: Revisé el PR. -->\n\nDetalle largo.')).toBe(

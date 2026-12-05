@@ -8,6 +8,9 @@ const SPEECH_TIMEOUT_MS = 30_000
 /** A spoken reply comes back as audio, not JSON, so it must stay well under a renderer-safe payload. */
 export const MAX_SPEECH_AUDIO_BYTES = 20 * 1024 * 1024
 
+/** OpenAI rejects more than 4096 characters, and a longer block is a cost nobody asked for. */
+export const MAX_SPEECH_INPUT_CHARS = 4000
+
 export type SpeechSynthProvider = {
   baseUrl: string
   model: string
@@ -35,6 +38,21 @@ async function readErrorBody(response: Response, apiKey: string): Promise<string
     : sanitizeOpenAiTranscriptionErrorMessage(message, apiKey)
 }
 
+/** The provider's own sniffing is unreliable over a proxy, so the first bytes decide the format. */
+function audioMimeType(header: string | null, bytes: Uint8Array): string {
+  const declared = header?.split(';')[0]?.trim()
+  if (declared && declared !== 'application/octet-stream' && declared !== 'binary/octet-stream') {
+    return declared
+  }
+  if (bytes[0] === 0x52 && bytes[1] === 0x49 && bytes[2] === 0x46 && bytes[3] === 0x46) {
+    return 'audio/wav'
+  }
+  if (bytes[0] === 0x4f && bytes[1] === 0x67 && bytes[2] === 0x67 && bytes[3] === 0x53) {
+    return 'audio/ogg'
+  }
+  return 'audio/mpeg'
+}
+
 /** One `POST /audio/speech` for a reply's speakable text; throws a message safe to show. */
 export async function synthesizeSpeech(
   provider: SpeechSynthProvider,
@@ -46,7 +64,7 @@ export async function synthesizeSpeech(
 
   const body: { model: string; input: string; voice?: string } = {
     model: provider.model,
-    input: text
+    input: text.slice(0, MAX_SPEECH_INPUT_CHARS)
   }
   if (provider.voice) {
     body.voice = provider.voice
@@ -78,6 +96,6 @@ export async function synthesizeSpeech(
   }
   return {
     data: bytes.buffer,
-    mimeType: (response.headers.get('content-type') ?? 'audio/wav').split(';')[0].trim()
+    mimeType: audioMimeType(response.headers.get('content-type'), bytes)
   }
 }

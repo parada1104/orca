@@ -5,7 +5,7 @@ import {
   openAiCompatibleTranscriptionUrl
 } from './openai-compatible-endpoint'
 
-describe('openAiCompatibleSpeechUrl', () => {
+describe('openAiCompatibleSpeechUrl from a saved endpoint', () => {
   it('appends the speech path to a base URL', () => {
     expect(openAiCompatibleSpeechUrl('http://127.0.0.1:8080')).toBe(
       'http://127.0.0.1:8080/audio/speech'
@@ -55,5 +55,22 @@ describe('isSameOpenAiCompatibleEndpoint', () => {
   it('rejects invalid URLs without throwing', () => {
     expect(isSameOpenAiCompatibleEndpoint(saved, 'api.groq.com/openai/v1')).toBe(false)
     expect(isSameOpenAiCompatibleEndpoint('', '')).toBe(false)
+  })
+})
+
+describe('openAiCompatibleSpeechUrl from a full endpoint', () => {
+  it('hangs one suffix off a saved full endpoint', () => {
+    expect(openAiCompatibleSpeechUrl('https://api.openai.com/v1/audio/transcriptions')).toBe(
+      'https://api.openai.com/v1/audio/speech'
+    )
+    expect(openAiCompatibleSpeechUrl('https://api.openai.com/v1/audio/speech')).toBe(
+      'https://api.openai.com/v1/audio/speech'
+    )
+  })
+
+  it('keeps a plain base and its trailing slashes working', () => {
+    expect(openAiCompatibleSpeechUrl('https://api.groq.com/openai/v1///')).toBe(
+      'https://api.groq.com/openai/v1/audio/speech'
+    )
   })
 })

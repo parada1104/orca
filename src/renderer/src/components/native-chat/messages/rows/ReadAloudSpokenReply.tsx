@@ -1,4 +1,4 @@
-import { useEffect } from 'react'
+import { useEffect, useState } from 'react'
 import { useAppStore } from '@/store/index'
 import { useTranslate } from '@/i18n/use-translate'
 import { getDefaultVoiceSettings } from '../../../../../../shared/orca-profiles/constants'
@@ -23,11 +23,18 @@ export function ReadAloudSpokenReply({
 }): null {
   const t = useTranslate()
   const voiceSettings = useAppStore((s) => s.settings?.voice)
-  const readAloudSetting = (voiceSettings ?? getDefaultVoiceSettings()).readRepliesAloud === true
+  const settings = voiceSettings ?? getDefaultVoiceSettings()
+  const readAloudSetting = settings.readRepliesAloud === true
+  const readLastOnOpen = settings.readLastReplyOnOpen === true
+  // A reply that was already settled when its row mounted came from before this chat was opened.
+  const [arrivedSettled] = useState(settled)
+  const chatVisible = useChatVoiceStore((store) => store.chatVisible)
   // Live mode speaks every reply into the conversation, and the chat button can silence the setting.
   const chatReadAloud = useChatVoiceStore((store) => store.chatReadAloud)
   const liveVoiceActive = useChatVoiceStore((store) => store.liveVoice.phase !== 'off')
-  const readAloud = liveVoiceActive || (readAloudSetting && chatReadAloud)
+  const readAloud =
+    liveVoiceActive ||
+    (readAloudSetting && chatReadAloud && chatVisible && (!arrivedSettled || readLastOnOpen))
 
   useEffect(() => {
     if (!readAloud) {

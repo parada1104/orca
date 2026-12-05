@@ -37,6 +37,12 @@ export const speechApi = {
     ipcRenderer.invoke('speech:saveOpenAiCompatibleProvider', provider),
   clearOpenAiCompatibleProvider: (): Promise<void> =>
     ipcRenderer.invoke('speech:clearOpenAiCompatibleProvider'),
+  getOpenAiCompatibleTtsProvider: (): Promise<OpenAiCompatibleSpeechProviderSummary | null> =>
+    ipcRenderer.invoke('speech:getOpenAiCompatibleTtsProvider'),
+  saveOpenAiCompatibleTtsProvider: (provider: OpenAiCompatibleSpeechProvider): Promise<void> =>
+    ipcRenderer.invoke('speech:saveOpenAiCompatibleTtsProvider', provider),
+  clearOpenAiCompatibleTtsProvider: (): Promise<void> =>
+    ipcRenderer.invoke('speech:clearOpenAiCompatibleTtsProvider'),
   synthesizeSpeech: (text: string): Promise<SpeechAudio> =>
     ipcRenderer.invoke('speech:synthesize', text),
   downloadModel: (modelId: string): Promise<void> =>

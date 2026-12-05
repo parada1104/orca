@@ -33,6 +33,15 @@ describe('speakableText', () => {
     expect(speakableText('> quoted\n\n![alt](shot.png)\n\n<div>x</div>')).toBe('quoted x')
   })
 
+  it('keeps a pipe and an angle bracket that are only punctuation', () => {
+    expect(speakableText('Elige a | b sin miedo.')).toBe('Elige a | b sin miedo.')
+    expect(speakableText('Si a < b > c entonces sigue.')).toBe('Si a < b > c entonces sigue.')
+  })
+
+  it('still drops a real table row', () => {
+    expect(speakableText('| a | b |\n| --- | --- |\n')).toBe('')
+  })
+
   it('returns an empty string when nothing is speakable', () => {
     expect(speakableText('```\nonly code\n```')).toBe('')
   })

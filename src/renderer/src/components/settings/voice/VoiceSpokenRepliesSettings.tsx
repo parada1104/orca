@@ -43,8 +43,8 @@ export function VoiceSpokenRepliesSettings(): React.JSX.Element {
 
   const refresh = useCallback(() => {
     void window.api.speech
-      .getOpenAiCompatibleProvider()
-      .then(setProvider)
+      .getOpenAiCompatibleTtsProvider?.()
+      .then((summary) => setProvider(summary ?? null))
       .catch(() => setProvider(null))
   }, [])
 
@@ -113,6 +113,7 @@ export function VoiceSpokenRepliesSettings(): React.JSX.Element {
         open={dialogOpen}
         onOpenChange={setDialogOpen}
         onSaved={refresh}
+        variant="spoken-replies"
       />
     </SettingsGroup>
   )

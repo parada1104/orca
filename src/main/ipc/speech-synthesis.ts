@@ -1,12 +1,24 @@
 import type { IpcHandleRegistrar } from './lazy-ipc-handle-group'
-import type { SpeechAudio } from '../../shared/speech/speech-types'
+import type { OpenAiCompatibleSpeechProvider, SpeechAudio } from '../../shared/speech/speech-types'
 import { readOpenAiCompatibleSpeechProvider } from '../speech/openai-compatible-speech-provider-store'
+import {
+  clearOpenAiCompatibleTtsProvider,
+  readOpenAiCompatibleTtsProvider,
+  resolveOpenAiCompatibleTtsProviderInput,
+  saveOpenAiCompatibleTtsProvider,
+  summarizeOpenAiCompatibleTtsProvider
+} from '../speech/openai-compatible-tts-provider-store'
 import { synthesizeSpeech } from '../speech/openai-speech-client'
 
-/** Speaks one reply's text through the saved OpenAI-compatible provider; the renderer plays the audio. */
+/**
+ * Speaks one reply's text through the saved spoken-replies provider; the renderer plays the audio.
+ * The provider keeps its own record, so its model never has to transcribe anything.
+ */
 export function registerSpeechSynthesisHandler(ipc: IpcHandleRegistrar): void {
   ipc.handle('speech:synthesize', async (_event, text: string): Promise<SpeechAudio> => {
-    const provider = await readOpenAiCompatibleSpeechProvider()
+    // Its own record first; the shared one is the fallback existing setups already saved.
+    const provider =
+      (await readOpenAiCompatibleTtsProvider()) ?? (await readOpenAiCompatibleSpeechProvider())
     if (!provider) {
       throw new Error('Add an OpenAI-compatible speech provider in Settings → Voice first')
     }
@@ -20,4 +32,19 @@ export function registerSpeechSynthesisHandler(ipc: IpcHandleRegistrar): void {
       text
     )
   })
+
+  ipc.handle('speech:getOpenAiCompatibleTtsProvider', async () => {
+    try {
+      return await summarizeOpenAiCompatibleTtsProvider()
+    } catch {
+      return null
+    }
+  })
+  ipc.handle(
+    'speech:saveOpenAiCompatibleTtsProvider',
+    async (_event, input: OpenAiCompatibleSpeechProvider) => {
+      await saveOpenAiCompatibleTtsProvider(await resolveOpenAiCompatibleTtsProviderInput(input))
+    }
+  )
+  ipc.handle('speech:clearOpenAiCompatibleTtsProvider', () => clearOpenAiCompatibleTtsProvider())
 }
