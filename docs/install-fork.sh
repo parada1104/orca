@@ -23,12 +23,15 @@ fi
 
 if [[ "${1:-}" == "--rollback" ]]; then
   [[ -d "$OFFICIAL" ]] || die "no '$OFFICIAL' to restore"
+  rm -rf "$STAGED"
+  moved=""
   if [[ -d "$LIVE" ]]; then
     rm -rf "$PREVIOUS_FORK"
-    mv "$LIVE" "$PREVIOUS_FORK"
+    mv "$LIVE" "$PREVIOUS_FORK" || die "could not move '$LIVE' aside; nothing was restored"
+    moved=" The app that was installed is now '$PREVIOUS_FORK'."
   fi
-  mv "$OFFICIAL" "$LIVE"
-  echo "Restored the official Orca $(plist "$LIVE" CFBundleShortVersionString); the fork build is in '$PREVIOUS_FORK'."
+  mv "$OFFICIAL" "$LIVE" || die "could not move '$OFFICIAL' back; run '$0 --rollback' again"
+  echo "Restored the official Orca $(plist "$LIVE" CFBundleShortVersionString).$moved"
   exit 0
 fi
 
@@ -36,7 +39,7 @@ ARCH_DIR=mac-arm64
 [[ "$(uname -m)" == "arm64" ]] || ARCH_DIR=mac
 FORK="${1:-$REPO_ROOT/dist/$ARCH_DIR/Orca.app}"
 [[ -d "$FORK" ]] || die "no fork build at '$FORK'; run pnpm build:mac first"
-[[ -d "$LIVE" ]] || die "no '$LIVE' to replace"
+[[ -d "$LIVE" ]] || die "no '$LIVE' to replace; if an install was interrupted, run '$0 --rollback' first"
 
 FORK_ID="$(plist "$FORK" CFBundleIdentifier)"
 LIVE_ID="$(plist "$LIVE" CFBundleIdentifier)"

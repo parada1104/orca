@@ -57,8 +57,8 @@ Run from the repository root (`/Users/robert/proyectos/orca-voice`).
    pnpm install
    pnpm run sync:localization-catalog
    pnpm check:changed --base="$NEW_TAG"
-   FORK_TESTS=$(git diff --name-only --diff-filter=AM "$NEW_TAG" dev | grep -E '\.test\.(tsx?|mjs)$')
-   test -n "$FORK_TESTS" && pnpm test $FORK_TESTS   # with no file list pnpm test would run the whole suite
+   FORK_TESTS=$(git diff --name-only --diff-filter=AM "$NEW_TAG" dev | grep -E '\.test\.(tsx?|mjs)$' || true)
+   if [ -n "$FORK_TESTS" ]; then pnpm test $FORK_TESTS; fi   # with no file list pnpm test would run the whole suite
    ```
 
    Commit any fix on `dev` as its own commit.
@@ -75,7 +75,7 @@ Run from the repository root (`/Users/robert/proyectos/orca-voice`).
 
    ```sh
    test -z "$(git -C .worktrees/main status --porcelain)" || { echo "commit or move the work in .worktrees/main first"; exit 1; }
-   test -z "$(git log --oneline dev..main)" || { echo "main has commits dev lacks; bring them to dev first"; exit 1; }
+   test -z "$(git log --oneline "$BACKUP"..main)" || { echo "main has commits the old dev lacked; bring them to dev first"; exit 1; }
    git -C .worktrees/main reset --hard dev
    ```
 
