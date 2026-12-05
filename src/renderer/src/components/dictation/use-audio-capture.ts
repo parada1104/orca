@@ -36,6 +36,8 @@ type StartAudioCaptureOptions = {
   onAudioLimitReached?: () => void
   /** Sees every 16 kHz frame as it's captured, before any buffering */
   onFrame?: (samples: Float32Array) => void
+  /** false keeps the frames local, for a monitor that must not reach the speech host. Absent = true. */
+  feedsHost?: boolean
 }
 
 // Holds everything said while the model loads, for as long as the host waits for it to load.
@@ -55,6 +57,7 @@ export function useAudioCapture(publishMeter?: DictationMeterPublisher) {
   const isCapturingRef = useRef(false)
   const startRequestRef = useRef(0)
   const bufferAudioRef = useRef(false)
+  const feedsHostRef = useRef(true)
   const bufferedAudioGenerationRef = useRef(0)
   const bufferedAudioRef = useRef<BufferedAudioChunk[]>([])
   const bufferedAudioBytesRef = useRef(0)
@@ -119,6 +122,9 @@ export function useAudioCapture(publishMeter?: DictationMeterPublisher) {
   // The one place a 16 kHz frame leaves capture: the startup buffer or the speech host.
   const deliverFrame = useCallback(
     (samples: Float32Array, onAudioLimitReached?: () => void) => {
+      if (!feedsHostRef.current) {
+        return
+      }
       if (bufferAudioRef.current) {
         appendBufferedAudioChunk({ samples, sessionId: sessionIdRef.current })
         return
@@ -141,6 +147,7 @@ export function useAudioCapture(publishMeter?: DictationMeterPublisher) {
       cleanupCaptureResources()
       sessionIdRef.current = options.sessionId ?? 'desktop'
       bufferAudioRef.current = options.bufferAudio ?? false
+      feedsHostRef.current = options.feedsHost ?? true
       resetBufferedAudio()
       capturedChunkCountRef.current = 0
       resetMeter()

@@ -39,10 +39,10 @@ describe('sentence queue', () => {
   it('drops everything on an interrupt and refuses late results', () => {
     const queue = createSentenceQueue<string>()
     startQueue(queue, 3, 'one')
-    const claimed = claimNextSentence(queue)
+    const claimed = claimNextSentence(queue) ?? -1
     dropQueue(queue)
-    expect(claimed).not.toBeNull()
-    expect(resolveSentence(queue, claimed as number, 'two')).toBe(false)
+    expect(claimed).not.toBe(-1)
+    expect(resolveSentence(queue, claimed, 'two')).toBe(false)
     expect(takeSentenceToPlay(queue)).toBeNull()
     expect(claimNextSentence(queue)).toBeNull()
     expect(isQueueSettled(queue)).toBe(true)
@@ -62,7 +62,7 @@ describe('sentence queue', () => {
   it('frees the prefetch window after a failure', () => {
     const queue = createSentenceQueue<string>()
     startQueue(queue, 3, 'one')
-    const claimed = claimNextSentence(queue) as number
+    const claimed = claimNextSentence(queue) ?? 0
     failSentence(queue, claimed)
     expect(claimNextSentence(queue)).toBe(claimed + 1)
   })
