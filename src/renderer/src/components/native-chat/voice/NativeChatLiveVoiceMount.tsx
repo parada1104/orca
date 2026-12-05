@@ -1,5 +1,5 @@
 import type { RefObject } from 'react'
-import { useEffect } from 'react'
+import { useEffect, useRef } from 'react'
 import type { NativeChatComposerInput } from '../composer/editor/native-chat-composer-input'
 import { useChatVoiceStore } from './chat-voice-store'
 import { NativeChatLiveVoiceBar } from './NativeChatLiveVoiceBar'
@@ -14,14 +14,14 @@ export function NativeChatLiveVoiceMount({
   textareaRef: RefObject<NativeChatComposerInput | null>
   send: () => void
   isWorking: boolean
-}): React.JSX.Element | null {
+}): React.JSX.Element {
+  // The composer input is a wrapper, not a DOM node, so this anchor finds the composer on screen.
+  const anchorRef = useRef<HTMLDivElement>(null)
   useLiveVoiceMode({ textareaRef, send, isWorking })
   const setChatVisible = useChatVoiceStore((store) => store.setChatVisible)
   // Two chats can be mounted at once; only the one on screen may speak.
   useEffect(() => {
-    const input = textareaRef.current
-    const field =
-      input instanceof HTMLElement ? input.closest('[data-native-chat-composer-scope]') : null
+    const field = anchorRef.current?.closest('[data-native-chat-composer-scope]')
     if (!field) {
       return
     }
@@ -33,7 +33,11 @@ export function NativeChatLiveVoiceMount({
       observer.disconnect()
       setChatVisible(false)
     }
-  }, [setChatVisible, textareaRef])
+  }, [setChatVisible])
   const active = useChatVoiceStore((store) => store.liveVoice.phase !== 'off')
-  return active ? <NativeChatLiveVoiceBar /> : null
+  return (
+    <div ref={anchorRef} data-native-chat-live-voice-anchor="">
+      {active ? <NativeChatLiveVoiceBar /> : null}
+    </div>
+  )
 }

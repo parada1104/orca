@@ -138,8 +138,8 @@ export function useLiveVoiceMode({
     dictationEndedAtRef.current = performance.now()
     liveVoiceLatency.since('stt_final', captureStartedAtRef.current, dictationEndedAtRef.current)
     captureStartedAtRef.current = 0
-    const input = textareaRef.current
-    const draft = input instanceof HTMLElement ? (input.textContent ?? '') : ''
+    // The composer input is a textarea-shaped wrapper, not a DOM node: its text is `value`.
+    const draft = textareaRef.current?.value ?? ''
     if (discardTurnRef.current || draft.trim() === '') {
       // Noise or nothing understood: keep listening instead of sending an empty turn.
       discardTurnRef.current = false
