@@ -71,6 +71,20 @@ describe('transitionLiveVoice', () => {
     expect(transitionLiveVoice(listening, { type: 'speech-end' })).toBe(listening)
   })
 
+  it('hands the turn back to the agent, not the mic, after an acknowledgement', () => {
+    const acked = run([
+      { type: 'start' },
+      { type: 'turn-sent' },
+      { type: 'speech-start' },
+      { type: 'ack-end' }
+    ])
+    expect(acked.phase).toBe('thinking')
+    expect(shouldListen(acked)).toBe(false)
+    expect(transitionLiveVoice(run([{ type: 'start' }]), { type: 'ack-end' }).phase).toBe(
+      'listening'
+    )
+  })
+
   it('reports activity for every phase but off', () => {
     expect(isLiveVoiceActive(initialLiveVoiceState)).toBe(false)
     expect(isLiveVoiceActive(run([{ type: 'start' }, { type: 'turn-sent' }]))).toBe(true)

@@ -34,6 +34,7 @@ import { useTranslate } from '@/i18n/use-translate'
 
 const TURN_END_TICK_MS = 100
 const ACK_TICK_MS = 200
+const LIVE_ACK_ID_PREFIX = 'live-ack-'
 const REPLY_IDLE_GRACE_MS = 1000
 /** Meter level that counts as the user talking, above room noise. */
 const SPEECH_LEVEL = 0.02
@@ -62,6 +63,7 @@ export function useLiveVoiceMode({
   const ackedRef = useRef(false)
   const ackIndexRef = useRef(-1)
   const spokeThisTurnRef = useRef(false)
+  const lastAudibleIdRef = useRef<string | null>(null)
   const listening = shouldListen({ phase, muted })
   const captureStartedAtRef = useRef(0)
   /** Set when a turn is dropped for having almost no speech, so it is never sent. */
@@ -152,12 +154,16 @@ export function useLiveVoiceMode({
       const audible = playingMessageId !== null || loadingMessageId !== null
       const { liveVoice } = useChatVoiceStore.getState()
       if (audible) {
+        lastAudibleIdRef.current = playingMessageId ?? loadingMessageId
+        spokeThisTurnRef.current = true
         liveVoiceLatency.record('first_audio', performance.now() - dictationEndedAtRef.current)
         useChatVoiceStore.getState().dispatchLiveVoice({ type: 'speech-start' })
         return
       }
       if (liveVoice.phase === 'speaking') {
-        useChatVoiceStore.getState().dispatchLiveVoice({ type: 'speech-end' })
+        // An acknowledgement only covers the wait; the agent still owns the turn.
+        const wasAck = lastAudibleIdRef.current?.startsWith(LIVE_ACK_ID_PREFIX) === true
+        useChatVoiceStore.getState().dispatchLiveVoice({ type: wasAck ? 'ack-end' : 'speech-end' })
       }
     }
     return useSpokenReplyStore.subscribe(sync)
@@ -193,9 +199,9 @@ export function useLiveVoiceMode({
         ackIndexRef.current = nextAckIndex(ackIndexRef.current, ackPhrases.length)
         const phrase = ackPhrases[ackIndexRef.current]
         // A progress clip, so the bot's own reply still cuts it and it never cuts a reply.
-        void speakReply(`live-ack-${ackIndexRef.current}`, phrase, { kind: 'progress' }).catch(
-          () => undefined
-        )
+        void speakReply(`${LIVE_ACK_ID_PREFIX}${ackIndexRef.current}`, phrase, {
+          kind: 'progress'
+        }).catch(() => undefined)
       }
     })
     return stopTicking
