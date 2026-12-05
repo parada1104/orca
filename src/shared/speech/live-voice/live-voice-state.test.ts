@@ -3,6 +3,8 @@ import {
   initialLiveVoiceState,
   isLiveVoiceActive,
   shouldListen,
+  shouldMonitorBargeIn,
+  speaksReplies,
   transitionLiveVoice,
   type LiveVoiceEvent,
   type LiveVoiceState
@@ -88,5 +90,31 @@ describe('transitionLiveVoice', () => {
   it('reports activity for every phase but off', () => {
     expect(isLiveVoiceActive(initialLiveVoiceState)).toBe(false)
     expect(isLiveVoiceActive(run([{ type: 'start' }, { type: 'turn-sent' }]))).toBe(true)
+  })
+})
+
+describe('speaksReplies', () => {
+  it('speaks every reply while live mode is on, even with read aloud off or the mic muted', () => {
+    for (const state of [
+      run([{ type: 'start' }]),
+      run([{ type: 'start' }, { type: 'mute' }]),
+      run([{ type: 'start' }, { type: 'turn-sent' }, { type: 'speech-start' }])
+    ]) {
+      expect(speaksReplies(state, false)).toBe(true)
+    }
+  })
+
+  it('follows read aloud once live mode is off', () => {
+    expect(speaksReplies(initialLiveVoiceState, false)).toBe(false)
+    expect(speaksReplies(initialLiveVoiceState, true)).toBe(true)
+  })
+})
+
+describe('shouldMonitorBargeIn', () => {
+  it('listens for an interruption only while the bot speaks to an unmuted mic', () => {
+    const speaking = run([{ type: 'start' }, { type: 'turn-sent' }, { type: 'speech-start' }])
+    expect(shouldMonitorBargeIn(speaking)).toBe(true)
+    expect(shouldMonitorBargeIn(transitionLiveVoice(speaking, { type: 'mute' }))).toBe(false)
+    expect(shouldMonitorBargeIn(run([{ type: 'start' }]))).toBe(false)
   })
 })

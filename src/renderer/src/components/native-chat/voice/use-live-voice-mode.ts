@@ -8,7 +8,10 @@ import { isPlainEscapeKeyEvent } from '@/components/terminal-pane/input/keyboard
 import { dispatchDictationControl } from '@/components/dictation/dictation-control-events'
 import { useAudioCapture } from '@/components/dictation/use-audio-capture'
 import { DICTATION_SAMPLE_RATE } from '../../../../../shared/rpc-contract/speech/speech-params'
-import { shouldListen } from '../../../../../shared/speech/live-voice/live-voice-state'
+import {
+  shouldListen,
+  shouldMonitorBargeIn
+} from '../../../../../shared/speech/live-voice/live-voice-state'
 import { liveVoiceConfig } from '../../../../../shared/speech/live-voice/live-voice-settings'
 import {
   gatedLevelDb,
@@ -67,6 +70,7 @@ export function useLiveVoiceMode({
   const spokeThisTurnRef = useRef(false)
   const lastAudibleIdRef = useRef<string | null>(null)
   const listening = shouldListen({ phase, muted })
+  const monitorBargeIn = shouldMonitorBargeIn({ phase, muted })
   const captureStartedAtRef = useRef(0)
   /** Set when a turn is dropped for having almost no speech, so it is never sent. */
   const discardTurnRef = useRef(false)
@@ -228,7 +232,7 @@ export function useLiveVoiceMode({
 
   // Barge-in: a second, host-free capture hears the user over the reply and cuts it.
   useEffect(() => {
-    if (phase !== 'speaking' || !config.interrupt) {
+    if (!monitorBargeIn || !config.interrupt) {
       return
     }
     const vad = createSpeechVad(BARGE_MONITOR_VAD)
@@ -290,8 +294,8 @@ export function useLiveVoiceMode({
     config.gate,
     config.interrupt,
     dispatchLiveVoice,
-    monitorCapture,
-    phase
+    monitorBargeIn,
+    monitorCapture
   ])
 
   // Leaving the mode must silence it: an open mic next to a playing reply hears the bot.

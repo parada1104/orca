@@ -3,10 +3,11 @@ import { useAppStore } from '@/store/index'
 import { useTranslate } from '@/i18n/use-translate'
 import { getDefaultVoiceSettings } from '../../../../../../shared/orca-profiles/constants'
 import { replySpeechText, spokenProgressText } from '../../../../../../shared/speech/spoken-block'
+import { speaksReplies } from '../../../../../../shared/speech/live-voice/live-voice-state'
 import { speakReplyOnce } from '@/components/native-chat/voice/spoken-reply'
 import { useChatVoiceStore } from '@/components/native-chat/voice/chat-voice-store'
 
-/** Reads each settled reply and each short progress note once while the read-aloud setting is on. */
+/** Reads each settled reply and each short progress note once while read aloud or live mode is on. */
 export function ReadAloudSpokenReply({
   messageId,
   text,
@@ -31,9 +32,9 @@ export function ReadAloudSpokenReply({
   const chatVisible = useChatVoiceStore((store) => store.chatVisible)
   // Live mode speaks new replies too, but never one that was already on screen when it started.
   const chatReadAloud = useChatVoiceStore((store) => store.chatReadAloud)
-  const liveVoiceActive = useChatVoiceStore((store) => store.liveVoice.phase !== 'off')
+  const liveVoice = useChatVoiceStore((store) => store.liveVoice)
   const readAloud =
-    (liveVoiceActive || (readAloudSetting && chatReadAloud)) &&
+    speaksReplies(liveVoice, readAloudSetting && chatReadAloud) &&
     chatVisible &&
     (!arrivedSettled || readLastOnOpen)
 

@@ -36,6 +36,16 @@ export function shouldListen(state: LiveVoiceState): boolean {
   return state.phase === 'listening' && !state.muted
 }
 
+/** Live mode is a spoken conversation: it speaks replies whatever the read-aloud setting says. */
+export function speaksReplies(state: LiveVoiceState, readAloud: boolean): boolean {
+  return isLiveVoiceActive(state) || readAloud
+}
+
+/** A muted mic stays closed even while the bot speaks, so nothing can cut the reply. */
+export function shouldMonitorBargeIn(state: LiveVoiceState): boolean {
+  return state.phase === 'speaking' && !state.muted
+}
+
 /** Returns the same object when the event does not apply, so callers can skip its effects. */
 export function transitionLiveVoice(state: LiveVoiceState, event: LiveVoiceEvent): LiveVoiceState {
   switch (event.type) {
