@@ -289,7 +289,7 @@ export function OpenAiCompatibleProviderDialog({
                 <CatalogSelect
                   items={models}
                   value={model}
-                  disabled={pending}
+                  disabled={pending || catalogLoading}
                   label={t(
                     'components.settings.voice.openAiCompatible.chooseModel',
                     'Choose a model'
@@ -350,7 +350,7 @@ export function OpenAiCompatibleProviderDialog({
                 <CatalogSelect
                   items={voices}
                   value={voice}
-                  disabled={pending}
+                  disabled={pending || catalogLoading}
                   label={t(
                     'components.settings.voice.openAiCompatible.chooseVoice',
                     'Choose a voice'
