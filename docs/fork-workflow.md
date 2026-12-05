@@ -22,7 +22,7 @@ Run from the repository root (`/Users/robert/proyectos/orca-voice`).
    ```sh
    git fetch upstream --tags
    NEW_TAG=$(git tag -l 'v*' --sort=-v:refname | grep -E '^v[0-9]+\.[0-9]+\.[0-9]+$' | head -1)
-   OLD_TAG=$(git -C .worktrees/dev describe --tags --abbrev=0 dev)
+   OLD_TAG=$(git -C .worktrees/dev describe --tags --abbrev=0 --match 'v[0-9]*' --exclude '*-*' dev)
    echo "$OLD_TAG -> $NEW_TAG"
    ```
 
@@ -57,7 +57,8 @@ Run from the repository root (`/Users/robert/proyectos/orca-voice`).
    pnpm install
    pnpm run sync:localization-catalog
    pnpm check:changed --base="$NEW_TAG"
-   pnpm test $(git diff --name-only --diff-filter=AM "$NEW_TAG" dev | grep -E '\.test\.(tsx?|mjs)$')
+   FORK_TESTS=$(git diff --name-only --diff-filter=AM "$NEW_TAG" dev | grep -E '\.test\.(tsx?|mjs)$')
+   test -n "$FORK_TESTS" && pnpm test $FORK_TESTS   # with no file list pnpm test would run the whole suite
    ```
 
    Commit any fix on `dev` as its own commit.
@@ -73,6 +74,8 @@ Run from the repository root (`/Users/robert/proyectos/orca-voice`).
 6. Promote `dev` to `main` (local only):
 
    ```sh
+   test -z "$(git -C .worktrees/main status --porcelain)" || { echo "commit or move the work in .worktrees/main first"; exit 1; }
+   test -z "$(git log --oneline dev..main)" || { echo "main has commits dev lacks; bring them to dev first"; exit 1; }
    git -C .worktrees/main reset --hard dev
    ```
 
@@ -82,7 +85,8 @@ Run from the repository root (`/Users/robert/proyectos/orca-voice`).
 
 ```sh
 cd .worktrees/main
-pnpm install
+pnpm install:release                       # both mac architectures' native modules (build:mac packages x64 and arm64)
+pnpm -C mobile install --frozen-lockfile   # the bundled mobile web app needs its own dependencies
 pnpm build:mac
 ```
 

@@ -8,12 +8,21 @@ import { writeFileSync } from 'node:fs'
 
 const MISSING = Symbol('missing')
 
+// Only the base may be absent (a file both sides added); an unreadable side must stop the merge.
 function stage(index, path) {
+  let text
   try {
-    return JSON.parse(execFileSync('git', ['show', `:${index}:${path}`], { encoding: 'utf8' }))
-  } catch {
-    return {}
+    text = execFileSync('git', ['show', `:${index}:${path}`], {
+      encoding: 'utf8',
+      stdio: ['ignore', 'pipe', 'ignore']
+    })
+  } catch (error) {
+    if (index === 1) {
+      return {}
+    }
+    throw new Error(`${path} has no stage ${index} to merge; resolve it by hand`, { cause: error })
   }
+  return JSON.parse(text)
 }
 
 const isObject = (value) => typeof value === 'object' && value !== null && !Array.isArray(value)
@@ -55,7 +64,7 @@ export function mergeLocale(base, upstream, fork, path = '') {
   return merged
 }
 
-if (process.argv[1] === new URL(import.meta.url).pathname) {
+if (process.argv[1] === import.meta.filename) {
   for (const path of process.argv.slice(2)) {
     const merged = mergeLocale(stage(1, path), stage(2, path), stage(3, path))
     writeFileSync(path, `${JSON.stringify(merged, null, 2)}\n`)

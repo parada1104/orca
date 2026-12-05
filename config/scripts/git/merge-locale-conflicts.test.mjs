@@ -25,4 +25,12 @@ describe('mergeLocale', () => {
       'Both sides changed .a'
     )
   })
+
+  it('keeps a value one side changed when the other deleted it, and stops on a type change against an edit', () => {
+    expect(mergeLocale({ a: 'x' }, {}, { a: 'z' })).toEqual({ a: 'z' })
+    expect(mergeLocale({ a: 'x' }, { a: 'z' }, {})).toEqual({ a: 'z' })
+    expect(() => mergeLocale({ o: { a: '1' } }, { o: 's' }, { o: { a: '2' } })).toThrow(
+      'Both sides changed .o'
+    )
+  })
 })

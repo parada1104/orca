@@ -11,6 +11,7 @@ APPS="${ORCA_APPS_DIR:-/Applications}"
 LIVE="$APPS/Orca.app"
 OFFICIAL="$APPS/Orca - official.app"
 PREVIOUS_FORK="$APPS/Orca - fork previous.app"
+STAGED="$APPS/.Orca-fork-installing.app"
 REPO_ROOT="$(cd "$(dirname "$0")/.." && pwd)"
 
 plist() { /usr/libexec/PlistBuddy -c "Print :$2" "$1/Contents/Info.plist" 2>/dev/null || true; }
@@ -45,16 +46,21 @@ LIVE_VERSION="$(plist "$LIVE" CFBundleShortVersionString)"
 [[ -n "$FORK_ID" && "$FORK_ID" == "$LIVE_ID" ]] || die "bundle id differs (fork '$FORK_ID', installed '$LIVE_ID')"
 [[ "$FORK_VERSION" == *-local.* ]] || die "'$FORK' is not a local fork build (version $FORK_VERSION)"
 
+# Copy first, so a failed or interrupted copy leaves the installed apps untouched.
+rm -rf "$STAGED"
+ditto "$FORK" "$STAGED" || { rm -rf "$STAGED"; die "copying the fork build failed; nothing was changed"; }
+[[ "$(plist "$STAGED" CFBundleShortVersionString)" == "$FORK_VERSION" ]] || { rm -rf "$STAGED"; die "the copied build does not read back; nothing was changed"; }
+
 if [[ "$LIVE_VERSION" == *-local.* ]]; then
   # Already on the fork: replace that build, keep the official backup as it is.
-  [[ -d "$OFFICIAL" ]] || die "'$LIVE' is a fork build but '$OFFICIAL' is missing; refusing to lose the way back"
+  [[ -d "$OFFICIAL" ]] || { rm -rf "$STAGED"; die "'$LIVE' is a fork build but '$OFFICIAL' is missing; refusing to lose the way back"; }
   rm -rf "$PREVIOUS_FORK"
   mv "$LIVE" "$PREVIOUS_FORK"
 else
-  [[ ! -e "$OFFICIAL" ]] || die "'$OFFICIAL' already exists; move it away or use --rollback first"
+  [[ ! -e "$OFFICIAL" ]] || { rm -rf "$STAGED"; die "'$OFFICIAL' already exists; move it away or use --rollback first"; }
   mv "$LIVE" "$OFFICIAL"
 fi
 
-ditto "$FORK" "$LIVE"
+mv "$STAGED" "$LIVE" || die "could not move the fork build into place; run '$0 --rollback' to restore the official app"
 echo "Installed the fork Orca $FORK_VERSION as '$LIVE'."
 echo "The official Orca $(plist "$OFFICIAL" CFBundleShortVersionString) stays at '$OFFICIAL'. Undo with: $0 --rollback"
