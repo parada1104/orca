@@ -34,8 +34,11 @@ let playbackContext: AudioContext | null = null
 function playThroughEchoCanceller(element: HTMLAudioElement): void {
   try {
     playbackContext ??= new AudioContext()
-    void playbackContext.resume()
-    playbackContext.createMediaElementSource(element).connect(playbackContext.destination)
+    playbackContext.resume().catch(() => undefined)
+    const source = playbackContext.createMediaElementSource(element)
+    source.connect(playbackContext.destination)
+    // A live session never closes itself, so finished or stopped clips must leave the graph.
+    element.addEventListener('pause', () => source.disconnect(), { once: true })
   } catch {
     // Without WebAudio the element still plays on its own.
   }
