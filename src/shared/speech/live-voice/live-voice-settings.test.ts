@@ -1,0 +1,80 @@
+import { describe, expect, it } from 'vitest'
+import { getDefaultVoiceSettings } from '../../orca-profiles/constants'
+import {
+  LIVE_VOICE_CALIBRATION_MARGIN_DB,
+  LIVE_VOICE_ONSET_DB,
+  liveVoiceConfig,
+  liveVoiceOnsetDb,
+  sensitivityForNoiseFloor
+} from './live-voice-settings'
+
+describe('liveVoiceOnsetDb', () => {
+  it('maps the slider between the quiet-room and noisy-room onsets', () => {
+    expect(liveVoiceOnsetDb(0)).toBe(LIVE_VOICE_ONSET_DB.least)
+    expect(liveVoiceOnsetDb(1)).toBe(LIVE_VOICE_ONSET_DB.most)
+    expect(liveVoiceOnsetDb(0.5)).toBe(-40)
+  })
+
+  it('clamps out-of-range sensitivity', () => {
+    expect(liveVoiceOnsetDb(-3)).toBe(LIVE_VOICE_ONSET_DB.least)
+    expect(liveVoiceOnsetDb(9)).toBe(LIVE_VOICE_ONSET_DB.most)
+  })
+})
+
+describe('sensitivityForNoiseFloor', () => {
+  it('keeps the onset a fixed margin above the measured floor', () => {
+    const sensitivity = sensitivityForNoiseFloor(-60)
+    expect(liveVoiceOnsetDb(sensitivity)).toBeCloseTo(-60 + LIVE_VOICE_CALIBRATION_MARGIN_DB, 5)
+  })
+
+  it('clamps a floor too loud for any sensitivity', () => {
+    expect(sensitivityForNoiseFloor(-5)).toBe(0)
+    expect(sensitivityForNoiseFloor(-90)).toBe(1)
+    expect(sensitivityForNoiseFloor(Number.NaN)).toBe(0.5)
+  })
+})
+
+describe('liveVoiceConfig', () => {
+  it('uses the reference defaults for a voice profile that never set them', () => {
+    const config = liveVoiceConfig(getDefaultVoiceSettings())
+    expect(config).toMatchObject({
+      endOfTurnMs: 800,
+      interrupt: true,
+      voice: '',
+      speed: 1,
+      devicePolicy: 'only_speakerphone'
+    })
+    expect(config.vad.onsetDb).toBe(-40)
+    expect(config.vad.releaseDb).toBe(-45)
+  })
+
+  it('follows the saved choices', () => {
+    const config = liveVoiceConfig({
+      ...getDefaultVoiceSettings(),
+      liveVoiceEndOfTurnMs: 1200,
+      liveVoiceInterrupt: false,
+      liveVoiceVoice: ' nova ',
+      liveVoiceSpeed: 1.5,
+      liveVoiceDevicePolicy: 'nowhere',
+      liveVoiceSensitivity: 1
+    })
+    expect(config).toMatchObject({
+      endOfTurnMs: 1200,
+      interrupt: false,
+      voice: 'nova',
+      speed: 1.5,
+      devicePolicy: 'nowhere'
+    })
+    expect(config.vad.onsetDb).toBe(LIVE_VOICE_ONSET_DB.most)
+  })
+
+  it('rejects an end-of-turn value the pane never offers and clamps the speed', () => {
+    const config = liveVoiceConfig({
+      ...getDefaultVoiceSettings(),
+      liveVoiceEndOfTurnMs: 77,
+      liveVoiceSpeed: 20
+    })
+    expect(config.endOfTurnMs).toBe(800)
+    expect(config.speed).toBe(2)
+  })
+})

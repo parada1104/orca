@@ -158,6 +158,18 @@ export type VoiceSettings = {
   readRepliesAloud?: boolean
   /** Hands-free voice chat from the composer: listen, send, speak the reply, listen again. Absent = off. */
   liveVoiceMode?: boolean
+  /** Silence that ends a live turn, in ms; one of LIVE_VOICE_END_OF_TURN_CHOICES_MS. Absent = 800. */
+  liveVoiceEndOfTurnMs?: number
+  /** 0 hears only loud speech, 1 hears a whisper; 0.5 is the reference -40 dB onset. Absent = 0.5. */
+  liveVoiceSensitivity?: number
+  /** Talking over the bot cuts its reply. Absent = on. */
+  liveVoiceInterrupt?: boolean
+  /** Voice for spoken replies; empty uses the provider's own. Absent = empty. */
+  liveVoiceVoice?: string
+  /** Playback rate for spoken replies, 0.5-2. Absent = 1. */
+  liveVoiceSpeed?: number
+  /** How an open mic treats the playback device. Absent = 'only_speakerphone'. */
+  liveVoiceDevicePolicy?: 'only_speakerphone' | 'no_bluetooth' | 'everywhere' | 'nowhere'
 }
 
 /** Where a dictation goes: an engine in the desktop's own process takes repoTerms, a host resolves worktreeId itself. */

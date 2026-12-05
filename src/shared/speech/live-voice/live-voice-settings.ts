@@ -1,0 +1,77 @@
+import type { VoiceSettings } from '../speech-types'
+import { DEFAULT_SPEECH_GATE_THRESHOLDS, type SpeechGateThresholds } from './speech-frame-features'
+import { DEFAULT_SPEECH_VAD, type SpeechVadOptions } from './speech-vad'
+import { DEFAULT_TURN_END } from './speech-turn-end'
+import { DEFAULT_BARGE_IN } from './speech-barge-in'
+import { DEFAULT_OUTPUT_DEVICE_POLICY, type OutputDevicePolicyName } from './output-device-policy'
+
+/**
+ * Live-mode settings resolved for one conversation. Defaults come from
+ * David's voice-agent (E1.15/E1.16/E1.21): 800 ms of silence ends a turn,
+ * -40 dB onset, 400 ms of speech confirms an interruption.
+ */
+
+export const DEFAULT_LIVE_VOICE_SENSITIVITY = 0.5
+export const DEFAULT_LIVE_VOICE_SPEED = 1
+export const MIN_LIVE_VOICE_SPEED = 0.5
+export const MAX_LIVE_VOICE_SPEED = 2
+/** Onset levels the sensitivity slider maps between, in dBFS: quiet room to noisy room. */
+export const LIVE_VOICE_ONSET_DB = { least: -28, most: -52 } as const
+/** A calibrated onset sits this far above the measured noise floor. */
+export const LIVE_VOICE_CALIBRATION_MARGIN_DB = 12
+
+export const LIVE_VOICE_END_OF_TURN_CHOICES_MS = [500, 800, 1200, 1600] as const
+
+export type LiveVoiceConfig = {
+  endOfTurnMs: number
+  interrupt: boolean
+  voice: string
+  speed: number
+  devicePolicy: OutputDevicePolicyName
+  vad: SpeechVadOptions
+  gate: SpeechGateThresholds
+  bargeConfirmMs: number
+}
+
+function clamp01(value: number): number {
+  return Math.min(1, Math.max(0, value))
+}
+
+/** 0 asks for loud speech only, 1 hears a whisper; 0.5 is the reference -40 dB onset. */
+export function liveVoiceOnsetDb(sensitivity: number): number {
+  const clamped = clamp01(sensitivity)
+  return (
+    LIVE_VOICE_ONSET_DB.least + (LIVE_VOICE_ONSET_DB.most - LIVE_VOICE_ONSET_DB.least) * clamped
+  )
+}
+
+/** Turns a measured noise floor into the sensitivity that keeps the onset clear of it. */
+export function sensitivityForNoiseFloor(noiseFloorDb: number): number {
+  if (!Number.isFinite(noiseFloorDb)) {
+    return DEFAULT_LIVE_VOICE_SENSITIVITY
+  }
+  const wanted = noiseFloorDb + LIVE_VOICE_CALIBRATION_MARGIN_DB
+  const span = LIVE_VOICE_ONSET_DB.most - LIVE_VOICE_ONSET_DB.least
+  return clamp01((wanted - LIVE_VOICE_ONSET_DB.least) / span)
+}
+
+export function liveVoiceConfig(voice: VoiceSettings | undefined): LiveVoiceConfig {
+  const sensitivity = voice?.liveVoiceSensitivity ?? DEFAULT_LIVE_VOICE_SENSITIVITY
+  const onsetDb = liveVoiceOnsetDb(sensitivity)
+  const savedEndOfTurn = voice?.liveVoiceEndOfTurnMs
+  const endOfTurnMs =
+    LIVE_VOICE_END_OF_TURN_CHOICES_MS.find((choice) => choice === savedEndOfTurn) ??
+    DEFAULT_TURN_END.silenceMs
+  const speed = voice?.liveVoiceSpeed ?? DEFAULT_LIVE_VOICE_SPEED
+  return {
+    endOfTurnMs,
+    interrupt: voice?.liveVoiceInterrupt !== false,
+    voice: voice?.liveVoiceVoice?.trim() ?? '',
+    speed: Math.min(MAX_LIVE_VOICE_SPEED, Math.max(MIN_LIVE_VOICE_SPEED, speed)),
+    devicePolicy: voice?.liveVoiceDevicePolicy ?? DEFAULT_OUTPUT_DEVICE_POLICY,
+    // The gate's energy floor follows the onset so calibration never lets noise through.
+    vad: { ...DEFAULT_SPEECH_VAD, onsetDb, releaseDb: onsetDb - 5 },
+    gate: { ...DEFAULT_SPEECH_GATE_THRESHOLDS, minRmsDb: onsetDb - 15 },
+    bargeConfirmMs: DEFAULT_BARGE_IN.confirmMs
+  }
+}
