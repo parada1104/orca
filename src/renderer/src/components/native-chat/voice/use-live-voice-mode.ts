@@ -13,6 +13,10 @@ import {
 } from '../../../../../shared/speech/live-voice/speech-frame-features'
 import { createSpeechVad } from '../../../../../shared/speech/live-voice/speech-vad'
 import { liveVoiceTurnDecision } from '../../../../../shared/speech/live-voice/live-voice-turn-watch'
+import {
+  nextAckIndex,
+  shouldSayLiveAck
+} from '../../../../../shared/speech/live-voice/live-voice-ack'
 import { subscribeDictationMeter } from '@/components/dictation/dictation-meter-store'
 import {
   BARGE_MONITOR_VAD,
@@ -25,9 +29,11 @@ import {
 import { installWindowVisibilityInterval } from '@/lib/window-activity/window-visibility-interval'
 import { useChatVoiceStore } from './chat-voice-store'
 import { liveVoiceLatency } from './live-voice-latency-ledger'
-import { setSpokenReplyVolume, stopSpeaking, useSpokenReplyStore } from './spoken-reply'
+import { setSpokenReplyVolume, speakReply, stopSpeaking, useSpokenReplyStore } from './spoken-reply'
+import { useTranslate } from '@/i18n/use-translate'
 
 const TURN_END_TICK_MS = 100
+const ACK_TICK_MS = 200
 const REPLY_IDLE_GRACE_MS = 1000
 /** Meter level that counts as the user talking, above room noise. */
 const SPEECH_LEVEL = 0.02
@@ -51,6 +57,11 @@ export function useLiveVoiceMode({
   const voiceSettings = useAppStore((store) => store.settings?.voice)
   const config = liveVoiceConfig(voiceSettings, voiceSettings?.microphoneDeviceId ?? null)
   const monitorCapture = useAudioCapture()
+  const t = useTranslate()
+  const turnSentAtRef = useRef(0)
+  const ackedRef = useRef(false)
+  const ackIndexRef = useRef(-1)
+  const spokeThisTurnRef = useRef(false)
   const listening = shouldListen({ phase, muted })
   const captureStartedAtRef = useRef(0)
   /** Set when a turn is dropped for having almost no speech, so it is never sent. */
@@ -151,6 +162,44 @@ export function useLiveVoiceMode({
     }
     return useSpokenReplyStore.subscribe(sync)
   }, [])
+
+  // A tool-heavy turn stays silent for a while; in a spoken conversation that reads as a dropped call.
+  useEffect(() => {
+    if (phase !== 'thinking' || !config.ack) {
+      return
+    }
+    const ackPhrases = [
+      t('components.native-chat.liveVoice.ack1', 'On it, let me look.'),
+      t('components.native-chat.liveVoice.ack2', 'Give me a moment.'),
+      t('components.native-chat.liveVoice.ack3', 'Right, checking that now.')
+    ]
+    turnSentAtRef.current = performance.now()
+    ackedRef.current = false
+    spokeThisTurnRef.current = useSpokenReplyStore.getState().playingMessageId !== null
+    const stopTicking = installWindowVisibilityInterval({
+      intervalMs: ACK_TICK_MS,
+      run: () => {
+        const due = shouldSayLiveAck({
+          nowMs: performance.now(),
+          turnSentMs: turnSentAtRef.current,
+          delayMs: config.ackDelayMs,
+          spokeThisTurn: spokeThisTurnRef.current,
+          alreadyAcked: ackedRef.current
+        })
+        if (!due) {
+          return
+        }
+        ackedRef.current = true
+        ackIndexRef.current = nextAckIndex(ackIndexRef.current, ackPhrases.length)
+        const phrase = ackPhrases[ackIndexRef.current]
+        // A progress clip, so the bot's own reply still cuts it and it never cuts a reply.
+        void speakReply(`live-ack-${ackIndexRef.current}`, phrase, { kind: 'progress' }).catch(
+          () => undefined
+        )
+      }
+    })
+    return stopTicking
+  }, [config.ack, config.ackDelayMs, phase, t])
 
   // A reply that never becomes audible must not hang the conversation.
   useEffect(() => {

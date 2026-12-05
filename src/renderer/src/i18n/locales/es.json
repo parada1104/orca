@@ -24710,6 +24710,11 @@
       },
       "speakReply": {
         "restOnScreen": "El resto está en pantalla."
+      },
+      "liveVoice": {
+        "ack1": "Claro, lo reviso.",
+        "ack2": "Dame un momento.",
+        "ack3": "Voy a mirarlo ahora."
       }
     },
     "tab": {
@@ -25351,7 +25356,40 @@
           "removeLabel": "Quitar el proveedor compatible con OpenAI",
           "setUp": "Configurar"
         },
-        "localOnlyNotice": "Dicta en cualquier panel de este equipo. {{host}} conserva sus propios ajustes."
+        "localOnlyNotice": "Dicta en cualquier panel de este equipo. {{host}} conserva sus propios ajustes.",
+        "liveMode": {
+          "title": "Modo en vivo",
+          "description": "Añade una conversación manos libres al compositor: escucha, envía cuando dejas de hablar, dice la respuesta y vuelve a escuchar.",
+          "toggle": "Modo de voz en vivo",
+          "toggleDescription": "Usa el micrófono del dictado y el proveedor de respuestas habladas. Se sale con su botón o con Esc.",
+          "endOfTurn": "Fin del turno",
+          "endOfTurnDescription": "Silencio que envía tu mensaje.",
+          "idle": "Salir del modo en vivo tras un silencio",
+          "idleDescription": "Sin habla durante este tiempo, el micrófono se cierra y el modo en vivo termina.",
+          "ack": "Acusar recibo mientras trabaja",
+          "ackDescription": "Dice una frase corta cuando el turno se queda callado porque el agente está usando herramientas.",
+          "ackDelay": "Acusar recibo tras",
+          "ackDelayDescription": "Cuánto espera un turno callado antes de la frase.",
+          "sensitivity": "Sensibilidad del micrófono",
+          "sensitivityDescription": "El habla empieza a {{db}} dB. Calíbralo con la prueba de micrófono de abajo.",
+          "interrupt": "Interrumpir hablando",
+          "interruptDescription": "Hablar mientras el bot habla corta su respuesta.",
+          "voice": "Voz",
+          "voiceDescription": "Identificador de voz del proveedor. Vacío usa la del proveedor.",
+          "speed": "Velocidad al hablar",
+          "speedValue": "{{value}}×",
+          "seconds": "{{value}} s",
+          "milliseconds": "{{value}} ms",
+          "devicePolicy": "Bajar la respuesta en",
+          "calibrate": "Calibrar el micrófono",
+          "calibrateDescription": "Quédate en silencio tres segundos: la sala decide la sensibilidad.",
+          "calibrateAction": "Medir",
+          "calibrated": "Sala medida a {{db}} dB. Este micrófono guarda su propia sensibilidad.",
+          "measurements": "Mediciones",
+          "measurementsDescription": "Latencia de esta sesión por etapa. Nada de esto llega al chat.",
+          "resetMeasurements": "Reiniciar",
+          "failures": "{{count}} fallos"
+        }
       },
       "advanced": {
         "localOnlyNotice": "Los ajustes de compatibilidad solo se aplican a este equipo. {{host}} conserva sus propios ajustes."

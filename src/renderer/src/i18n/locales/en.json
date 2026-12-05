@@ -25532,7 +25532,10 @@
         "listening": "Listening",
         "unmute": "Unmute the microphone",
         "mute": "Mute the microphone",
-        "leave": "Leave live mode"
+        "leave": "Leave live mode",
+        "ack1": "On it, let me look.",
+        "ack2": "Give me a moment.",
+        "ack3": "Right, checking that now."
       }
     },
     "tab": {
@@ -26217,7 +26220,11 @@
           "policyNowhereDescription": "Keeps full volume and turns echo cancellation off.",
           "idle": "Leave live mode after silence",
           "idleDescription": "With no speech at all for this long, the microphone closes and live mode ends.",
-          "seconds": "{{value}} s"
+          "seconds": "{{value}} s",
+          "ack": "Acknowledge while working",
+          "ackDescription": "Says a short phrase when a turn stays silent because the agent is using tools.",
+          "ackDelay": "Acknowledge after",
+          "ackDelayDescription": "How long a silent turn waits before the phrase."
         },
         "spokenReplies": {
           "unavailable": "Spoken replies need the desktop app",

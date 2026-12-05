@@ -164,6 +164,10 @@ export type VoiceSettings = {
   liveVoiceEndOfTurnMs?: number
   /** Silence with no speech at all that closes the mic and leaves live mode, in ms. Absent = 15000. */
   liveVoiceIdleMs?: number
+  /** Says a short acknowledgement when a live turn stays silent while the agent works. Absent = on. */
+  liveVoiceAck?: boolean
+  /** How long a live turn may stay silent before the acknowledgement, in ms. Absent = 1800. */
+  liveVoiceAckDelayMs?: number
   /** 0 hears only loud speech, 1 hears a whisper; 0.5 is the reference -40 dB onset. Absent = 0.5. */
   liveVoiceSensitivity?: number
   /** Calibrated sensitivity per microphone device id; it wins over liveVoiceSensitivity on that device. */

@@ -12,6 +12,7 @@ import {
 } from '../../../../../shared/speech/live-voice/live-voice-settings'
 import type { OutputDevicePolicyName } from '../../../../../shared/speech/live-voice/output-device-policy'
 import { LIVE_VOICE_IDLE_CHOICES_MS } from '../../../../../shared/speech/live-voice/live-voice-turn-watch'
+import { LIVE_VOICE_ACK_DELAY_CHOICES_MS } from '../../../../../shared/speech/live-voice/live-voice-ack'
 import { useTranslate } from '@/i18n/use-translate'
 import { Input } from '../../ui/input'
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '../../ui/select'
@@ -205,6 +206,48 @@ export function VoiceLiveModeSettings({
         disabled={!liveVoice}
         onChange={() =>
           onUpdateVoiceSettings({ liveVoiceInterrupt: voiceSettings.liveVoiceInterrupt === false })
+        }
+      />
+
+      <SettingsSwitchRow
+        label={t('components.settings.voice.liveMode.ack', 'Acknowledge while working')}
+        description={t(
+          'components.settings.voice.liveMode.ackDescription',
+          'Says a short phrase when a turn stays silent because the agent is using tools.'
+        )}
+        checked={voiceSettings.liveVoiceAck !== false}
+        disabled={!liveVoice}
+        onChange={() =>
+          onUpdateVoiceSettings({ liveVoiceAck: voiceSettings.liveVoiceAck === false })
+        }
+      />
+
+      <SettingsRow
+        label={t('components.settings.voice.liveMode.ackDelay', 'Acknowledge after')}
+        description={t(
+          'components.settings.voice.liveMode.ackDelayDescription',
+          'How long a silent turn waits before the phrase.'
+        )}
+        labelId={speedId}
+        control={
+          <Select
+            value={String(voiceSettings.liveVoiceAckDelayMs ?? 1800)}
+            onValueChange={(value) => onUpdateVoiceSettings({ liveVoiceAckDelayMs: Number(value) })}
+            disabled={!liveVoice || voiceSettings.liveVoiceAck === false}
+          >
+            <SelectTrigger size="sm" className="min-w-28" aria-labelledby={speedId}>
+              <SelectValue />
+            </SelectTrigger>
+            <SelectContent>
+              {LIVE_VOICE_ACK_DELAY_CHOICES_MS.map((milliseconds) => (
+                <SelectItem key={milliseconds} value={String(milliseconds)}>
+                  {t('components.settings.voice.liveMode.milliseconds', '{{value}} ms', {
+                    value: milliseconds
+                  })}
+                </SelectItem>
+              ))}
+            </SelectContent>
+          </Select>
         }
       />
 
