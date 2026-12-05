@@ -13,7 +13,7 @@ import {
 } from '../../ui/dialog'
 import { Input } from '../../ui/input'
 import { Label } from '../../ui/label'
-import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '../../ui/select'
+import { EditableCombobox } from '../../ui/editable-combobox'
 import { useTranslate } from '@/i18n/use-translate'
 import { readIpcErrorMessage } from '@/runtime/errors/ipc-error'
 import type { OpenAiCompatibleSpeechProviderSummary } from '../../../../../shared/speech/speech-types'
@@ -146,9 +146,12 @@ export function OpenAiCompatibleProviderDialog({
     }
   }
 
-  const pickModel = (id: string): void => {
-    setModel(id)
-    setVoicesQuery({ baseUrl, apiKey, model: id })
+  const changeModel = (next: string): void => {
+    setModel(next)
+    // A listed model has its own voices; typing in between lists nothing new.
+    if (models.includes(next)) {
+      setVoicesQuery({ baseUrl, apiKey, model: next })
+    }
   }
 
   useEffect(() => {
@@ -271,33 +274,22 @@ export function OpenAiCompatibleProviderDialog({
                 {t('components.settings.voice.openAiCompatible.loadModels', 'Load from server')}
               </Button>
             </div>
-            <div className="flex gap-2">
-              <Input
-                id="openai-compatible-model"
-                className="flex-1"
-                {...modelError.props}
-                value={model}
-                placeholder={t(
-                  'components.settings.voice.openAiCompatible.modelPlaceholder',
-                  'whisper-large-v3-turbo'
-                )}
-                spellCheck={false}
-                disabled={pending}
-                onChange={(event) => setModel(event.target.value)}
-              />
-              {models.length > 0 ? (
-                <CatalogSelect
-                  items={models}
-                  value={model}
-                  disabled={pending || catalogLoading}
-                  label={t(
-                    'components.settings.voice.openAiCompatible.chooseModel',
-                    'Choose a model'
-                  )}
-                  onChange={pickModel}
-                />
-              ) : null}
-            </div>
+            <EditableCombobox
+              id="openai-compatible-model"
+              value={model}
+              // The list is withheld while it reloads, so a pick never races a late response.
+              options={catalogLoading ? [] : models}
+              placeholder={t(
+                'components.settings.voice.openAiCompatible.modelPlaceholder',
+                'whisper-large-v3-turbo'
+              )}
+              disabled={pending}
+              showAllLabel={t(
+                'components.settings.voice.openAiCompatible.chooseModel',
+                'Choose a model'
+              )}
+              onChange={changeModel}
+            />
             {modelError.hint}
             {catalogError !== null ? (
               <p className="text-[11px] text-muted-foreground">
@@ -329,36 +321,29 @@ export function OpenAiCompatibleProviderDialog({
               onChange={(event) => setApiKey(event.target.value)}
             />
           </div>
-          <div className="space-y-2">
-            <Label htmlFor="openai-compatible-voice">
-              {t('components.settings.voice.openAiCompatible.voice', 'Spoken replies voice')}
-            </Label>
-            <div className="flex gap-2">
-              <Input
-                id="openai-compatible-voice"
-                className="flex-1"
-                value={voice}
-                placeholder={t(
-                  'components.settings.voice.openAiCompatible.voicePlaceholder',
-                  'Provider default'
-                )}
-                spellCheck={false}
-                disabled={pending}
-                onChange={(event) => setVoice(event.target.value)}
-              />
-              {voices.length > 0 ? (
-                <CatalogSelect
-                  items={voices}
-                  value={voice}
-                  disabled={pending || catalogLoading}
-                  label={t(
-                    'components.settings.voice.openAiCompatible.chooseVoice',
-                    'Choose a voice'
-                  )}
-                  onChange={setVoice}
-                />
-              ) : null}
-              {spokenReplies ? (
+          {spokenReplies ? (
+            <div className="space-y-2">
+              <Label htmlFor="openai-compatible-voice">
+                {t('components.settings.voice.openAiCompatible.voice', 'Spoken replies voice')}
+              </Label>
+              <div className="flex gap-2">
+                <div className="min-w-0 flex-1">
+                  <EditableCombobox
+                    id="openai-compatible-voice"
+                    value={voice}
+                    options={catalogLoading ? [] : voices}
+                    placeholder={t(
+                      'components.settings.voice.openAiCompatible.voicePlaceholder',
+                      'Provider default'
+                    )}
+                    disabled={pending}
+                    showAllLabel={t(
+                      'components.settings.voice.openAiCompatible.chooseVoice',
+                      'Choose a voice'
+                    )}
+                    onChange={setVoice}
+                  />
+                </div>
                 <Button
                   type="button"
                   variant="outline"
@@ -374,9 +359,9 @@ export function OpenAiCompatibleProviderDialog({
                     <Play className="size-4" />
                   )}
                 </Button>
-              ) : null}
+              </div>
             </div>
-          </div>
+          ) : null}
           <p className="flex items-center gap-1.5 text-[11px] text-muted-foreground/70">
             <Lock className="size-3 shrink-0" />
             {t(
@@ -393,35 +378,5 @@ export function OpenAiCompatibleProviderDialog({
         </form>
       </DialogContent>
     </Dialog>
-  )
-}
-
-/** Picks from the server's list into the text field beside it, which stays editable. */
-function CatalogSelect({
-  items,
-  value,
-  disabled,
-  label,
-  onChange
-}: {
-  items: string[]
-  value: string
-  disabled: boolean
-  label: string
-  onChange: (value: string) => void
-}): React.JSX.Element {
-  return (
-    <Select value={items.includes(value) ? value : ''} disabled={disabled} onValueChange={onChange}>
-      <SelectTrigger className="w-40" aria-label={label}>
-        <SelectValue placeholder={label} />
-      </SelectTrigger>
-      <SelectContent>
-        {items.map((item) => (
-          <SelectItem key={item} value={item}>
-            {item}
-          </SelectItem>
-        ))}
-      </SelectContent>
-    </Select>
   )
 }
