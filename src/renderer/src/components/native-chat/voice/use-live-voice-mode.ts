@@ -2,6 +2,9 @@ import type { RefObject } from 'react'
 import type { NativeChatComposerInput } from '../composer/editor/native-chat-composer-input'
 import { useEffect, useRef } from 'react'
 import { useAppStore } from '@/store/index'
+import { addAppKeyListener, removeAppKeyListener } from '@/lib/keyboard/app-keyboard-router'
+import { isImeOwnedKeyboardEvent } from '@/lib/text-input/ime/ime-composition-keyboard-event'
+import { isPlainEscapeKeyEvent } from '@/components/terminal-pane/input/keyboard/agent-interrupt-key-event'
 import { dispatchDictationControl } from '@/components/dictation/dictation-control-events'
 import { useAudioCapture } from '@/components/dictation/use-audio-capture'
 import { DICTATION_SAMPLE_RATE } from '../../../../../shared/rpc-contract/speech/speech-params'
@@ -314,13 +317,16 @@ export function useLiveVoiceMode({
     const onKeyDown = (event: KeyboardEvent): void => {
       const target = event.target
       const insideDialog = target instanceof Element && target.closest('[role="dialog"]') !== null
-      if (event.key !== 'Escape' || insideDialog) {
+      if (!isPlainEscapeKeyEvent(event) || isImeOwnedKeyboardEvent(event) || insideDialog) {
         return
       }
+      // Ahead of dictation's own Esc, which would only cancel the live capture and leave the mode on.
+      event.preventDefault()
+      event.stopImmediatePropagation()
       stopSpeaking()
       dispatchLiveVoice({ type: 'stop' })
     }
-    window.addEventListener('keydown', onKeyDown)
-    return () => window.removeEventListener('keydown', onKeyDown)
+    addAppKeyListener('keydown', onKeyDown, { first: true })
+    return () => removeAppKeyListener('keydown', onKeyDown)
   }, [dispatchLiveVoice, phase])
 }
