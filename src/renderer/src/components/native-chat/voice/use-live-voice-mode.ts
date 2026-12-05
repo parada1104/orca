@@ -87,7 +87,8 @@ export function useLiveVoiceMode({
       return
     }
     let lastSpeechMs = 0
-    let turnStartedMs = performance.now()
+    // Starts with each listening phase; a discarded blip of noise never restarts it.
+    const idleSinceMs = performance.now()
     let spokenMs = 0
     let lastTickMs = performance.now()
     const offMeter = subscribeDictationMeter((meter) => {
@@ -104,7 +105,7 @@ export function useLiveVoiceMode({
         const now = performance.now()
         const decision = liveVoiceTurnDecision({
           nowMs: now,
-          turnStartedMs,
+          turnStartedMs: idleSinceMs,
           lastSpeechMs,
           endOfTurnMs: config.endOfTurnMs,
           idleMs: config.idleMs
@@ -114,7 +115,6 @@ export function useLiveVoiceMode({
           discardTurnRef.current = spokenMs < MIN_TURN_SPEECH_MS
           lastSpeechMs = 0
           spokenMs = 0
-          turnStartedMs = now
           dispatchDictationControl(discardTurnRef.current ? 'cancel' : 'stop')
         }
         if (decision === 'idle_stop') {
@@ -139,13 +139,18 @@ export function useLiveVoiceMode({
     dictationEndedAtRef.current = performance.now()
     liveVoiceLatency.since('stt_final', captureStartedAtRef.current, dictationEndedAtRef.current)
     captureStartedAtRef.current = 0
-    if (discardTurnRef.current) {
+    const input = textareaRef.current
+    const draft = input instanceof HTMLElement ? (input.textContent ?? '') : ''
+    if (discardTurnRef.current || draft.trim() === '') {
+      // Noise or nothing understood: keep listening instead of sending an empty turn.
       discardTurnRef.current = false
+      captureStartedAtRef.current = performance.now()
+      dispatchDictationControl('start')
       return
     }
     send()
     dispatchLiveVoice({ type: 'turn-sent' })
-  }, [dictationState, dispatchLiveVoice, send])
+  }, [dictationState, dispatchLiveVoice, send, textareaRef])
 
   // A reply starting or finishing is what moves the conversation between thinking and speaking.
   useEffect(() => {
