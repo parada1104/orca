@@ -9,7 +9,7 @@ import { NativeChatReplyBotContext } from '../../composer/reply/native-chat-repl
 import { NativeChatSpeakButton } from './NativeChatSpeakButton'
 import { NativeChatMessageTimestamp } from '../rows/NativeChatMessageTimestamp'
 import { withoutNativeChatVisualDirectiveLines } from '../../../../../../shared/native-chat/visuals/native-chat-visual-directive'
-import { speakableText } from '../../../../../../shared/speech/speakable-text'
+import { replySpeechText, withoutSpokenBlock } from '../../../../../../shared/speech/spoken-block'
 
 // Row actions sit a step paler than faint text (about 3:1), so they read as chrome under the reply.
 const ROW_ACTION_TONE = 'text-chat-hint'
@@ -51,7 +51,7 @@ export function NativeChatAgentControls({
           response has nothing to copy, so it has no Copy. */}
       {markdown.length > 0 ? (
         <NativeChatCopyButton
-          text={withoutNativeChatVisualDirectiveLines(markdown)}
+          text={withoutSpokenBlock(withoutNativeChatVisualDirectiveLines(markdown))}
           className={ROW_ACTION_TONE}
         />
       ) : null}
@@ -69,7 +69,10 @@ export function NativeChatAgentControls({
       {markdown.length > 0 ? (
         <NativeChatSpeakButton
           messageId={spokenMessageId}
-          text={speakableText(withoutNativeChatVisualDirectiveLines(markdown))}
+          text={replySpeechText(
+            withoutNativeChatVisualDirectiveLines(markdown),
+            t('components.native-chat.speakReply.restOnScreen', 'The rest is on screen.')
+          )}
         />
       ) : null}
       {action}

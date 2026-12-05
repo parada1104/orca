@@ -1,33 +1,46 @@
 import { useEffect } from 'react'
 import { useAppStore } from '@/store/index'
+import { useTranslate } from '@/i18n/use-translate'
 import { getDefaultVoiceSettings } from '../../../../../../shared/orca-profiles/constants'
-import { speakableText } from '../../../../../../shared/speech/speakable-text'
+import { replySpeechText, spokenProgressText } from '../../../../../../shared/speech/spoken-block'
 import { speakReplyOnce } from '@/components/native-chat/voice/spoken-reply'
 
-/** Reads each settled final reply once while the read-aloud setting is on. */
+/** Reads each settled reply and each short progress note once while the read-aloud setting is on. */
 export function ReadAloudSpokenReply({
   messageId,
   text,
-  settled
+  settled,
+  progress = false
 }: {
   messageId: string
+  /** Raw markdown: a final reply may carry its own spoken block. */
   text: string
   /** The row stopped streaming and is the latest response, so its text is final. */
   settled: boolean
+  /** A short note the assistant wrote before using a tool, still inside a working turn. */
+  progress?: boolean
 }): null {
+  const t = useTranslate()
   const voiceSettings = useAppStore((s) => s.settings?.voice)
   const readAloud = (voiceSettings ?? getDefaultVoiceSettings()).readRepliesAloud === true
 
   useEffect(() => {
-    if (!readAloud || !settled) {
+    if (!readAloud) {
       return
     }
-    const spoken = speakableText(text)
+    const spoken = settled
+      ? replySpeechText(
+          text,
+          t('components.native-chat.speakReply.restOnScreen', 'The rest is on screen.')
+        )
+      : progress
+        ? spokenProgressText(text)
+        : null
     if (!spoken) {
       return
     }
     void speakReplyOnce(messageId, spoken)
-  }, [messageId, readAloud, settled, text])
+  }, [messageId, progress, readAloud, settled, t, text])
 
   return null
 }

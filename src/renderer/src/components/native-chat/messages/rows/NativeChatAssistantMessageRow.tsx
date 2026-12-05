@@ -9,6 +9,7 @@ import type { NativeChatMessage } from '../../../../../../shared/native-chat/nat
 import type { deriveNativeChatRowContent } from '../../../../../../shared/native-chat/transcript/row-content/native-chat-row-content'
 import type { MessageRowProps } from './NativeChatMessageRow'
 import { withLegacyNativeChatIdeasAsList } from '../../../../../../shared/native-chat/visuals/native-chat-visual-directive'
+import { withoutSpokenBlock } from '../../../../../../shared/speech/spoken-block'
 import { NativeChatPacedMarkdown } from '../../markdown/NativeChatPacedMarkdown'
 import { NATIVE_CHAT_QUOTE_SOURCE_PROPS } from '../../../../../../shared/native-chat/input/quotes/native-chat-quote-selection'
 import { NativeChatToolRun } from '../../tools/runs/NativeChatToolRun'
@@ -76,7 +77,8 @@ export function NativeChatAssistantMessageRow({
     inAutomationTurn: props.inAutomationTurn === true,
     inActingTurn: props.inActingTurn === true
   })
-  const shownWords = withLegacyNativeChatIdeasAsList(quiet.words)
+  // A spoken block is heard, not read.
+  const shownWords = withoutSpokenBlock(withLegacyNativeChatIdeasAsList(quiet.words))
   // Hide controls on system asides and the still-working frontier, where more content may arrive. In
   // a turn they belong to its holder, which may draw only images when folding hid its words.
   // A subagent's sheet is read-only history: its rows offer no turn actions.
@@ -151,8 +153,16 @@ export function NativeChatAssistantMessageRow({
       ) : null}
       <ReadAloudSpokenReply
         messageId={message.id}
-        text={isSystem ? '' : shownWords}
+        text={isSystem ? '' : words}
         settled={showControls && latestResponse}
+        progress={
+          !isSystem &&
+          !inSheet &&
+          !showControls &&
+          !streaming &&
+          words.length > 0 &&
+          activeTurnIsWorking === true
+        }
       />
     </div>
   )

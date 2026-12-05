@@ -24707,6 +24707,9 @@
         "hoursMinutesSeconds": "{{hours}} h {{minutes}} min {{seconds}} s",
         "minutesSeconds": "{{minutes}} min {{seconds}} s",
         "seconds": "{{seconds}} s"
+      },
+      "speakReply": {
+        "restOnScreen": "El resto está en pantalla."
       }
     },
     "tab": {

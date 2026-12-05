@@ -25517,7 +25517,8 @@
       "speakReply": {
         "failed": "The reply could not be spoken",
         "stop": "Stop reading aloud",
-        "play": "Read this reply aloud"
+        "play": "Read this reply aloud",
+        "restOnScreen": "The rest is on screen."
       }
     },
     "tab": {
