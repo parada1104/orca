@@ -31,6 +31,8 @@ const TURN_END_TICK_MS = 100
 const REPLY_IDLE_GRACE_MS = 1000
 /** Meter level that counts as the user talking, above room noise. */
 const SPEECH_LEVEL = 0.02
+/** Less speech than this in a turn is room noise, never a message. */
+const MIN_TURN_SPEECH_MS = 250
 
 /** Runs the hands-free conversation over the dictation capture and the spoken-reply playback. */
 export function useLiveVoiceMode({
@@ -51,6 +53,8 @@ export function useLiveVoiceMode({
   const monitorCapture = useAudioCapture()
   const listening = shouldListen({ phase, muted })
   const captureStartedAtRef = useRef(0)
+  /** Set when a turn is dropped for having almost no speech, so it is never sent. */
+  const discardTurnRef = useRef(false)
   const dictationEndedAtRef = useRef(0)
 
   // Capture runs only while the conversation waits for the user, so the mic never hears the reply.
@@ -71,10 +75,15 @@ export function useLiveVoiceMode({
     }
     let lastSpeechMs = 0
     let turnStartedMs = performance.now()
+    let spokenMs = 0
+    let lastTickMs = performance.now()
     const offMeter = subscribeDictationMeter((meter) => {
+      const now = performance.now()
       if (meter.isSpeaking || meter.level > SPEECH_LEVEL) {
-        lastSpeechMs = performance.now()
+        lastSpeechMs = now
+        spokenMs += now - lastTickMs
       }
+      lastTickMs = now
     })
     const stopTicking = installWindowVisibilityInterval({
       intervalMs: TURN_END_TICK_MS,
@@ -88,9 +97,12 @@ export function useLiveVoiceMode({
           idleMs: config.idleMs
         })
         if (decision === 'end_turn') {
+          // A blip of noise is not a message; drop the words instead of sending them.
+          discardTurnRef.current = spokenMs < MIN_TURN_SPEECH_MS
           lastSpeechMs = 0
+          spokenMs = 0
           turnStartedMs = now
-          dispatchDictationControl('stop')
+          dispatchDictationControl(discardTurnRef.current ? 'cancel' : 'stop')
         }
         if (decision === 'idle_stop') {
           // Nobody spoke: the microphone closes and the mode ends, never left open.
@@ -114,6 +126,10 @@ export function useLiveVoiceMode({
     dictationEndedAtRef.current = performance.now()
     liveVoiceLatency.since('stt_final', captureStartedAtRef.current, dictationEndedAtRef.current)
     captureStartedAtRef.current = 0
+    if (discardTurnRef.current) {
+      discardTurnRef.current = false
+      return
+    }
     send()
     dispatchLiveVoice({ type: 'turn-sent' })
   }, [dictationState, dispatchLiveVoice, send])
@@ -142,7 +158,10 @@ export function useLiveVoiceMode({
       return
     }
     const timer = setTimeout(() => {
-      if (useChatVoiceStore.getState().liveVoice.phase === 'thinking') {
+      const { playingMessageId, loadingMessageId } = useSpokenReplyStore.getState()
+      // Reopening the mic under a reply that is playing makes it hear the bot.
+      const audible = playingMessageId !== null || loadingMessageId !== null
+      if (!audible && useChatVoiceStore.getState().liveVoice.phase === 'thinking') {
         dispatchLiveVoice({ type: 'reply-idle' })
       }
     }, REPLY_IDLE_GRACE_MS)
@@ -216,6 +235,15 @@ export function useLiveVoiceMode({
     monitorCapture,
     phase
   ])
+
+  // Leaving the mode must silence it: an open mic next to a playing reply hears the bot.
+  useEffect(() => {
+    if (phase !== 'off') {
+      return
+    }
+    stopSpeaking()
+    setSpokenReplyVolume(1)
+  }, [phase])
 
   useEffect(() => {
     if (phase === 'off') {

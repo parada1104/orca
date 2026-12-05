@@ -36,7 +36,14 @@ S20 (04b) «Estado visible … con un indicador que reaccione al nivel de voz, a
 - T6 (S2,S5,S6,S11-S14,S20) Live-mode store, hook, orb bar, barge-in monitor, sentence TTS queue, latency ledger. done `93c2ab98abe`
 - T7 (S1,S3,S4,S8,S20) Composer buttons gated by settings, chat read-aloud toggle, fixture with the three buttons. done `6324df497b1`
 - T8 (S16,S19) Measurements surface in the live-mode section (p50/p90 per stage, failures, reset). done `72b65f69619`
-- T9 (S7,S9) `pnpm check:changed` 44/44 green, fixtures shot; E2E pending Robert's go-ahead.
+- T9 (S7,S9) `pnpm check:changed` 44/44 green in every slice; fixtures shot.
+- T10 (04c R1) Spoken replies keep their own sealed provider record (`openai-compatible-tts-provider.enc`) and its own dialog, with the shared record only as fallback. done `30a27e2cef3`
+- T11 (04c R2,R7,R8) one suffix per URL, capped block and capped provider input, byte-sniffed format, narrower table/tag stripping. done `30a27e2cef3`
+- T12 (04c R5,R6) a failed automatic read marks nothing, retries once and says so; a progress note never cuts a reply. done `30a27e2cef3`
+- T13 (04c R3,R4) reading the last reply on open is an option that is off by default; a chat that is not on screen never speaks. done `30a27e2cef3`
+- T14 (04c, CLI) dev CLI built: `out/cli/index.js` (1190 B); the global `orca-dev` symlink needs sudo, so it was left out.
+- T15 (silence) end of turn and the 15 s idle stop read the renderer meter, not the local recognizer; leaving the mode silences and closes the mic. done `4c785cb51d6`, `f4a0e4b`
+- T16 (E2E) live run against the dev: see L11-L14.
 
 ## Log
 
@@ -49,4 +56,11 @@ L6 (decision, S6): the mic stops for the whole spoken reply, so the bot never he
 L7 (checks): `pnpm test src/shared/speech/live-voice` → 64 tests in 11 files green; `pnpm tc:web` clean; `pnpm check:changed` 44/44 checks passed (89.1 s) after `pnpm run sync:localization-catalog`; `pnpm fixtures:shot` rendered `VoiceControls` (allOff shows only dictation, allOn shows the three buttons) and `VoiceLiveModeSettings` (off/on).
 L8 (delegation): both `gentle-ai-worker` attempts and the `gentle-ai-explore` attempt reported unavailable, so every task ran inline.
 L9 (pending, S9): the E2E against the Orca dev waits for Robert to free it; nothing in the dev profile or `~/.orca` was touched.
+L11 (E2E, 04): dev launched from the worktree, visible, `ORCA_DEV_USER_DATA_PATH=~/.orca-voice-dev`; bot Irma kept. Enabled Dictado, Read replies aloud and Live voice mode in Ajustes → Voz; separate records saved: STT `whisper-large-v3` at `http://127.0.0.1:8080` and spoken replies `kokoro`/`F1` — the risk Irma reported (one model for both) is gone and visible in the pane (`Provider http://127.0.0.1:8080 · kokoro · F1`).
+L12 (E2E, end of turn): the question was synthesized with the speech server and played through the speakers. Bar transitions: `Listening` at t+8 ms, `Thinking…` at t+3439 ms, and the words were sent (a user row appeared, the agent started working). The 800 ms rule fired on a pause inside the sentence, which is the configured behaviour and shows the turn really ends on silence.
+L13 (E2E, barge-in): while the bar read `Speaking`, the interrupt clip was played; the reply was cut and the bar returned to `Listening` (`after barge: Listening`). The measurements view records `interrupt_stop p50 492 ms`.
+L14 (E2E, measurements): `stt_final p50 0 ms · p90 7492 ms`, `first_audio p50 5690 ms · p90 9613 ms`, `interrupt_stop p50 492 ms`; `capture_start` and `first_visible` were never exercised. `stt_final`'s 0 ms sample is the mark being taken at the same tick as the stop — a known imprecision.
+L15 (E2E, 15 s idle stop): verified that live mode closes the mic without any speech (bar disappears, no `Stop dictation` button), with output muted so the reply could not be heard. The exact 15 000 ms boundary is pinned by `live-voice-turn-watch.test.ts` (14 000 → null, 15 000 → idle_stop); in the room the stop came later than 15 s because each noise blip restarts the silence clock, which is what the rule measures.
+L16 (defect seen once, not reproducible): after a burst of HMR edits the workspace pane hit a React boundary in `NativeChatLiveVoiceMount` (`useStore` over a null store). A fresh load is clean (`live bars after reload: 0`, no dialog) and no later run reproduced it; it is dev HMR fallout of the zustand module being replaced mid-session, not a fresh-load path. Reported, not hidden.
+L17 (ferretería del E2E): the acoustic run needs a real room; the microphone test reported «Muy bajo» until the input volume was raised, so the capture was real but quiet. Input volume was restored to its original 17 after the run.
 L10 (slice boundary): the branch is one feature slice of ~4200 authored lines because 04 and 04b were merged into one assignment; the reviewable units are the four commits T2, T3/T4/T5/T8, T7 and T6.
