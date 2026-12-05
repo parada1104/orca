@@ -12,7 +12,8 @@ import {
   speechFrameFeatures
 } from '../../../../../shared/speech/live-voice/speech-frame-features'
 import { createSpeechVad } from '../../../../../shared/speech/live-voice/speech-vad'
-import { createTurnEnder } from '../../../../../shared/speech/live-voice/speech-turn-end'
+import { liveVoiceTurnDecision } from '../../../../../shared/speech/live-voice/live-voice-turn-watch'
+import { subscribeDictationMeter } from '@/components/dictation/dictation-meter-store'
 import {
   BARGE_MONITOR_VAD,
   createBargeIn
@@ -28,6 +29,8 @@ import { setSpokenReplyVolume, stopSpeaking, useSpokenReplyStore } from './spoke
 
 const TURN_END_TICK_MS = 100
 const REPLY_IDLE_GRACE_MS = 1000
+/** Meter level that counts as the user talking, above room noise. */
+const SPEECH_LEVEL = 0.02
 
 /** Runs the hands-free conversation over the dictation capture and the spoken-reply playback. */
 export function useLiveVoiceMode({
@@ -61,28 +64,46 @@ export function useLiveVoiceMode({
     return () => dispatchDictationControl('cancel')
   }, [listening, textareaRef])
 
-  // End of turn: the VAD the dictation already produces decides when the user stopped talking.
+  // End of turn from the renderer's own meter: it works whatever speech provider is in use.
   useEffect(() => {
     if (!listening) {
       return
     }
-    const ender = createTurnEnder({ silenceMs: config.endOfTurnMs })
-    const offSpeechPending = window.api.speech.onSpeechPending(({ pending }) => {
-      ender.onActivity(pending ? 'speech_start' : 'speech_end', performance.now())
+    let lastSpeechMs = 0
+    let turnStartedMs = performance.now()
+    const offMeter = subscribeDictationMeter((meter) => {
+      if (meter.isSpeaking || meter.level > SPEECH_LEVEL) {
+        lastSpeechMs = performance.now()
+      }
     })
     const stopTicking = installWindowVisibilityInterval({
       intervalMs: TURN_END_TICK_MS,
       run: () => {
-        if (ender.tick(performance.now()) === 'end_turn') {
+        const now = performance.now()
+        const decision = liveVoiceTurnDecision({
+          nowMs: now,
+          turnStartedMs,
+          lastSpeechMs,
+          endOfTurnMs: config.endOfTurnMs,
+          idleMs: config.idleMs
+        })
+        if (decision === 'end_turn') {
+          lastSpeechMs = 0
+          turnStartedMs = now
           dispatchDictationControl('stop')
+        }
+        if (decision === 'idle_stop') {
+          // Nobody spoke: the microphone closes and the mode ends, never left open.
+          stopSpeaking()
+          dispatchLiveVoice({ type: 'stop' })
         }
       }
     })
     return () => {
-      offSpeechPending()
+      offMeter()
       stopTicking()
     }
-  }, [config.endOfTurnMs, listening])
+  }, [config.endOfTurnMs, config.idleMs, dispatchLiveVoice, listening])
 
   // The words landed in the draft when dictation goes idle: send them and hand the turn over.
   useEffect(() => {

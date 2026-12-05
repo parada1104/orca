@@ -3,6 +3,7 @@ import { DEFAULT_SPEECH_GATE_THRESHOLDS, type SpeechGateThresholds } from './spe
 import { DEFAULT_SPEECH_VAD, type SpeechVadOptions } from './speech-vad'
 import { DEFAULT_TURN_END } from './speech-turn-end'
 import { DEFAULT_BARGE_IN } from './speech-barge-in'
+import { DEFAULT_LIVE_VOICE_IDLE_MS, LIVE_VOICE_IDLE_CHOICES_MS } from './live-voice-turn-watch'
 import { DEFAULT_OUTPUT_DEVICE_POLICY, type OutputDevicePolicyName } from './output-device-policy'
 
 /**
@@ -24,6 +25,8 @@ export const LIVE_VOICE_END_OF_TURN_CHOICES_MS = [500, 800, 1200, 1600] as const
 
 export type LiveVoiceConfig = {
   endOfTurnMs: number
+  /** No speech at all for this long closes the mic and leaves the mode. */
+  idleMs: number
   interrupt: boolean
   voice: string
   speed: number
@@ -69,8 +72,12 @@ export function liveVoiceConfig(
     LIVE_VOICE_END_OF_TURN_CHOICES_MS.find((choice) => choice === savedEndOfTurn) ??
     DEFAULT_TURN_END.silenceMs
   const speed = voice?.liveVoiceSpeed ?? DEFAULT_LIVE_VOICE_SPEED
+  const savedIdle = voice?.liveVoiceIdleMs
+  const idleMs =
+    LIVE_VOICE_IDLE_CHOICES_MS.find((choice) => choice === savedIdle) ?? DEFAULT_LIVE_VOICE_IDLE_MS
   return {
     endOfTurnMs,
+    idleMs,
     interrupt: voice?.liveVoiceInterrupt !== false,
     voice: voice?.liveVoiceVoice?.trim() ?? '',
     speed: Math.min(MAX_LIVE_VOICE_SPEED, Math.max(MIN_LIVE_VOICE_SPEED, speed)),

@@ -19,11 +19,18 @@ export function resetDictationMeter(): void {
   dictationMeterStore.setState(DEFAULT_DICTATION_METER, true)
 }
 
+export function subscribeDictationMeter(
+  listener: (meter: DictationMeterState) => void
+): () => void {
+  return dictationMeterStore.subscribe(listener)
+}
+
 export function useDictationMeter(): DictationMeterState {
   return useStore(dictationMeterStore, (state) => state)
 }
 
 if (e2eConfig.exposeStore && typeof window !== 'undefined') {
+  // oxlint-disable-next-line typescript/consistent-type-assertions -- SAFETY: the E2E hook is an extra window property, never part of AppWindow.
   const testWindow = window as unknown as Record<string, unknown>
   testWindow.__dictationMeterE2E = { publish: publishDictationMeter }
 }

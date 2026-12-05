@@ -26214,7 +26214,10 @@
           "policyEverywhere": "Every device",
           "policyEverywhereDescription": "Always lowers the reply.",
           "policyNowhere": "Never",
-          "policyNowhereDescription": "Keeps full volume and turns echo cancellation off."
+          "policyNowhereDescription": "Keeps full volume and turns echo cancellation off.",
+          "idle": "Leave live mode after silence",
+          "idleDescription": "With no speech at all for this long, the microphone closes and live mode ends.",
+          "seconds": "{{value}} s"
         },
         "spokenReplies": {
           "unavailable": "Spoken replies need the desktop app",

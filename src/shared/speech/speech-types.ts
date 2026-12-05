@@ -162,6 +162,8 @@ export type VoiceSettings = {
   liveVoiceMode?: boolean
   /** Silence that ends a live turn, in ms; one of LIVE_VOICE_END_OF_TURN_CHOICES_MS. Absent = 800. */
   liveVoiceEndOfTurnMs?: number
+  /** Silence with no speech at all that closes the mic and leaves live mode, in ms. Absent = 15000. */
+  liveVoiceIdleMs?: number
   /** 0 hears only loud speech, 1 hears a whisper; 0.5 is the reference -40 dB onset. Absent = 0.5. */
   liveVoiceSensitivity?: number
   /** Calibrated sensitivity per microphone device id; it wins over liveVoiceSensitivity on that device. */
