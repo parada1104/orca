@@ -88,8 +88,10 @@ export function LiveVoiceFloatPill({
         >
           {state.owner?.label}
         </button>
-        <span className="max-w-full truncate text-xs text-muted-foreground tabular-nums">
-          {label} · {formatElapsed(elapsedSeconds)}
+        {/* The label may truncate; the duration never does. */}
+        <span className="flex max-w-full gap-1 text-xs text-muted-foreground tabular-nums">
+          <span className="truncate">{label}</span>
+          <span className="shrink-0">· {formatElapsed(elapsedSeconds)}</span>
         </span>
       </span>
       <Button
