@@ -80,3 +80,23 @@ it('dispose releases everything and forgets the state', () => {
   expect(deps.closeFloat).toHaveBeenCalledTimes(1)
   expect(relay.requestState()).toBeNull()
 })
+
+it('keeps a float the user closed hidden for the rest of the session, and shows it again next session', () => {
+  const { relay, deps } = setup()
+  relay.publish(ACTIVE)
+  relay.floatClosed('user')
+  relay.publish({ ...ACTIVE, micLevel: 0.5 })
+  expect(deps.openFloat).toHaveBeenCalledTimes(1)
+  relay.publish(STOPPED)
+  expect(deps.closeFloat).not.toHaveBeenCalled()
+  relay.publish(ACTIVE)
+  expect(deps.openFloat).toHaveBeenCalledTimes(2)
+})
+
+it('reopens a float whose renderer crashed on the next state', () => {
+  const { relay, deps } = setup()
+  relay.publish(ACTIVE)
+  relay.floatClosed('crash')
+  relay.publish({ ...ACTIVE, micLevel: 0.5 })
+  expect(deps.openFloat).toHaveBeenCalledTimes(2)
+})

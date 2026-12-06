@@ -1,6 +1,7 @@
 import { useEffect, useState } from 'react'
 import type { LiveVoiceFloatState } from '../../../../shared/speech/live-voice/live-voice-float-contract'
 import { LiveVoiceFloatPill } from './LiveVoiceFloatPill'
+import { installWindowVisibilityInterval } from '@/lib/window-activity/window-visibility-interval'
 
 /** The floating window: mirrors the session state the main window publishes and sends presses back. */
 export function LiveVoiceFloatRoot(): React.JSX.Element | null {
@@ -17,8 +18,8 @@ export function LiveVoiceFloatRoot(): React.JSX.Element | null {
   }, [])
 
   useEffect(() => {
-    const timer = setInterval(() => setNow(Date.now()), 1000)
-    return () => clearInterval(timer)
+    // A clock nobody can see may pause; it catches up from startedAt when shown again.
+    return installWindowVisibilityInterval({ run: () => setNow(Date.now()), intervalMs: 1000 })
   }, [])
 
   if (!state?.owner) {

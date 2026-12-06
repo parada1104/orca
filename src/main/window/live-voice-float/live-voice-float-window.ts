@@ -141,16 +141,32 @@ export async function openLiveVoiceFloatWindow(): Promise<void> {
       )
     }, 500)
   })
+  let crashed = false
+  window.webContents.on('render-process-gone', () => {
+    crashed = true
+    if (!window.isDestroyed()) {
+      window.destroy()
+    }
+  })
   window.on('closed', () => {
     if (saveTimer) {
       clearTimeout(saveTimer)
     }
+    // closeLiveVoiceFloatWindow clears floatWindow first, so a match here is a close nobody asked for.
     if (floatWindow === window) {
       floatWindow = null
+      closedOnItsOwn?.(crashed ? 'crash' : 'user')
     }
   })
 
   loadFloat(window)
+}
+
+let closedOnItsOwn: ((reason: 'user' | 'crash') => void) | null = null
+
+/** Tells the relay when the float closes without being asked, so it never believes a dead window is open. */
+export function onLiveVoiceFloatClosedOnItsOwn(listener: (reason: 'user' | 'crash') => void): void {
+  closedOnItsOwn = listener
 }
 
 export function closeLiveVoiceFloatWindow(): void {

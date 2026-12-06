@@ -27,6 +27,7 @@ vi.mock('../visibility/renderer-publication-throttle', () => ({
 vi.mock('./live-voice-float-window', () => ({
   closeLiveVoiceFloatWindow: mocks.closeFloat,
   isLiveVoiceFloatRenderer: (sender: unknown) => sender === mocks.floatSender,
+  onLiveVoiceFloatClosedOnItsOwn: () => undefined,
   openLiveVoiceFloatWindow: mocks.openFloat,
   sendToLiveVoiceFloat: mocks.sendToFloat
 }))

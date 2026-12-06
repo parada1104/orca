@@ -20,6 +20,8 @@ export class LiveVoiceFloatRelay {
   private releaseLease: (() => void) | null = null
   private releasePower: (() => void) | null = null
   private floatOpen = false
+  /** The user closed the float during this session; it stays closed until the next one. */
+  private floatDismissed = false
 
   constructor(private readonly deps: LiveVoiceFloatRelayDeps) {}
 
@@ -28,6 +30,7 @@ export class LiveVoiceFloatRelay {
     if (!state.owner) {
       this.releaseHolds()
       this.closeFloat()
+      this.floatDismissed = false
       return
     }
     this.releaseLease ??= this.deps.acquireMainLease()
@@ -36,11 +39,22 @@ export class LiveVoiceFloatRelay {
       this.closeFloat()
       return
     }
+    if (this.floatDismissed) {
+      return
+    }
     if (!this.floatOpen) {
       this.floatOpen = true
       this.deps.openFloat()
     }
     this.deps.sendToFloat(state)
+  }
+
+  /** The float window went away on its own: closed by the user, or its renderer died. */
+  floatClosed(reason: 'user' | 'crash'): void {
+    this.floatOpen = false
+    if (reason === 'user') {
+      this.floatDismissed = true
+    }
   }
 
   requestState(): LiveVoiceFloatState | null {

@@ -17,6 +17,7 @@ import { isBackgroundLaunch } from '../activation/foreground-activation-policy'
 import { rendererPublicationThrottle } from '../visibility/renderer-publication-throttle'
 import {
   closeLiveVoiceFloatWindow,
+  onLiveVoiceFloatClosedOnItsOwn,
   isLiveVoiceFloatRenderer,
   openLiveVoiceFloatWindow,
   sendToLiveVoiceFloat
@@ -47,7 +48,11 @@ export function registerLiveVoiceFloatHandlers(ipc: IpcHandleRegistrar = ipcMain
 
   const relay = new LiveVoiceFloatRelay({
     openFloat: () => {
-      void openLiveVoiceFloatWindow()
+      openLiveVoiceFloatWindow().catch((error: unknown) => {
+        console.warn('[live-voice-float] could not open the floating window', error)
+        // Retrying on every state would loop; the next session tries again.
+        relay.floatClosed('user')
+      })
     },
     closeFloat: closeLiveVoiceFloatWindow,
     sendToFloat: (state) => sendToLiveVoiceFloat(CHANNELS.state, state),
@@ -59,6 +64,7 @@ export function registerLiveVoiceFloatHandlers(ipc: IpcHandleRegistrar = ipcMain
     holdPower: () => holdPowerSaveBlocker('prevent-app-suspension'),
     revealMain: revealMainWindow
   })
+  onLiveVoiceFloatClosedOnItsOwn((reason) => relay.floatClosed(reason))
 
   // A closed or reloaded main window ends its session without publishing a final state.
   const watched = new WeakSet<WebContents>()
