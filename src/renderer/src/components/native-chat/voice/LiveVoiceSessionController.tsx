@@ -41,6 +41,7 @@ import { LiveVoiceOwnerReply } from './LiveVoiceOwnerReply'
 import { liveVoiceSessionCommands } from './live-voice-session-api'
 import { createLiveVoiceTurns } from './live-voice-turns'
 import { escStopsLiveVoice } from './live-voice-esc-scope'
+import { liveVoiceOwnerTabOpen } from './live-voice-owner-tab'
 import { liveVoiceAckPhrases } from './live-voice-ack-phrases'
 import { liveVoiceLatency } from './live-voice-latency-ledger'
 import { setSpokenReplyVolume, speakReply, stopSpeaking, useSpokenReplyStore } from './spoken-reply'
@@ -127,6 +128,21 @@ export function LiveVoiceSessionController(): React.JSX.Element | null {
     // The owner object is rebuilt on each press; the conversation is what identifies the session.
     // oxlint-disable-next-line react-hooks/exhaustive-deps
   }, [ownerKey])
+
+  // Closing the owner's tab removes every place to stop or hear the session, so it ends with it.
+  useEffect(() => {
+    if (!owner) {
+      return
+    }
+    return useAppStore.subscribe((state, previous) => {
+      if (
+        state.unifiedTabsByWorktree !== previous.unifiedTabsByWorktree &&
+        !liveVoiceOwnerTabOpen(state.unifiedTabsByWorktree, owner)
+      ) {
+        liveVoiceSessionCommands.stop()
+      }
+    })
+  }, [owner])
 
   // Capture runs only while the conversation waits for the user, so the mic never hears the reply.
   useEffect(() => {
