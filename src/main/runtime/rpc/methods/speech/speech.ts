@@ -4,6 +4,7 @@ import {
   DictationHandle,
   DictationSetup,
   DictationStart,
+  FishAudioKeySet,
   OpenAiSpeechKeySet,
   SpeechModelAction,
   SpeechModelDelete,
@@ -93,6 +94,13 @@ export const SPEECH_METHODS = [
     share: 'not-shared',
     params: OpenAiSpeechKeySet,
     handler: async (params, { runtime }) => runtime.setOpenAiSpeechKey(params.apiKey)
+  }),
+  defineMethod({
+    name: 'speech.fishKey.set',
+    permission: 'settings-write',
+    share: 'not-shared',
+    params: FishAudioKeySet,
+    handler: async (params, { runtime }) => runtime.setFishAudioSpeechKey(params.apiKey)
   }),
   defineMethod({
     name: 'speech.openAiKey.clear',

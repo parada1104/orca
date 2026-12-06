@@ -31,6 +31,10 @@ import {
   hasOpenAiSpeechApiKey
 } from '../../speech/openai-api-key-store'
 import { saveVerifiedOpenAiSpeechApiKey } from '../../speech/openai-api-key-verification'
+import {
+  fishAudioApiKeyProtection,
+  saveFishAudioApiKey
+} from '../../speech/fish-audio-api-key-store'
 import type { SecretAtRestProtection } from '../../../shared/secure-storage/secret-at-rest-protection'
 
 export type OpenAiSpeechKeyStatus = {
@@ -181,6 +185,11 @@ export class RuntimeMobileSpeechCatalog {
   async clearOpenAiKey(): Promise<OpenAiSpeechKeyStatus> {
     await clearOpenAiSpeechApiKey()
     return this.openAiKeyStatus()
+  }
+
+  async setFishAudioKey(apiKey: string): Promise<OpenAiSpeechKeyStatus> {
+    await saveFishAudioApiKey(apiKey)
+    return { configured: true, protection: await fishAudioApiKeyProtection() }
   }
 
   private requireStore(): RuntimeStore {

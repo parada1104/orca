@@ -2,7 +2,10 @@ import type { CommandHandler, HandlerContext } from '../dispatch/dispatch'
 import { printResult } from '../output/command-result-output'
 import { RuntimeClientError } from '../runtime/connection/types'
 import type { RuntimeRpcSuccess } from '../../shared/remote-runtime/rpc/runtime-rpc-envelope'
-import { OPENAI_SPEECH_KEY_MAX_LENGTH } from '../../shared/rpc-contract/speech/speech-params'
+import {
+  FISH_AUDIO_KEY_MAX_LENGTH,
+  OPENAI_SPEECH_KEY_MAX_LENGTH
+} from '../../shared/rpc-contract/speech/speech-params'
 import { readApiKeyFromStdin } from '../arguments/stdin-api-key'
 
 type OpenAiSpeechKeyStatus = { configured: boolean; protection: string | null }
@@ -49,6 +52,12 @@ export async function callOpenAiKeyMethod(
   }
 }
 
+function formatFishKeySaved(status: OpenAiSpeechKeyStatus): string {
+  return status.protection === 'plaintext'
+    ? 'Fish Audio key saved on this host, unencrypted: this host cannot seal secrets.'
+    : 'Fish Audio key saved on this host.'
+}
+
 export const SPEECH_HANDLERS: Record<string, CommandHandler> = {
   'speech openai-key status': async ({ client, json }) => {
     const result = await callOpenAiKeyMethod(client, 'speech.openAiKey.status')
@@ -58,6 +67,15 @@ export const SPEECH_HANDLERS: Record<string, CommandHandler> = {
     const apiKey = await readOpenAiKeyFromStdin()
     const result = await callOpenAiKeyMethod(client, 'speech.openAiKey.set', { apiKey })
     printResult(result, json, formatKeyStatus)
+  },
+  'speech fish-key set': async ({ client, json }) => {
+    const apiKey = await readApiKeyFromStdin({
+      name: 'a Fish Audio key',
+      pipeExample: 'printf %s "$FISH_API_KEY" | orca speech fish-key set',
+      maxLength: FISH_AUDIO_KEY_MAX_LENGTH
+    })
+    const result = await callOpenAiKeyMethod(client, 'speech.fishKey.set', { apiKey })
+    printResult(result, json, formatFishKeySaved)
   },
   'speech openai-key clear': async ({ client, json }) => {
     const result = await callOpenAiKeyMethod(client, 'speech.openAiKey.clear')

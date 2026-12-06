@@ -99,6 +99,15 @@ export const DictationSetup = lazyZodSchema(() =>
 /** Why the cap: an OpenAI key is ~200 characters; anything far longer is a paste mistake. */
 export const OPENAI_SPEECH_KEY_MAX_LENGTH = 1024
 
+/** Why the cap: a Fish Audio key is ~32 characters; anything far longer is a paste mistake. */
+export const FISH_AUDIO_KEY_MAX_LENGTH = 1024
+
+export const FishAudioKeySet = lazyZodSchema(() =>
+  z.object({
+    apiKey: z.string().trim().min(1).max(FISH_AUDIO_KEY_MAX_LENGTH)
+  })
+)
+
 export const OpenAiSpeechKeySet = lazyZodSchema(() =>
   z.object({
     apiKey: z.string().trim().min(1).max(OPENAI_SPEECH_KEY_MAX_LENGTH)

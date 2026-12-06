@@ -1294,6 +1294,7 @@
     "speech.dictation.finish",
     "speech.dictation.setup",
     "speech.dictation.start",
+    "speech.fishKey.set",
     "speech.models.delete",
     "speech.models.download",
     "speech.models.list",

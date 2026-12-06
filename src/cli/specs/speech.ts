@@ -24,6 +24,20 @@ export const SPEECH_COMMAND_SPECS: CommandSpec[] = [
     ]
   },
   {
+    path: ['speech', 'fish-key', 'set'],
+    summary: 'Save the Fish Audio key spoken replies use on this host, read from stdin',
+    usage: 'orca speech fish-key set [--json] < key-file',
+    allowedFlags: [...GLOBAL_FLAGS],
+    notes: [
+      'Reads the key from stdin so it never lands in shell history or a process list.',
+      'The host that speaks the replies seals it, so a headless `orca serve` host can use it.'
+    ],
+    examples: [
+      'printf %s "$FISH_API_KEY" | orca speech fish-key set',
+      '$env:FISH_API_KEY | orca speech fish-key set'
+    ]
+  },
+  {
     path: ['speech', 'openai-key', 'clear'],
     summary: 'Remove the OpenAI key cloud voice dictation uses on this host',
     usage: 'orca speech openai-key clear [--json]',
