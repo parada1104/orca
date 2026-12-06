@@ -25413,18 +25413,27 @@
         "spokenReplies": {
           "unavailable": "Las respuestas habladas necesitan la app de escritorio",
           "title": "Proveedor de respuestas habladas",
-          "provider": "Proveedor",
-          "missing": "Todavía no hay un proveedor de respuestas habladas guardado.",
-          "edit": "Editar",
-          "setUp": "Configurar",
           "test": "Probar voz",
-          "serviceDescription": "Lee las respuestas con un endpoint de voz compatible con OpenAI o con Fish Audio, guardado aparte del proveedor de voz a texto."
+          "serviceDescription": "Lee las respuestas con un endpoint de voz compatible con OpenAI o con Fish Audio, guardado aparte del proveedor de voz a texto.",
+          "openAiCompatibleAbout": "Lee las respuestas con el servicio que configures.",
+          "fishAudioAbout": "Lee las respuestas con voces de Fish Audio."
         },
         "readAloud": {
           "title": "Respuestas habladas",
           "description": "Lee en voz alta las respuestas de los bots en el chat nativo, con el proveedor compatible con OpenAI de arriba.",
           "toggle": "Leer las respuestas en voz alta",
           "toggleDescription": "Omite bloques de código, tablas y markdown. Cada mensaje también tiene su propio botón de reproducir."
+        },
+        "fishAudio": {
+          "title": "Fish Audio",
+          "description": "Fish Audio sintetiza las respuestas habladas con la voz de abajo.",
+          "removeLabel": "Quitar la clave API de Fish Audio",
+          "removeKey": "Quitar la clave guardada",
+          "keyPlaceholder": "Pega tu clave de Fish Audio",
+          "voicePlaceholder": "Voz predeterminada de Fish",
+          "voiceHelp": "Vacío usa la voz predeterminada de Fish. Para elegir otra, copia el ID de la voz desde su página en la",
+          "voiceLibrary": "biblioteca de voces",
+          "keyScriptHintLabel": "Los scripts pueden guardar la misma clave con"
         }
       },
       "advanced": {

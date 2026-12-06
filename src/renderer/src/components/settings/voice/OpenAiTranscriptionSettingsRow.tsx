@@ -1,8 +1,5 @@
-import { CheckCircle2, Cloud, Unlink } from 'lucide-react'
-import { Button } from '../../ui/button'
-import { Label } from '../../ui/label'
 import { useTranslate } from '@/i18n/use-translate'
-import { cn } from '@/lib/class-names'
+import { ProviderConnectionRow } from './ProviderConnectionRow'
 
 type OpenAiTranscriptionSettingsRowProps = {
   /** 'compatible' is the base URL + model provider, set up in its own dialog. */
@@ -73,44 +70,17 @@ export function OpenAiTranscriptionSettingsRow({
         }
 
   return (
-    <div
-      data-settings-row=""
-      className={cn('flex items-center justify-between gap-4 py-2', className)}
-    >
-      <div className="min-w-0 space-y-0.5">
-        <div className="flex items-center gap-2">
-          <Cloud className="size-4 shrink-0 text-muted-foreground" />
-          <Label>{copy.title}</Label>
-          {configured && (
-            <span className="flex items-center gap-1 text-xs text-muted-foreground">
-              <CheckCircle2 className="size-3.5" />
-              {t('auto.components.settings.OpenAiTranscriptionSettingsRow.3b0ab3fc0b', 'Connected')}
-            </span>
-          )}
-        </div>
-        <p className="text-xs text-muted-foreground">
-          {configured ? copy.configured : copy.missing}
-        </p>
-      </div>
-      {configured ? (
-        <div className="flex shrink-0 items-center gap-1.5">
-          <Button variant="outline" size="sm" disabled={disabled} onClick={onConfigure}>
-            {copy.edit}
-          </Button>
-          <button
-            onClick={onClear}
-            aria-label={copy.clear}
-            disabled={disabled}
-            className="rounded-md p-1 text-muted-foreground/50 transition-colors hover:text-destructive disabled:cursor-not-allowed disabled:opacity-50"
-          >
-            <Unlink className="size-3.5" />
-          </button>
-        </div>
-      ) : (
-        <Button variant="outline" size="sm" disabled={disabled} onClick={onConfigure}>
-          {copy.add}
-        </Button>
-      )}
-    </div>
+    <ProviderConnectionRow
+      title={copy.title}
+      description={configured ? copy.configured : copy.missing}
+      connected={configured}
+      editLabel={copy.edit}
+      clearLabel={copy.clear}
+      addLabel={copy.add}
+      disabled={disabled}
+      onConfigure={onConfigure}
+      onClear={onClear}
+      className={className}
+    />
   )
 }

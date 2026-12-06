@@ -15,7 +15,9 @@ import type {
   SpeechModelManifest,
   SpeechModelState,
   SpeechPendingEvent,
-  SpeechTranscriptEvent
+  SpeechTranscriptEvent,
+  SpokenRepliesProviderSummary,
+  SpokenRepliesVendor
 } from '../../../shared/speech/speech-types'
 import type { PreloadApi } from '../../api-types'
 
@@ -39,12 +41,15 @@ export const speechApi = {
     ipcRenderer.invoke('speech:saveOpenAiCompatibleProvider', provider),
   clearOpenAiCompatibleProvider: (): Promise<void> =>
     ipcRenderer.invoke('speech:clearOpenAiCompatibleProvider'),
-  getOpenAiCompatibleTtsProvider: (): Promise<OpenAiCompatibleSpeechProviderSummary | null> =>
+  getOpenAiCompatibleTtsProvider: (): Promise<SpokenRepliesProviderSummary | null> =>
     ipcRenderer.invoke('speech:getOpenAiCompatibleTtsProvider'),
   saveOpenAiCompatibleTtsProvider: (provider: OpenAiCompatibleSpeechProvider): Promise<void> =>
     ipcRenderer.invoke('speech:saveOpenAiCompatibleTtsProvider', provider),
+  selectSpokenRepliesProvider: (vendor: SpokenRepliesVendor): Promise<void> =>
+    ipcRenderer.invoke('speech:selectSpokenRepliesProvider', vendor),
   clearOpenAiCompatibleTtsProvider: (): Promise<void> =>
     ipcRenderer.invoke('speech:clearOpenAiCompatibleTtsProvider'),
+  clearFishAudioApiKey: (): Promise<void> => ipcRenderer.invoke('speech:clearFishAudioApiKey'),
   listOpenAiCompatibleModels: (request: OpenAiCompatibleCatalogRequest): Promise<string[]> =>
     ipcRenderer.invoke('speech:listOpenAiCompatibleModels', request),
   listOpenAiCompatibleVoices: (request: OpenAiCompatibleCatalogRequest): Promise<string[] | null> =>

@@ -1,8 +1,4 @@
-import {
-  FISH_AUDIO_BASE_URL,
-  FISH_AUDIO_DEFAULT_MODEL,
-  FISH_AUDIO_DEFAULT_VOICE
-} from '../../shared/speech/fish-audio'
+import { FISH_AUDIO_BASE_URL, fishAudioModelOrDefault } from '../../shared/speech/fish-audio'
 import type { SpeechAudio } from '../../shared/speech/speech-types'
 import { getMainHttpClient } from '../network/http-client'
 import {
@@ -20,9 +16,9 @@ const MAX_BACKOFF_MS = 8000
 
 export type FishAudioProvider = {
   apiKey: string
-  /** Blank uses the default model. */
+  /** Blank or unlisted uses the default model. */
   model: string
-  /** Fish `reference_id`; blank uses the default voice. */
+  /** Fish `reference_id`; blank omits it, so Fish speaks with its default voice. */
   voice: string
 }
 
@@ -56,18 +52,19 @@ export async function synthesizeFishAudioSpeech(
   if (!text.trim()) {
     throw new Error('There is no speakable text in this reply')
   }
+  const voice = provider.voice.trim()
   const init: RequestInit = {
     method: 'POST',
     // Bearer auth only: keep the provider's cookies out of the shared desktop session.
     credentials: 'omit',
     headers: {
       Authorization: `Bearer ${provider.apiKey}`,
-      model: provider.model.trim() || FISH_AUDIO_DEFAULT_MODEL,
+      model: fishAudioModelOrDefault(provider.model),
       'Content-Type': 'application/json'
     },
     body: JSON.stringify({
       text: text.slice(0, MAX_SPEECH_INPUT_CHARS),
-      reference_id: provider.voice.trim() || FISH_AUDIO_DEFAULT_VOICE,
+      ...(voice ? { reference_id: voice } : {}),
       format: 'mp3'
     })
   }

@@ -12,7 +12,9 @@ import type {
   SpeechModelManifest,
   SpeechModelState,
   SpeechPendingEvent,
-  SpeechTranscriptEvent
+  SpeechTranscriptEvent,
+  SpokenRepliesProviderSummary,
+  SpokenRepliesVendor
 } from '../../../shared/speech/speech-types'
 
 export type SpeechApi = {
@@ -29,9 +31,15 @@ export type SpeechApi = {
   /** A blank key keeps the saved one while the base URL is unchanged. */
   saveOpenAiCompatibleProvider: (provider: OpenAiCompatibleSpeechProvider) => Promise<void>
   clearOpenAiCompatibleProvider: () => Promise<void>
-  getOpenAiCompatibleTtsProvider: () => Promise<OpenAiCompatibleSpeechProviderSummary | null>
+  /** Both providers' settings; never a key, only whether each has one. */
+  getOpenAiCompatibleTtsProvider: () => Promise<SpokenRepliesProviderSummary | null>
+  /** Saves the provider named by `vendor` (OpenAI-compatible when absent) and makes it active. */
   saveOpenAiCompatibleTtsProvider: (provider: OpenAiCompatibleSpeechProvider) => Promise<void>
+  /** Switches to a provider that is already set up. */
+  selectSpokenRepliesProvider: (vendor: SpokenRepliesVendor) => Promise<void>
+  /** Forgets the OpenAI-compatible endpoint and key; the Fish settings stay. */
   clearOpenAiCompatibleTtsProvider: () => Promise<void>
+  clearFishAudioApiKey: () => Promise<void>
   /** The provider's speech models, read by the main process; absent in the paired web client. */
   listOpenAiCompatibleModels?: (request: OpenAiCompatibleCatalogRequest) => Promise<string[]>
   /** Null when the provider has no voice list. */

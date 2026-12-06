@@ -18,6 +18,8 @@ export const SPEECH_IPC_CHANNELS = [
   'speech:getOpenAiCompatibleTtsProvider',
   'speech:saveOpenAiCompatibleTtsProvider',
   'speech:clearOpenAiCompatibleTtsProvider',
+  'speech:selectSpokenRepliesProvider',
+  'speech:clearFishAudioApiKey',
   'speech:listOpenAiCompatibleModels',
   'speech:listOpenAiCompatibleVoices',
   'speech:previewOpenAiCompatibleVoice',

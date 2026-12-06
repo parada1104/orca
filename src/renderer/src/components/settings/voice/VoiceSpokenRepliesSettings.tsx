@@ -1,33 +1,57 @@
-import type { OpenAiCompatibleSpeechProviderSummary } from '../../../../../shared/speech/speech-types'
+import type {
+  SpokenRepliesProviderSummary,
+  SpokenRepliesVendor
+} from '../../../../../shared/speech/speech-types'
 import { useCallback, useEffect, useRef, useState } from 'react'
-import { Loader2, Play, Volume2 } from 'lucide-react'
 import { toast } from 'sonner'
 import { useTranslate } from '@/i18n/use-translate'
-import { Button } from '../../ui/button'
+import { readIpcErrorMessage } from '@/runtime/errors/ipc-error'
 import { OpenAiCompatibleProviderDialog } from './OpenAiCompatibleProviderDialog'
+import { SpokenRepliesProviderTable } from './SpokenRepliesProviderTable'
 import { playSample } from './voice-sample-playback'
-import { SettingsRow } from '../form-controls/SettingsFormControls'
-import { SettingsGroup } from '../section-layout/SettingsGroup'
 
 const SAMPLE_TEXT = 'This is how your bot will sound in live mode.'
 
-/** The spoken-replies provider: the same saved endpoint the STT section uses, plus a test. */
+/** The spoken-replies provider: OpenAI-compatible or Fish Audio, each with its own saved settings, plus a test. */
 export function VoiceSpokenRepliesSettings(): React.JSX.Element {
   const t = useTranslate()
-  const [provider, setProvider] = useState<OpenAiCompatibleSpeechProviderSummary | null>(null)
+  const [summary, setSummary] = useState<SpokenRepliesProviderSummary | null>(null)
+  // The vendor outlives the dialog's close animation, so the form does not flip while it fades.
+  const [dialogVendor, setDialogVendor] = useState<SpokenRepliesVendor>('openai-compatible')
   const [dialogOpen, setDialogOpen] = useState(false)
+  const [busy, setBusy] = useState(false)
   const [testing, setTesting] = useState(false)
   const audioRef = useRef<HTMLAudioElement | null>(null)
 
   const refresh = useCallback(() => {
     void window.api.speech
       .getOpenAiCompatibleTtsProvider?.()
-      .then((summary) => setProvider(summary ?? null))
-      .catch(() => setProvider(null))
+      .then((next) => setSummary(next ?? null))
+      .catch(() => setSummary(null))
   }, [])
 
   useEffect(refresh, [refresh])
   useEffect(() => () => audioRef.current?.pause(), [])
+
+  const change = useCallback(
+    async (apply: () => Promise<void>): Promise<void> => {
+      setBusy(true)
+      try {
+        await apply()
+      } catch (err) {
+        toast.error(
+          readIpcErrorMessage(err) ??
+            t(
+              'components.settings.voice.openAiCompatible.updateFailed',
+              'Could not update the provider'
+            )
+        )
+      }
+      setBusy(false)
+      refresh()
+    },
+    [refresh, t]
+  )
 
   const testVoice = useCallback(async () => {
     setTesting(true)
@@ -46,60 +70,32 @@ export function VoiceSpokenRepliesSettings(): React.JSX.Element {
   }, [t])
 
   return (
-    <SettingsGroup
-      title={t('components.settings.voice.spokenReplies.title', 'Spoken replies provider')}
-      description={t(
-        'components.settings.voice.spokenReplies.serviceDescription',
-        'Speaks replies through an OpenAI-compatible speech endpoint or Fish Audio, saved apart from the speech-to-text provider.'
-      )}
-    >
-      <SettingsRow
-        label={t('components.settings.voice.spokenReplies.provider', 'Provider')}
-        description={
-          provider
-            ? [
-                provider.vendor === 'fish-audio' ? 'Fish Audio' : provider.baseUrl,
-                provider.model,
-                provider.voice
-              ]
-                .filter(Boolean)
-                .join(' · ')
-            : t(
-                'components.settings.voice.spokenReplies.missing',
-                'No spoken-replies provider saved yet.'
-              )
+    <>
+      <SpokenRepliesProviderTable
+        summary={summary}
+        busy={busy}
+        testing={testing}
+        onSetUp={(vendor) => {
+          setDialogVendor(vendor)
+          setDialogOpen(true)
+        }}
+        onUse={(vendor) => void change(() => window.api.speech.selectSpokenRepliesProvider(vendor))}
+        onDisconnect={(vendor) =>
+          void change(() =>
+            vendor === 'fish-audio'
+              ? window.api.speech.clearFishAudioApiKey()
+              : window.api.speech.clearOpenAiCompatibleTtsProvider()
+          )
         }
-        control={
-          <div className="flex items-center gap-1">
-            <Button variant="outline" size="sm" onClick={() => setDialogOpen(true)}>
-              {provider
-                ? t('components.settings.voice.spokenReplies.edit', 'Edit')
-                : t('components.settings.voice.spokenReplies.setUp', 'Set up')}
-            </Button>
-            <Button
-              variant="ghost"
-              size="sm"
-              disabled={!provider || testing}
-              onClick={() => void testVoice()}
-            >
-              {testing ? <Loader2 className="size-4 animate-spin" /> : <Play className="size-4" />}
-              {t('components.settings.voice.spokenReplies.test', 'Test voice')}
-            </Button>
-          </div>
-        }
-        labelAccessory={
-          provider ? (
-            <Volume2 className="size-3.5 text-muted-foreground" aria-hidden="true" />
-          ) : undefined
-        }
+        onTest={() => void testVoice()}
       />
-
       <OpenAiCompatibleProviderDialog
         open={dialogOpen}
         onOpenChange={setDialogOpen}
         onSaved={refresh}
         variant="spoken-replies"
+        vendor={dialogVendor === 'fish-audio' ? 'fish-audio' : undefined}
       />
-    </SettingsGroup>
+    </>
   )
 }

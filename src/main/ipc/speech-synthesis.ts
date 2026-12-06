@@ -1,11 +1,16 @@
 import type { IpcHandleRegistrar } from './lazy-ipc-handle-group'
-import type { OpenAiCompatibleSpeechProvider, SpeechAudio } from '../../shared/speech/speech-types'
+import type {
+  OpenAiCompatibleSpeechProvider,
+  SpeechAudio,
+  SpokenRepliesVendor
+} from '../../shared/speech/speech-types'
 import { readOpenAiCompatibleSpeechProvider } from '../speech/openai-compatible-speech-provider-store'
 import {
-  clearOpenAiCompatibleTtsProvider,
+  clearFishAudioSpokenRepliesKey,
+  disconnectOpenAiCompatibleTtsProvider,
   readOpenAiCompatibleTtsProvider,
-  resolveOpenAiCompatibleTtsProviderInput,
   saveOpenAiCompatibleTtsProvider,
+  selectSpokenRepliesProvider,
   summarizeOpenAiCompatibleTtsProvider
 } from '../speech/openai-compatible-tts-provider-store'
 import { synthesizeSpeech } from '../speech/openai-speech-client'
@@ -19,17 +24,21 @@ import { registerSpeechProviderCatalogHandlers } from './speech-provider-catalog
  */
 export function registerSpeechSynthesisHandler(ipc: IpcHandleRegistrar): void {
   ipc.handle('speech:synthesize', async (_event, text: string): Promise<SpeechAudio> => {
-    // Its own record first; the shared one is the fallback existing setups already saved.
-    const provider =
-      (await readOpenAiCompatibleTtsProvider()) ?? (await readOpenAiCompatibleSpeechProvider())
-    if (!provider) {
-      throw new Error('Add an OpenAI-compatible speech provider in Settings → Voice first')
-    }
-    if (provider.vendor === 'fish-audio') {
+    const own = await readOpenAiCompatibleTtsProvider()
+    if (own?.vendor === 'fish-audio') {
       return synthesizeFishAudioSpeech(
-        { apiKey: await readFishAudioApiKey(), model: provider.model, voice: provider.voice ?? '' },
+        {
+          apiKey: await readFishAudioApiKey(),
+          model: own.fish?.model ?? '',
+          voice: own.fish?.voice ?? ''
+        },
         text
       )
+    }
+    // Its own record first; the shared one is the fallback existing setups already saved.
+    const provider = own?.baseUrl ? own : await readOpenAiCompatibleSpeechProvider()
+    if (!provider) {
+      throw new Error('Add a spoken-replies provider in Settings → Voice first')
     }
     return synthesizeSpeech(
       {
@@ -52,9 +61,16 @@ export function registerSpeechSynthesisHandler(ipc: IpcHandleRegistrar): void {
   ipc.handle(
     'speech:saveOpenAiCompatibleTtsProvider',
     async (_event, input: OpenAiCompatibleSpeechProvider) => {
-      await saveOpenAiCompatibleTtsProvider(await resolveOpenAiCompatibleTtsProviderInput(input))
+      await saveOpenAiCompatibleTtsProvider(input)
     }
   )
-  ipc.handle('speech:clearOpenAiCompatibleTtsProvider', () => clearOpenAiCompatibleTtsProvider())
+  ipc.handle('speech:selectSpokenRepliesProvider', (_event, vendor: SpokenRepliesVendor) =>
+    selectSpokenRepliesProvider(vendor === 'fish-audio' ? vendor : 'openai-compatible')
+  )
+  // The Fish settings stay: only the OpenAI-compatible endpoint and key are forgotten.
+  ipc.handle('speech:clearOpenAiCompatibleTtsProvider', () =>
+    disconnectOpenAiCompatibleTtsProvider()
+  )
+  ipc.handle('speech:clearFishAudioApiKey', () => clearFishAudioSpokenRepliesKey())
   registerSpeechProviderCatalogHandlers(ipc)
 }

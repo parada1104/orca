@@ -30,6 +30,45 @@ type VoiceSpeechModelRowProps = VoiceSpeechModelRowActions & {
 export const SPEECH_MODEL_GRID_COLUMNS =
   'grid grid-cols-[minmax(0,1fr)_minmax(6.5rem,max-content)_minmax(4.5rem,auto)_1.5rem_auto] @max-lg:grid-cols-[minmax(0,1fr)_1.5rem_auto]'
 export const SPEECH_MODEL_WIDE_ONLY = '@max-lg:hidden'
+export const SPEECH_MODEL_HEADER_CLASS =
+  'col-span-full grid grid-cols-subgrid gap-x-3 px-5 py-2 text-xs text-muted-foreground'
+export const SPEECH_MODEL_ROW_CLASS =
+  'col-span-full grid grid-cols-subgrid items-center gap-x-3 px-5 py-2.5'
+
+export function SpeechModelInUse(): React.JSX.Element {
+  const t = useTranslate()
+  return (
+    <span className="inline-flex h-6 w-full items-center justify-center gap-1 text-xs text-muted-foreground">
+      <Check className="size-3" />
+      {t('components.settings.voice.models.inUse', 'In use')}
+    </span>
+  )
+}
+
+export function SpeechModelActionButton({
+  label,
+  onClick,
+  primary = false,
+  disabled = false
+}: {
+  label: string
+  onClick: () => void
+  primary?: boolean
+  disabled?: boolean
+}): React.JSX.Element {
+  return (
+    <Button
+      type="button"
+      variant={primary ? 'default' : 'outline'}
+      size="xs"
+      className="w-full"
+      disabled={disabled}
+      onClick={onClick}
+    >
+      {label}
+    </Button>
+  )
+}
 
 export function VoiceSpeechModelRow({
   row: { manifest, state, quality },
@@ -83,16 +122,12 @@ export function VoiceSpeechModelRow({
     onClick: () => void,
     { primary = false, disabled = false } = {}
   ): React.JSX.Element => (
-    <Button
-      type="button"
-      variant={primary ? 'default' : 'outline'}
-      size="xs"
-      className="w-full"
-      disabled={disabled}
+    <SpeechModelActionButton
+      label={label}
       onClick={onClick}
-    >
-      {label}
-    </Button>
+      primary={primary}
+      disabled={disabled}
+    />
   )
 
   let action: React.ReactNode
@@ -109,12 +144,7 @@ export function VoiceSpeechModelRow({
       primary: true
     })
   } else if (ready && active) {
-    action = (
-      <span className="inline-flex h-6 w-full items-center justify-center gap-1 text-xs text-muted-foreground">
-        <Check className="size-3" />
-        {t('components.settings.voice.models.inUse', 'In use')}
-      </span>
-    )
+    action = <SpeechModelInUse />
   } else if (ready) {
     action = button(t('components.settings.voice.models.use', 'Use'), () => onUse(manifest.id))
   } else if (isCloud) {
@@ -144,7 +174,8 @@ export function VoiceSpeechModelRow({
       data-settings-row=""
       data-current={active ? 'true' : undefined}
       className={cn(
-        'group/model col-span-full grid grid-cols-subgrid items-center gap-x-3 px-5 py-2.5',
+        'group/model',
+        SPEECH_MODEL_ROW_CLASS,
         active && 'bg-accent',
         quality?.kind === 'unsupported' && 'opacity-60'
       )}

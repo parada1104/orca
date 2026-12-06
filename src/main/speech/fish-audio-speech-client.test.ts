@@ -57,15 +57,21 @@ describe('synthesizeFishAudioSpeech', () => {
     expect(new Uint8Array(audio.data)).toEqual(MP3)
   })
 
-  it('falls back to the default voice and model when they are blank', async () => {
+  it('omits the voice and falls back to s3-pro when they are blank', async () => {
     const calls = stubFetch([{ status: 200 }])
 
-    await synthesizeFishAudioSpeech({ apiKey: KEY, model: ' ', voice: '' }, 'Hola.')
+    await synthesizeFishAudioSpeech({ apiKey: KEY, model: ' ', voice: ' ' }, 'Hola.')
 
-    expect(new Headers(calls[0].init.headers).get('model')).toBe('s3-pro-free')
-    expect(JSON.parse(String(calls[0].init.body)).reference_id).toBe(
-      'a728b3e3bda3425799f0555792b463ff'
-    )
+    expect(new Headers(calls[0].init.headers).get('model')).toBe('s3-pro')
+    expect(JSON.parse(String(calls[0].init.body))).toEqual({ text: 'Hola.', format: 'mp3' })
+  })
+
+  it('falls back to s3-pro for a model Fish does not list', async () => {
+    const calls = stubFetch([{ status: 200 }])
+
+    await synthesizeFishAudioSpeech({ apiKey: KEY, model: 's1', voice: '' }, 'Hola.')
+
+    expect(new Headers(calls[0].init.headers).get('model')).toBe('s3-pro')
   })
 
   it('reports a 400 with the provider message and does not retry it', async () => {

@@ -57,7 +57,8 @@ export function registerSpeechProviderCatalogHandlers(ipc: IpcHandleRegistrar): 
       if (input?.vendor === 'fish-audio') {
         return synthesizeFishAudioSpeech(
           {
-            apiKey: await readFishAudioApiKey(),
+            // The key typed in the dialog wins over the saved one, so a key can be tried before saving.
+            apiKey: text(input.apiKey).trim() || (await readFishAudioApiKey()),
             model: text(input.model),
             voice: text(input.voice)
           },

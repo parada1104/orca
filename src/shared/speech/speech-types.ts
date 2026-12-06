@@ -62,8 +62,21 @@ export type OpenAiCompatibleSpeechProvider = {
   apiKey: string
   /** Voice for spoken replies; empty when the provider has no speech endpoint or picks its own. */
   voice?: string
-  /** Spoken replies only: Fish Audio speaks through its own API, with the key `orca speech fish-key set` saved. */
+  /** Spoken replies only: the active provider. Fish Audio speaks through its own API with its own sealed key. */
   vendor?: 'fish-audio'
+}
+
+export type SpokenRepliesVendor = 'openai-compatible' | 'fish-audio'
+
+export type FishAudioSpeechSettings = {
+  model: string
+  /** Fish `reference_id`; empty uses Fish's default voice. */
+  voice: string
+}
+
+/** The spoken-replies record: both providers' settings side by side, `vendor` marking the active one. */
+export type SpokenRepliesProvider = OpenAiCompatibleSpeechProvider & {
+  fish?: FishAudioSpeechSettings
 }
 
 export type OpenAiCompatibleSpeechProviderSummary = Omit<
@@ -71,6 +84,11 @@ export type OpenAiCompatibleSpeechProviderSummary = Omit<
   'apiKey'
 > & {
   hasApiKey: boolean
+}
+
+/** The Fish key stays in its own sealed file; only whether one is saved reaches the renderer. */
+export type SpokenRepliesProviderSummary = OpenAiCompatibleSpeechProviderSummary & {
+  fish: FishAudioSpeechSettings & { hasApiKey: boolean }
 }
 
 /** What the provider dialogs send to list models or voices; a blank key reuses the saved one. */

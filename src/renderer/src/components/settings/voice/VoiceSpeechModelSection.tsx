@@ -16,6 +16,7 @@ import {
 } from './voice-speech-model-rows'
 import {
   SPEECH_MODEL_GRID_COLUMNS,
+  SPEECH_MODEL_HEADER_CLASS,
   SPEECH_MODEL_WIDE_ONLY,
   VoiceSpeechModelRow
 } from './VoiceSpeechModelRow'
@@ -113,11 +114,7 @@ export function VoiceSpeechModelSection({
       {/* Model rows span the card so the selected row's highlight reaches its edges. */}
       <div className={cn('@container', SETTINGS_GROUP_BLEED_CLASS)}>
         <div role="list" aria-label={title} className={SPEECH_MODEL_GRID_COLUMNS}>
-          <div
-            aria-hidden="true"
-            data-settings-row=""
-            className="col-span-full grid grid-cols-subgrid gap-x-3 px-5 py-2 text-xs text-muted-foreground"
-          >
+          <div aria-hidden="true" data-settings-row="" className={SPEECH_MODEL_HEADER_CLASS}>
             <span>{t('components.settings.voice.models.columnModel', 'Model')}</span>
             <span className={SPEECH_MODEL_WIDE_ONLY}>
               {t('components.settings.voice.models.columnQuality', 'Quality')}

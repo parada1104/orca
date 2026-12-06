@@ -26248,18 +26248,21 @@
         "spokenReplies": {
           "unavailable": "Spoken replies need the desktop app",
           "title": "Spoken replies provider",
-          "provider": "Provider",
-          "missing": "No spoken-replies provider saved yet.",
-          "edit": "Edit",
-          "setUp": "Set up",
           "test": "Test voice",
-          "serviceDescription": "Speaks replies through an OpenAI-compatible speech endpoint or Fish Audio, saved apart from the speech-to-text provider."
+          "serviceDescription": "Speaks replies through an OpenAI-compatible speech endpoint or Fish Audio, saved apart from the speech-to-text provider.",
+          "openAiCompatibleAbout": "Speaks replies through the service you set up.",
+          "fishAudioAbout": "Speaks replies with Fish Audio voices."
         },
         "fishAudio": {
           "title": "Fish Audio",
           "description": "Spoken replies are synthesized by Fish Audio with the voice below.",
-          "keySaved": "Fish Audio key saved on this host.",
-          "keyMissing": "Save the key from a terminal: printf %s \"$FISH_API_KEY\" | orca speech fish-key set"
+          "removeLabel": "Remove Fish Audio API key",
+          "removeKey": "Remove saved key",
+          "keyPlaceholder": "Paste your Fish Audio key",
+          "voicePlaceholder": "Fish default voice",
+          "voiceHelp": "Empty uses Fish's default voice. To pick another, copy the voice ID from its page in the",
+          "voiceLibrary": "voice library",
+          "keyScriptHintLabel": "Scripts can save the same key with"
         }
       },
       "advanced": {
