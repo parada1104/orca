@@ -38,6 +38,20 @@ export const SPEECH_COMMAND_SPECS: CommandSpec[] = [
     ]
   },
   {
+    path: ['speech', 'fish-key', 'status'],
+    summary: 'Show whether this host has a Fish Audio key for spoken replies',
+    usage: 'orca speech fish-key status [--json]',
+    allowedFlags: [...GLOBAL_FLAGS],
+    examples: ['orca speech fish-key status --json']
+  },
+  {
+    path: ['speech', 'fish-key', 'clear'],
+    summary: 'Remove the Fish Audio key spoken replies use on this host',
+    usage: 'orca speech fish-key clear [--json]',
+    allowedFlags: [...GLOBAL_FLAGS],
+    examples: ['orca speech fish-key clear']
+  },
+  {
     path: ['speech', 'openai-key', 'clear'],
     summary: 'Remove the OpenAI key cloud voice dictation uses on this host',
     usage: 'orca speech openai-key clear [--json]',

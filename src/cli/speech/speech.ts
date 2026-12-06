@@ -52,7 +52,10 @@ export async function callOpenAiKeyMethod(
   }
 }
 
-function formatFishKeySaved(status: OpenAiSpeechKeyStatus): string {
+function formatFishKeyStatus(status: OpenAiSpeechKeyStatus): string {
+  if (!status.configured) {
+    return 'No Fish Audio key for spoken replies on this host.'
+  }
   return status.protection === 'plaintext'
     ? 'Fish Audio key saved on this host, unencrypted: this host cannot seal secrets.'
     : 'Fish Audio key saved on this host.'
@@ -75,7 +78,15 @@ export const SPEECH_HANDLERS: Record<string, CommandHandler> = {
       maxLength: FISH_AUDIO_KEY_MAX_LENGTH
     })
     const result = await callOpenAiKeyMethod(client, 'speech.fishKey.set', { apiKey })
-    printResult(result, json, formatFishKeySaved)
+    printResult(result, json, formatFishKeyStatus)
+  },
+  'speech fish-key status': async ({ client, json }) => {
+    const result = await callOpenAiKeyMethod(client, 'speech.fishKey.status')
+    printResult(result, json, formatFishKeyStatus)
+  },
+  'speech fish-key clear': async ({ client, json }) => {
+    const result = await callOpenAiKeyMethod(client, 'speech.fishKey.clear')
+    printResult(result, json, formatFishKeyStatus)
   },
   'speech openai-key clear': async ({ client, json }) => {
     const result = await callOpenAiKeyMethod(client, 'speech.openAiKey.clear')

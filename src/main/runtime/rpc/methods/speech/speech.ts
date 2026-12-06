@@ -103,6 +103,20 @@ export const SPEECH_METHODS = [
     handler: async (params, { runtime }) => runtime.setFishAudioSpeechKey(params.apiKey)
   }),
   defineMethod({
+    name: 'speech.fishKey.status',
+    permission: 'workspace',
+    share: 'not-shared',
+    params: null,
+    handler: async (_params, { runtime }) => runtime.getFishAudioSpeechKeyStatus()
+  }),
+  defineMethod({
+    name: 'speech.fishKey.clear',
+    permission: 'settings-write',
+    share: 'not-shared',
+    params: null,
+    handler: async (_params, { runtime }) => runtime.clearFishAudioSpeechKey()
+  }),
+  defineMethod({
     name: 'speech.openAiKey.clear',
     permission: 'settings-write',
     share: 'not-shared',

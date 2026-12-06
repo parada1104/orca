@@ -239,7 +239,9 @@ export const HANDLER_GROUPS: readonly HandlerGroup[] = [
       'speech openai-key status',
       'speech openai-key set',
       'speech openai-key clear',
-      'speech fish-key set'
+      'speech fish-key set',
+      'speech fish-key status',
+      'speech fish-key clear'
     ],
     load: async () => (await import('../speech/speech.js')).SPEECH_HANDLERS
   },

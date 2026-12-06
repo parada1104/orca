@@ -11,6 +11,7 @@ const store = createEncryptedApiKeyFileStore({
 export const hasFishAudioApiKey = store.has
 export const saveFishAudioApiKey = store.save
 export const fishAudioApiKeyProtection = store.protection
+export const clearFishAudioApiKey = store.clear
 /** For orcad's migration, which seals a key a headless server saved in plaintext. */
 export const fishAudioApiKeyEnvelopeFile = store.envelopeFile
 

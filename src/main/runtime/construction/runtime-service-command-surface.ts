@@ -96,6 +96,8 @@ export type RuntimeServiceCommandSurface = {
   setOpenAiSpeechKey: RuntimeMobileSpeechCatalog['setOpenAiKey']
   clearOpenAiSpeechKey: RuntimeMobileSpeechCatalog['clearOpenAiKey']
   setFishAudioSpeechKey: RuntimeMobileSpeechCatalog['setFishAudioKey']
+  getFishAudioSpeechKeyStatus: RuntimeMobileSpeechCatalog['fishAudioKeyStatus']
+  clearFishAudioSpeechKey: RuntimeMobileSpeechCatalog['clearFishAudioKey']
   startMobileDictation: RuntimeMobileDictationController['start']
   feedMobileDictation: RuntimeMobileDictationController['feed']
   finishMobileDictation: RuntimeMobileDictationController['finish']
@@ -241,6 +243,10 @@ export function installRuntimeServiceCommandSurface(
       speechOwners.loadMobileSpeech().then((speech) => speech.clearOpenAiKey()),
     setFishAudioSpeechKey: (apiKey) =>
       speechOwners.loadMobileSpeech().then((speech) => speech.setFishAudioKey(apiKey)),
+    getFishAudioSpeechKeyStatus: () =>
+      speechOwners.loadMobileSpeech().then((speech) => speech.fishAudioKeyStatus()),
+    clearFishAudioSpeechKey: () =>
+      speechOwners.loadMobileSpeech().then((speech) => speech.clearFishAudioKey()),
     startMobileDictation: (params) =>
       speechOwners.loadMobileDictation().then((dictation) => dictation.start(params)),
     feedMobileDictation: (params) => {
