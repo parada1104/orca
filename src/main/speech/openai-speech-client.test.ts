@@ -70,6 +70,17 @@ describe('synthesizeSpeech', () => {
     await expect(failure).rejects.toThrow('Speech synthesis failed: bad key [redacted]')
   })
 
+  it('rejects a 200 declared as something other than audio, which the player cannot load', async () => {
+    vi.stubGlobal(
+      'fetch',
+      async () => new Response('<html></html>', { headers: { 'content-type': 'text/html' } })
+    )
+
+    await expect(synthesizeSpeech(provider, 'Hola.')).rejects.toThrow(
+      'Speech synthesis did not return audio'
+    )
+  })
+
   it('refuses text with nothing speakable instead of calling the provider', async () => {
     const calls = await capture()
 

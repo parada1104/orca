@@ -38,11 +38,15 @@ async function readErrorBody(response: Response, apiKey: string): Promise<string
     : sanitizeOpenAiTranscriptionErrorMessage(message, apiKey)
 }
 
-/** The provider's own sniffing is unreliable over a proxy, so the first bytes decide the format. */
-function audioMimeType(header: string | null, bytes: Uint8Array): string {
-  const declared = header?.split(';')[0]?.trim()
+/**
+ * The provider's own sniffing is unreliable over a proxy, so the first bytes decide the format.
+ * Null when the body is declared as something else (an error page): the player would only say
+ * "no supported source".
+ */
+export function audioMimeType(header: string | null, bytes: Uint8Array): string | null {
+  const declared = header?.split(';')[0]?.trim().toLowerCase()
   if (declared && declared !== 'application/octet-stream' && declared !== 'binary/octet-stream') {
-    return declared
+    return declared.startsWith('audio/') ? declared : null
   }
   if (bytes[0] === 0x52 && bytes[1] === 0x49 && bytes[2] === 0x46 && bytes[3] === 0x46) {
     return 'audio/wav'
@@ -94,8 +98,9 @@ export async function synthesizeSpeech(
   if (bytes.byteLength > MAX_SPEECH_AUDIO_BYTES) {
     throw new Error('Speech synthesis returned audio that is too large to play')
   }
-  return {
-    data: bytes.buffer,
-    mimeType: audioMimeType(response.headers.get('content-type'), bytes)
+  const mimeType = audioMimeType(response.headers.get('content-type'), bytes)
+  if (mimeType === null) {
+    throw new Error('Speech synthesis did not return audio')
   }
+  return { data: bytes.buffer, mimeType }
 }
