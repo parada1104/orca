@@ -77,8 +77,8 @@ export function FishAudioProviderFields({
         />
         <p className="text-[11px] text-muted-foreground">
           {t(
-            'components.settings.voice.fishAudio.keyScriptHintLabel',
-            'Scripts can save the same key with'
+            'components.settings.voice.fishAudio.keyScriptHintTerminal',
+            'Scripts can also save it from a terminal:'
           )}{' '}
           <code className="font-mono whitespace-nowrap">{FISH_KEY_SET_COMMAND}</code>
         </p>
@@ -131,8 +131,8 @@ export function FishAudioProviderFields({
         </div>
         <p className="text-[11px] text-muted-foreground">
           {t(
-            'components.settings.voice.fishAudio.voiceHelp',
-            "Empty uses Fish's default voice. To pick another, copy the voice ID from its page in the"
+            'components.settings.voice.fishAudio.voiceHelpSentence',
+            "Leave it empty to use Fish's default voice, or paste the ID of any voice from its page."
           )}{' '}
           <a
             href={FISH_AUDIO_VOICE_LIBRARY_URL}
@@ -141,10 +141,12 @@ export function FishAudioProviderFields({
             onClick={openAppHttpLinkFromAnchor}
             className="inline-flex items-center gap-0.5 underline underline-offset-2 hover:text-foreground"
           >
-            {t('components.settings.voice.fishAudio.voiceLibrary', 'voice library')}
+            {t(
+              'components.settings.voice.fishAudio.voiceLibraryLink',
+              'Browse the Fish voice library'
+            )}
             <ExternalLink className="size-3" />
           </a>
-          .
         </p>
       </div>
     </>

@@ -26260,9 +26260,9 @@
           "removeKey": "Remove saved key",
           "keyPlaceholder": "Paste your Fish Audio key",
           "voicePlaceholder": "Fish default voice",
-          "voiceHelp": "Empty uses Fish's default voice. To pick another, copy the voice ID from its page in the",
-          "voiceLibrary": "voice library",
-          "keyScriptHintLabel": "Scripts can save the same key with"
+          "voiceHelpSentence": "Leave it empty to use Fish's default voice, or paste the ID of any voice from its page.",
+          "voiceLibraryLink": "Browse the Fish voice library",
+          "keyScriptHintTerminal": "Scripts can also save it from a terminal:"
         }
       },
       "advanced": {

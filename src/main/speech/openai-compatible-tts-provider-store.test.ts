@@ -155,4 +155,35 @@ describe('spoken-replies provider record', () => {
     expect(record).toMatchObject(compatibleInput)
     expect(record?.vendor).toBeUndefined()
   })
+  it('reads a legacy OpenAI-compatible record unchanged', async () => {
+    const legacy = { baseUrl: 'https://x/v1', model: 'tts-1', apiKey: 'sk-1', voice: 'alloy' }
+    files.set(RECORD_FILE, JSON.stringify(legacy))
+    expect(await readOpenAiCompatibleTtsProvider()).toEqual(legacy)
+  })
+
+  it('falls back to defaults for malformed fields instead of throwing', async () => {
+    files.set(
+      RECORD_FILE,
+      JSON.stringify({ baseUrl: 5, model: null, apiKey: {}, voice: [], vendor: 'x', fish: 'x' })
+    )
+    expect(await readOpenAiCompatibleTtsProvider()).toEqual({
+      baseUrl: '',
+      model: '',
+      apiKey: '',
+      voice: '',
+      vendor: undefined,
+      fish: undefined
+    })
+  })
+
+  it('reads back a written record identically and never returns an apiKey field', async () => {
+    await saveOpenAiCompatibleTtsProvider(compatibleInput)
+    await saveOpenAiCompatibleTtsProvider(
+      fishInput({ apiKey: FISH_KEY, model: 'drama-3', voice: 'v' })
+    )
+    expect(JSON.parse(JSON.stringify(await readOpenAiCompatibleTtsProvider()))).toEqual(
+      JSON.parse(files.get(RECORD_FILE) ?? '')
+    )
+    expect(Object.keys(await summarizeOpenAiCompatibleTtsProvider())).not.toContain('apiKey')
+  })
 })

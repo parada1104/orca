@@ -1,4 +1,5 @@
 import type { VoiceSettings } from '../../../shared/speech/speech-types'
+import { clearFishAudioSpokenRepliesKey } from '../../speech/openai-compatible-tts-provider-store'
 import { stopAfterSilenceSeconds } from '../../../shared/speech/dictation/dictation-silence-stop'
 import type {
   RuntimeSpeechModelSummary,
@@ -32,7 +33,6 @@ import {
 } from '../../speech/openai-api-key-store'
 import { saveVerifiedOpenAiSpeechApiKey } from '../../speech/openai-api-key-verification'
 import {
-  clearFishAudioApiKey,
   fishAudioApiKeyProtection,
   hasFishAudioApiKey,
   saveFishAudioApiKey
@@ -200,7 +200,8 @@ export class RuntimeMobileSpeechCatalog {
   }
 
   async clearFishAudioKey(): Promise<OpenAiSpeechKeyStatus> {
-    await clearFishAudioApiKey()
+    // Same path as the Settings dialog, so a cleared key also stops Fish being the active provider.
+    await clearFishAudioSpokenRepliesKey()
     return this.fishAudioKeyStatus()
   }
 

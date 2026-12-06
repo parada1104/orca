@@ -25367,7 +25367,8 @@
           "chooseVoice": "Elegir una voz",
           "catalogFailed": "No se pudo leer la lista del servidor; escribe el modelo a mano.",
           "voiceSample": "Hola, así suena esta voz.",
-          "listen": "Escuchar"
+          "listen": "Escuchar",
+          "service": "Compatible con OpenAI"
         },
         "localOnlyNotice": "Dicta en cualquier panel de este equipo. {{host}} conserva sus propios ajustes.",
         "liveMode": {
@@ -25431,9 +25432,9 @@
           "removeKey": "Quitar la clave guardada",
           "keyPlaceholder": "Pega tu clave de Fish Audio",
           "voicePlaceholder": "Voz predeterminada de Fish",
-          "voiceHelp": "Vacío usa la voz predeterminada de Fish. Para elegir otra, copia el ID de la voz desde su página en la",
-          "voiceLibrary": "biblioteca de voces",
-          "keyScriptHintLabel": "Los scripts pueden guardar la misma clave con"
+          "voiceHelpSentence": "Déjalo vacío para usar la voz predeterminada de Fish, o pega el ID de cualquier voz desde su página.",
+          "voiceLibraryLink": "Ver la biblioteca de voces de Fish",
+          "keyScriptHintTerminal": "Los scripts también pueden guardarla desde una terminal:"
         }
       },
       "advanced": {
