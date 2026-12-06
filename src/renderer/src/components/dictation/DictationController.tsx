@@ -5,6 +5,7 @@ import { useAudioCapture } from '@/components/dictation/use-audio-capture'
 import { DictationIndicator } from './DictationIndicator'
 import { captureInsertionTarget } from './dictation-insertion-target'
 import { takeDictationStartSink } from './dictation-control-events'
+import { LiveVoiceSessionController } from '../native-chat/voice/LiveVoiceSessionController'
 import { captureDictationContext } from './dictation-context'
 import { dictationPillAnchorFor, type DictationPillAnchor } from './dictation-pill-anchor'
 import {
@@ -373,7 +374,10 @@ export function DictationController() {
     retry: () => void retryDictation(),
     handleEnter: queuedSend.handleEnter,
     // The error pill leaves Esc to Settings and dialogs; only its ✕ discards the recording.
-    escCancels: () => hasPendingStart() || !canStartDictation(sessionRef.current.phase)
+    // A live voice run ends from its own controls, so Esc elsewhere keeps its usual job.
+    escCancels: () =>
+      (hasPendingStart() || !canStartDictation(sessionRef.current.phase)) &&
+      keptRef.current?.target?.kind !== 'sink'
   })
 
   const { isHolding } = useHoldDictationGesture({
@@ -417,15 +421,18 @@ export function DictationController() {
   })
 
   return (
-    <DictationIndicator
-      key={recordingKey}
-      captureLive={captureLive}
-      anchor={pillAnchor}
-      failure={failure}
-      queued={queuedSend.queuedKind}
-      cleanup={cleanup}
-      setup={setupTarget}
-      onSetupClose={closeSetup}
-    />
+    <>
+      <DictationIndicator
+        key={recordingKey}
+        captureLive={captureLive}
+        anchor={pillAnchor}
+        failure={failure}
+        queued={queuedSend.queuedKind}
+        cleanup={cleanup}
+        setup={setupTarget}
+        onSetupClose={closeSetup}
+      />
+      <LiveVoiceSessionController />
+    </>
   )
 }

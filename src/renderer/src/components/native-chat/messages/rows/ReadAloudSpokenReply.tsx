@@ -3,7 +3,10 @@ import { useAppStore } from '@/store/index'
 import { useTranslate } from '@/i18n/use-translate'
 import { getDefaultVoiceSettings } from '../../../../../../shared/orca-profiles/constants'
 import { replySpeechText, spokenProgressText } from '../../../../../../shared/speech/spoken-block'
-import { speaksReplies } from '../../../../../../shared/speech/live-voice/live-voice-state'
+import {
+  isLiveVoiceActive,
+  speaksReplies
+} from '../../../../../../shared/speech/live-voice/live-voice-state'
 import { speakReplyOnce } from '@/components/native-chat/voice/spoken-reply'
 import { useChatVoiceStore } from '@/components/native-chat/voice/chat-voice-store'
 
@@ -33,7 +36,10 @@ export function ReadAloudSpokenReply({
   // Live mode speaks new replies too, but never one that was already on screen when it started.
   const chatReadAloud = useChatVoiceStore((store) => store.chatReadAloud)
   const liveVoice = useChatVoiceStore((store) => store.liveVoice)
+  // While live, the session controller speaks the owner's replies, so rows stay silent.
+  const live = isLiveVoiceActive(liveVoice)
   const readAloud =
+    !live &&
     speaksReplies(liveVoice, readAloudSetting && chatReadAloud) &&
     chatVisible &&
     (!arrivedSettled || readLastOnOpen)
@@ -42,10 +48,10 @@ export function ReadAloudSpokenReply({
   const hasText = text.trim() !== ''
   // Live text from the agent tells the live mode its turn is no longer silent.
   useEffect(() => {
-    if (!arrivedSettled && hasText) {
+    if (!live && !arrivedSettled && hasText) {
       markAgentWrote()
     }
-  }, [arrivedSettled, hasText, markAgentWrote])
+  }, [arrivedSettled, hasText, live, markAgentWrote])
 
   useEffect(() => {
     if (!readAloud) {

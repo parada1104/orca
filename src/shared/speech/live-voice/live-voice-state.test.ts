@@ -47,11 +47,14 @@ describe('transitionLiveVoice', () => {
     )
   })
 
-  it('keeps the mode on while muted and never sends a muted turn', () => {
+  it('keeps the mode on while muted and still hands over the turn muting sent', () => {
     const muted = run([{ type: 'start' }, { type: 'mute' }])
     expect(muted).toEqual({ phase: 'listening', muted: true })
     expect(shouldListen(muted)).toBe(false)
-    expect(transitionLiveVoice(muted, { type: 'turn-sent' })).toBe(muted)
+    expect(transitionLiveVoice(muted, { type: 'turn-sent' })).toEqual({
+      phase: 'thinking',
+      muted: true
+    })
     expect(transitionLiveVoice(muted, { type: 'unmute' })).toEqual({
       phase: 'listening',
       muted: false

@@ -5,13 +5,13 @@ import { useTranslate } from '@/i18n/use-translate'
 import { useDictationMeter } from '@/components/dictation/dictation-meter-store'
 import { cn } from '@/lib/class-names'
 import { useChatVoiceStore } from './chat-voice-store'
+import { liveVoiceSessionCommands } from './live-voice-session-api'
 
 /** Live mode's status line: one monochrome orb that grows with the voice, mute, and leave. */
 export function NativeChatLiveVoiceBar(): React.JSX.Element {
   const t = useTranslate()
   const phase = useChatVoiceStore((store) => store.liveVoice.phase)
   const muted = useChatVoiceStore((store) => store.liveVoice.muted)
-  const dispatchLiveVoice = useChatVoiceStore((store) => store.dispatchLiveVoice)
   const meter = useDictationMeter()
   const listening = phase === 'listening' && !muted
   const level = listening ? Math.min(1, Math.max(0, meter.level)) : 0
@@ -57,7 +57,7 @@ export function NativeChatLiveVoiceBar(): React.JSX.Element {
                   : t('components.native-chat.liveVoice.mute', 'Mute the microphone')
               }
               aria-pressed={muted}
-              onClick={() => dispatchLiveVoice({ type: muted ? 'unmute' : 'mute' })}
+              onClick={liveVoiceSessionCommands.toggleMute}
             >
               {muted ? <MicOff className="size-4" /> : <Mic className="size-4" />}
             </Button>
@@ -76,7 +76,7 @@ export function NativeChatLiveVoiceBar(): React.JSX.Element {
               size="icon-sm"
               className="pointer-coarse:size-11"
               aria-label={t('components.native-chat.liveVoice.leave', 'Leave live mode')}
-              onClick={() => dispatchLiveVoice({ type: 'stop' })}
+              onClick={liveVoiceSessionCommands.stop}
             >
               <X className="size-4" />
             </Button>

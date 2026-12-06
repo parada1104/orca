@@ -25533,6 +25533,7 @@
         "unmute": "Unmute the microphone",
         "mute": "Mute the microphone",
         "leave": "Leave live mode",
+        "keptInDraft": "Your words were kept in {{name}}'s draft.",
         "ack1": "Let me see…",
         "ack2": "One second.",
         "ack3": "Let me check.",

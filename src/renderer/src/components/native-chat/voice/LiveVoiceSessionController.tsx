@@ -1,12 +1,16 @@
-import type { RefObject } from 'react'
-import type { NativeChatComposerInput } from '../composer/editor/native-chat-composer-input'
-import { useEffect, useRef } from 'react'
+import { useCallback, useEffect, useRef, useState } from 'react'
+import { toast } from 'sonner'
 import { useAppStore } from '@/store/index'
+import { translate } from '@/i18n/i18n'
 import { addAppKeyListener, removeAppKeyListener } from '@/lib/keyboard/app-keyboard-router'
 import { isImeOwnedKeyboardEvent } from '@/lib/text-input/ime/ime-composition-keyboard-event'
 import { isPlainEscapeKeyEvent } from '@/components/terminal-pane/input/keyboard/agent-interrupt-key-event'
 import { dispatchDictationControl } from '@/components/dictation/dictation-control-events'
 import { useAudioCapture } from '@/components/dictation/use-audio-capture'
+import { subscribeDictationMeter } from '@/components/dictation/dictation-meter-store'
+import { sendMessageToAgent } from '@/lib/agent-session/messaging/agent-message-send'
+import { installWindowVisibilityInterval } from '@/lib/window-activity/window-visibility-interval'
+import { useTranslate } from '@/i18n/use-translate'
 import { DICTATION_SAMPLE_RATE } from '../../../../../shared/rpc-contract/speech/speech-params'
 import {
   shouldListen,
@@ -23,18 +27,23 @@ import {
   pickAckIndex,
   shouldSayLiveAck
 } from '../../../../../shared/speech/live-voice/live-voice-ack'
-import { subscribeDictationMeter } from '@/components/dictation/dictation-meter-store'
 import { createBargeIn } from '../../../../../shared/speech/live-voice/speech-barge-in'
 import {
   classifyOutputDevice,
   outputDevicePolicy
 } from '../../../../../shared/speech/live-voice/output-device-policy'
-import { installWindowVisibilityInterval } from '@/lib/window-activity/window-visibility-interval'
+import { dictationSeparators } from '../../../../../shared/speech/dictation/dictation-transcript-spacing'
+import { readNativeChatComposerDraft } from '../drafts/native-chat-composer-draft-store'
+import { appendNativeChatDraftCache } from '../drafts/native-chat-draft-views'
+import { structuredAgentSessionDraftScopeKey } from '../drafts/native-chat-draft-scope'
 import { useChatVoiceStore } from './chat-voice-store'
+import { LiveVoiceOwnerReply } from './LiveVoiceOwnerReply'
+import { liveVoiceSessionCommands } from './live-voice-session-api'
+import { createLiveVoiceTurns } from './live-voice-turns'
+import { escStopsLiveVoice } from './live-voice-esc-scope'
 import { liveVoiceAckPhrases } from './live-voice-ack-phrases'
 import { liveVoiceLatency } from './live-voice-latency-ledger'
 import { setSpokenReplyVolume, speakReply, stopSpeaking, useSpokenReplyStore } from './spoken-reply'
-import { useTranslate } from '@/i18n/use-translate'
 
 const TURN_END_TICK_MS = 100
 const ACK_TICK_MS = 200
@@ -43,24 +52,48 @@ const REPLY_IDLE_GRACE_MS = 1000
 /** Less speech than this in a turn is room noise, never a message. */
 const MIN_TURN_SPEECH_MS = 250
 
-/** Runs the hands-free conversation over the dictation capture and the spoken-reply playback. */
-export function useLiveVoiceMode({
-  textareaRef,
-  send,
-  isWorking
-}: {
-  textareaRef: RefObject<NativeChatComposerInput | null>
-  send: () => void
-  isWorking: boolean
-}): void {
+const turns = createLiveVoiceTurns({
+  startDictation: (sink) => dispatchDictationControl('start', { sink }),
+  // A final reaches its sink in microtasks only, so one macrotask later every final of the run is in.
+  settled: () => new Promise((resolve) => setTimeout(resolve, 0)),
+  send: async (owner, text) => {
+    const result = await sendMessageToAgent({
+      worktreeId: owner.worktreeId,
+      target: { kind: 'structured-session', sessionId: owner.sessionId },
+      prompt: text,
+      submit: true
+    })
+    return result.status === 'sent'
+  },
+  keepUnsent: (owner, text) => {
+    const scopeKey = structuredAgentSessionDraftScopeKey(owner.sessionId)
+    const { leading } = dictationSeparators(readNativeChatComposerDraft(scopeKey).text, text, '')
+    appendNativeChatDraftCache(scopeKey, `${leading}${text}`)
+    toast.message(
+      translate(
+        'components.native-chat.liveVoice.keptInDraft',
+        "Your words were kept in {{name}}'s draft.",
+        { name: owner.label }
+      )
+    )
+  }
+})
+
+/**
+ * The one live voice session of the app. It belongs to the conversation whose button started it,
+ * never to focus, and it keeps running whichever chat is on screen.
+ */
+export function LiveVoiceSessionController(): React.JSX.Element | null {
+  const owner = useChatVoiceStore((store) => store.liveVoiceOwner)
   const phase = useChatVoiceStore((store) => store.liveVoice.phase)
   const muted = useChatVoiceStore((store) => store.liveVoice.muted)
   const dispatchLiveVoice = useChatVoiceStore((store) => store.dispatchLiveVoice)
-  const dictationState = useAppStore((store) => store.dictationState)
   const voiceSettings = useAppStore((store) => store.settings?.voice)
   const config = liveVoiceConfig(voiceSettings, voiceSettings?.microphoneDeviceId ?? null)
   const monitorCapture = useAudioCapture()
   const t = useTranslate()
+  const [ownerWorking, setOwnerWorking] = useState(false)
+  const isWorking = owner !== null && ownerWorking
   const turnSentAtRef = useRef(0)
   const ackedRef = useRef(false)
   const ackIndexRef = useRef(-1)
@@ -69,20 +102,54 @@ export function useLiveVoiceMode({
   const listening = shouldListen({ phase, muted })
   const monitorBargeIn = shouldMonitorBargeIn({ phase, muted })
   const captureStartedAtRef = useRef(0)
-  /** Set when a turn is dropped for having almost no speech, so it is never sent. */
-  const discardTurnRef = useRef(false)
   const dictationEndedAtRef = useRef(0)
+  const listenWhenIdleRef = useRef(false)
+  const ownerKey = owner?.sessionId ?? null
+
+  const listenNow = useCallback((): void => {
+    captureStartedAtRef.current = performance.now()
+    turns.openTurn()
+  }, [])
+
+  // A new owner replaces the old one; ending the session hangs up and drops the open turn's words.
+  useEffect(() => {
+    if (!owner) {
+      return
+    }
+    turns.begin(owner)
+    return () => {
+      turns.end()
+      listenWhenIdleRef.current = false
+      dispatchDictationControl('cancel')
+      stopSpeaking()
+      setSpokenReplyVolume(1)
+    }
+    // The owner object is rebuilt on each press; the conversation is what identifies the session.
+    // oxlint-disable-next-line react-hooks/exhaustive-deps
+  }, [ownerKey])
 
   // Capture runs only while the conversation waits for the user, so the mic never hears the reply.
   useEffect(() => {
-    if (!listening) {
+    if (!listening || ownerKey === null) {
       return
     }
-    textareaRef.current?.focus()
-    captureStartedAtRef.current = performance.now()
-    dispatchDictationControl('start')
-    return () => dispatchDictationControl('cancel')
-  }, [listening, textareaRef])
+    // A capture still winding down cannot restart; the idle handler starts this one.
+    if (useAppStore.getState().dictationState === 'idle') {
+      listenNow()
+    } else {
+      listenWhenIdleRef.current = true
+    }
+    return () => {
+      listenWhenIdleRef.current = false
+      // Muting closes the open turn and sends it; any other exit drops its words.
+      if (useChatVoiceStore.getState().liveVoice.muted && turns.hasOpenTurn()) {
+        dispatchDictationControl('stop')
+        return
+      }
+      turns.discardTurn()
+      dispatchDictationControl('cancel')
+    }
+  }, [listenNow, listening, ownerKey])
 
   // End of turn from the renderer's own meter: it works whatever speech provider is in use.
   useEffect(() => {
@@ -102,10 +169,18 @@ export function useLiveVoiceMode({
       }
       lastTickMs = now
     })
+    let lastTurnTickMs = performance.now()
     const stopTicking = installWindowVisibilityInterval({
       intervalMs: TURN_END_TICK_MS,
       run: () => {
         const now = performance.now()
+        const sinceTick = now - lastTurnTickMs
+        lastTurnTickMs = now
+        // A blocked main thread (a chat view mounting) delays the meter too: its silence is not the user's.
+        if (sinceTick > TURN_END_TICK_MS * 3) {
+          lastSpeechMs = Math.max(lastSpeechMs, now - sinceTick)
+          return
+        }
         const decision = liveVoiceTurnDecision({
           nowMs: now,
           turnStartedMs,
@@ -114,10 +189,13 @@ export function useLiveVoiceMode({
         })
         if (decision === 'end_turn') {
           // A blip of noise is not a message; drop the words instead of sending them.
-          discardTurnRef.current = spokenMs < MIN_TURN_SPEECH_MS
+          const noise = spokenMs < MIN_TURN_SPEECH_MS
           lastSpeechMs = 0
           spokenMs = 0
-          dispatchDictationControl(discardTurnRef.current ? 'cancel' : 'stop')
+          if (noise) {
+            turns.discardTurn()
+          }
+          dispatchDictationControl(noise ? 'cancel' : 'stop')
         }
       }
     })
@@ -127,31 +205,37 @@ export function useLiveVoiceMode({
     }
   }, [config.endOfTurnMs, config.speechLevel, listening])
 
-  // The words landed in the draft when dictation goes idle: send them and hand the turn over.
+  // The run's finals are in the turn buffer once dictation goes idle: send them and hand the turn over.
   useEffect(() => {
-    const live = useChatVoiceStore.getState().liveVoice
-    if (!shouldListen(live) || dictationState !== 'idle' || captureStartedAtRef.current === 0) {
-      return
-    }
-    dictationEndedAtRef.current = performance.now()
-    liveVoiceLatency.since('stt_final', captureStartedAtRef.current, dictationEndedAtRef.current)
-    captureStartedAtRef.current = 0
-    // The composer input is a textarea-shaped wrapper, not a DOM node: its text is `value`.
-    const draft = textareaRef.current?.value ?? ''
-    if (discardTurnRef.current || draft.trim() === '') {
-      // Noise or nothing understood: keep listening instead of sending an empty turn.
-      discardTurnRef.current = false
-      captureStartedAtRef.current = performance.now()
-      dispatchDictationControl('start')
-      return
-    }
-    send()
-    // One acknowledgement per sent turn: thinking is re-entered after the ack itself.
-    turnSentAtRef.current = performance.now()
-    ackedRef.current = false
-    spokeThisTurnRef.current = false
-    dispatchLiveVoice({ type: 'turn-sent' })
-  }, [dictationState, dispatchLiveVoice, send, textareaRef])
+    return useAppStore.subscribe((state, previous) => {
+      if (state.dictationState !== 'idle' || previous.dictationState === 'idle') {
+        return
+      }
+      // The run that just ended closes its turn first, so a capture waiting to start never drops it.
+      const listenAfter = listenWhenIdleRef.current
+      listenWhenIdleRef.current = false
+      const startedAt = captureStartedAtRef.current
+      void turns.dictationEnded().then((ended) => {
+        if (ended !== 'sent') {
+          // Noise, nothing understood, or a capture that was waiting: keep listening.
+          if (
+            (ended === 'empty' || listenAfter) &&
+            shouldListen(useChatVoiceStore.getState().liveVoice)
+          ) {
+            listenNow()
+          }
+          return
+        }
+        dictationEndedAtRef.current = performance.now()
+        liveVoiceLatency.since('stt_final', startedAt, dictationEndedAtRef.current)
+        // One acknowledgement per sent turn: thinking is re-entered after the ack itself.
+        turnSentAtRef.current = performance.now()
+        ackedRef.current = false
+        spokeThisTurnRef.current = false
+        dispatchLiveVoice({ type: 'turn-sent' })
+      })
+    })
+  }, [dispatchLiveVoice, listenNow])
 
   // A reply starting or finishing is what moves the conversation between thinking and speaking.
   useEffect(() => {
@@ -278,8 +362,7 @@ export function useLiveVoiceMode({
         if (decision === 'confirm') {
           liveVoiceLatency.since('interrupt_stop', onsetAt, performance.now())
           setSpokenReplyVolume(1)
-          stopSpeaking()
-          dispatchLiveVoice({ type: 'speech-end' })
+          liveVoiceSessionCommands.interrupt()
         }
       }
     })
@@ -295,19 +378,9 @@ export function useLiveVoiceMode({
     config.devicePolicy,
     config.gate,
     config.interrupt,
-    dispatchLiveVoice,
     monitorBargeIn,
     monitorCapture
   ])
-
-  // Leaving the mode must silence it: an open mic next to a playing reply hears the bot.
-  useEffect(() => {
-    if (phase !== 'off') {
-      return
-    }
-    stopSpeaking()
-    setSpokenReplyVolume(1)
-  }, [phase])
 
   useEffect(() => {
     if (phase === 'off') {
@@ -319,13 +392,19 @@ export function useLiveVoiceMode({
       if (!isPlainEscapeKeyEvent(event) || isImeOwnedKeyboardEvent(event) || insideDialog) {
         return
       }
+      if (!owner || !escStopsLiveVoice(target, owner)) {
+        return
+      }
       // Ahead of dictation's own Esc, which would only cancel the live capture and leave the mode on.
       event.preventDefault()
       event.stopImmediatePropagation()
-      stopSpeaking()
-      dispatchLiveVoice({ type: 'stop' })
+      liveVoiceSessionCommands.stop()
     }
     addAppKeyListener('keydown', onKeyDown, { first: true })
     return () => removeAppKeyListener('keydown', onKeyDown)
-  }, [dispatchLiveVoice, phase])
+  }, [owner, phase])
+
+  return owner ? (
+    <LiveVoiceOwnerReply key={owner.sessionId} owner={owner} onWorking={setOwnerWorking} />
+  ) : null
 }

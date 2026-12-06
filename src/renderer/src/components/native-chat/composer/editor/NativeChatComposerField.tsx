@@ -377,13 +377,7 @@ export function NativeChatComposerField({
                 />
               ) : null}
             </div>
-            {launch ? null : (
-              <NativeChatLiveVoiceMount
-                textareaRef={textareaRef}
-                send={send}
-                isWorking={isWorking}
-              />
-            )}
+            {launch ? null : <NativeChatLiveVoiceMount draftScopeKey={draftScopeKey} />}
             <div className={launch ? 'shrink-0' : 'flex flex-wrap items-center gap-2 pt-0.5'}>
               <NativeChatComposerActions
                 editSession={editSession}

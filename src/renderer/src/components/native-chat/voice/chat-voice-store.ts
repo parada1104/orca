@@ -5,9 +5,14 @@ import {
   type LiveVoiceEvent,
   type LiveVoiceState
 } from '../../../../../shared/speech/live-voice/live-voice-state'
+import type { LiveVoiceOwner } from './live-voice-turns'
 
 type ChatVoiceState = {
   liveVoice: LiveVoiceState
+  /** The conversation the running session belongs to, fixed by the press that started it. */
+  liveVoiceOwner: LiveVoiceOwner | null
+  /** Date.now() of the start, for the session's duration; 0 while off. */
+  liveVoiceStartedAt: number
   /** The composer's read-aloud button: the saved setting says the option is on, this says this session. */
   chatReadAloud: boolean
   /** This chat is on screen; a chat nobody is looking at never speaks. */
@@ -15,6 +20,9 @@ type ChatVoiceState = {
   /** performance.now() of the last assistant text that arrived live; 0 before any. */
   agentWroteAt: number
   dispatchLiveVoice: (event: LiveVoiceEvent) => void
+  /** One session at a time: starting for another conversation replaces the running one. */
+  startLiveVoice: (owner: LiveVoiceOwner) => void
+  stopLiveVoice: () => void
   setChatReadAloud: (on: boolean) => void
   setChatVisible: (visible: boolean) => void
   markAgentWrote: () => void
@@ -23,6 +31,8 @@ type ChatVoiceState = {
 /** The composer controls and the live-mode hook meet here; the machine itself stays pure. */
 export const useChatVoiceStore = create<ChatVoiceState>((set) => ({
   liveVoice: initialLiveVoiceState,
+  liveVoiceOwner: null,
+  liveVoiceStartedAt: 0,
   chatReadAloud: true,
   chatVisible: false,
   agentWroteAt: 0,
@@ -31,6 +41,24 @@ export const useChatVoiceStore = create<ChatVoiceState>((set) => ({
       const liveVoice = transitionLiveVoice(store.liveVoice, event)
       return liveVoice === store.liveVoice ? store : { liveVoice }
     }),
+  startLiveVoice: (owner) =>
+    set((store) =>
+      store.liveVoiceOwner?.sessionId === owner.sessionId
+        ? store
+        : {
+            liveVoiceOwner: owner,
+            liveVoiceStartedAt: Date.now(),
+            liveVoice: transitionLiveVoice(transitionLiveVoice(store.liveVoice, { type: 'stop' }), {
+              type: 'start'
+            })
+          }
+    ),
+  stopLiveVoice: () =>
+    set((store) => ({
+      liveVoiceOwner: null,
+      liveVoiceStartedAt: 0,
+      liveVoice: transitionLiveVoice(store.liveVoice, { type: 'stop' })
+    })),
   setChatReadAloud: (on) => set({ chatReadAloud: on }),
   markAgentWrote: () => set({ agentWroteAt: performance.now() }),
   setChatVisible: (visible) =>

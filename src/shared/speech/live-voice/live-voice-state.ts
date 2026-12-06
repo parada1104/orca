@@ -57,9 +57,9 @@ export function transitionLiveVoice(state: LiveVoiceState, event: LiveVoiceEvent
       return state.muted || state.phase === 'off' ? state : { ...state, muted: true }
     case 'unmute':
       return state.muted ? { ...state, muted: false } : state
-    // A muted mic never ends a turn, so a stop that lands late cannot send anything.
+    // Muting closes the open turn and sends it, so a muted session still hands the turn over.
     case 'turn-sent':
-      return shouldListen(state) ? { phase: 'thinking', muted: state.muted } : state
+      return state.phase === 'listening' ? { ...state, phase: 'thinking' } : state
     case 'reply-idle':
       return state.phase === 'thinking' ? { ...state, phase: 'listening' } : state
     case 'speech-start':
