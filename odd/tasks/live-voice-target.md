@@ -12,7 +12,7 @@ Encargo 10 on `fix/live-voice-target` (from dev `209fcf6c711`). Local commits on
 ## Tasks
 
 - T1 (S1) inline: the live voice button gets its chat as a prop; a replaced chat is followed, a closed one ends with a notice. Commit `ae6c6d6915b`.
-- T2 (S2-S4) worker: one source of truth for the live state and counter shared by the float, the chat live bar and the dictation pill. Commit: pending.
+- T2 (S2-S4) worker: one source of truth for the live state and counter shared by the float, the chat live bar and the dictation pill. Commit `cf1f9a66711`.
 
 ## Log
 
