@@ -26029,7 +26029,8 @@
           "catalogFailed": "Could not read the server list; type the model by hand.",
           "chooseVoice": "Choose a voice",
           "voiceSample": "Hi, this is how this voice sounds.",
-          "listen": "Listen"
+          "listen": "Listen",
+          "service": "OpenAI-compatible"
         },
         "input": {
           "title": "Input",
@@ -26247,12 +26248,18 @@
         "spokenReplies": {
           "unavailable": "Spoken replies need the desktop app",
           "title": "Spoken replies provider",
-          "description": "Speaks replies through an OpenAI-compatible speech endpoint, saved apart from the speech-to-text provider.",
           "provider": "Provider",
           "missing": "No spoken-replies provider saved yet.",
           "edit": "Edit",
           "setUp": "Set up",
-          "test": "Test voice"
+          "test": "Test voice",
+          "serviceDescription": "Speaks replies through an OpenAI-compatible speech endpoint or Fish Audio, saved apart from the speech-to-text provider."
+        },
+        "fishAudio": {
+          "title": "Fish Audio",
+          "description": "Spoken replies are synthesized by Fish Audio with the voice below.",
+          "keySaved": "Fish Audio key saved on this host.",
+          "keyMissing": "Save the key from a terminal: printf %s \"$FISH_API_KEY\" | orca speech fish-key set"
         }
       },
       "advanced": {

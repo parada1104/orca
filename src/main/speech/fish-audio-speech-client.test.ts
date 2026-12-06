@@ -62,7 +62,7 @@ describe('synthesizeFishAudioSpeech', () => {
 
     await synthesizeFishAudioSpeech({ apiKey: KEY, model: ' ', voice: '' }, 'Hola.')
 
-    expect((calls[0].init.headers as Record<string, string>).model).toBe('s3-pro-free')
+    expect(new Headers(calls[0].init.headers).get('model')).toBe('s3-pro-free')
     expect(JSON.parse(String(calls[0].init.body)).reference_id).toBe(
       'a728b3e3bda3425799f0555792b463ff'
     )
@@ -117,7 +117,7 @@ describe('synthesizeFishAudioSpeech', () => {
       (): never => {
         throw new Error('expected a failure')
       },
-      (caught: unknown) => caught as Error
+      (caught: unknown) => (caught instanceof Error ? caught : new Error(String(caught)))
     )
 
     expect(error.message).toContain('Fish Audio speech failed')

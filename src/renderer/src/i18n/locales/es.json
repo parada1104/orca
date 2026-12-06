@@ -25413,12 +25413,12 @@
         "spokenReplies": {
           "unavailable": "Las respuestas habladas necesitan la app de escritorio",
           "title": "Proveedor de respuestas habladas",
-          "description": "Lee las respuestas con un endpoint de voz compatible con OpenAI, guardado aparte del proveedor de voz a texto.",
           "provider": "Proveedor",
           "missing": "Todavía no hay un proveedor de respuestas habladas guardado.",
           "edit": "Editar",
           "setUp": "Configurar",
-          "test": "Probar voz"
+          "test": "Probar voz",
+          "serviceDescription": "Lee las respuestas con un endpoint de voz compatible con OpenAI o con Fish Audio, guardado aparte del proveedor de voz a texto."
         },
         "readAloud": {
           "title": "Respuestas habladas",

@@ -49,7 +49,7 @@ export function VoiceSpokenRepliesSettings(): React.JSX.Element {
     <SettingsGroup
       title={t('components.settings.voice.spokenReplies.title', 'Spoken replies provider')}
       description={t(
-        'components.settings.voice.spokenReplies.description',
+        'components.settings.voice.spokenReplies.serviceDescription',
         'Speaks replies through an OpenAI-compatible speech endpoint or Fish Audio, saved apart from the speech-to-text provider.'
       )}
     >
