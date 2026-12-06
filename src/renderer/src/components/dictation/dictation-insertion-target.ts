@@ -38,6 +38,14 @@ export type DictationInsertionTarget =
   | { kind: 'browser'; browserPageId: string }
   | { kind: 'text'; element: HTMLInputElement | HTMLTextAreaElement }
   | { kind: 'contentEditable'; element: HTMLElement }
+  | { kind: 'sink'; sink: DictationSink }
+
+/** Takes the words itself instead of a focused field, as the live voice session does with its turn. */
+export type DictationSink = {
+  /** This dictation run is now the sink's: only its finals reach `insert`. */
+  began: () => void
+  insert: (text: string) => boolean
+}
 
 const terminalTargets = new Map<string, TerminalInput>()
 
@@ -96,7 +104,13 @@ export async function pressDictationTerminalEnter(
   await terminalTargets.get(target.tabId)?.pressEnter(target.paneId, stillQueued, pasteBytes)
 }
 
-export function captureInsertionTarget(): DictationInsertionTarget | null {
+export function captureInsertionTarget(
+  sink?: DictationSink | null
+): DictationInsertionTarget | null {
+  if (sink) {
+    sink.began()
+    return { kind: 'sink', sink }
+  }
   let target = readFocusedInsertionTarget()
   if (!target) {
     focusOwnedInput()
@@ -209,6 +223,9 @@ export async function insertText(
   target: DictationInsertionTarget,
   previousText = ''
 ): Promise<boolean> {
+  if (target.kind === 'sink') {
+    return target.sink.insert(text)
+  }
   if (target.kind === 'composer') {
     return insertIntoDictationComposer(target, text)
   }

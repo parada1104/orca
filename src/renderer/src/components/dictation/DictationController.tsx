@@ -4,6 +4,7 @@ import { useAppStoreKey } from '@/store/use-app-store-keys'
 import { useAudioCapture } from '@/components/dictation/use-audio-capture'
 import { DictationIndicator } from './DictationIndicator'
 import { captureInsertionTarget } from './dictation-insertion-target'
+import { takeDictationStartSink } from './dictation-control-events'
 import { captureDictationContext } from './dictation-context'
 import { dictationPillAnchorFor, type DictationPillAnchor } from './dictation-pill-anchor'
 import {
@@ -213,6 +214,7 @@ export function DictationController() {
   }, [dispatch, finishCapture, finishDictationSession, invalidatePendingStart])
 
   const startDictation = useCallback(async () => {
+    const sink = takeDictationStartSink()
     if (!canStartDictation(sessionRef.current.phase)) {
       return
     }
@@ -228,7 +230,8 @@ export function DictationController() {
       return
     }
 
-    const insertionTarget = captureInsertionTarget()
+    // A sink claims the run only once it really starts; a focused field is read before the async checks.
+    const focusedTarget = sink ? null : captureInsertionTarget()
     const context = captureDictationContext()
     if (!(await readyToRecord(voice)) || !canStartDictation(sessionRef.current.phase)) {
       return
@@ -239,6 +242,7 @@ export function DictationController() {
       return
     }
     const isCurrent = (): boolean => sessionRef.current.run === run
+    const insertionTarget = sink ? captureInsertionTarget(sink) : focusedTarget
     const deliver = createDictationTranscriptDelivery(shouldHoldForCleanup())
     const kept = createDictationKeptRecording(insertionTarget, deliver, context)
     deliverRef.current = (text) => deliver(text, kept.target)
