@@ -29,7 +29,7 @@ export const LIVE_VOICE_FLOAT_CHANNELS = {
   command: 'liveVoiceFloat:command'
 } as const
 
-const PHASES: readonly LiveVoicePhase[] = ['off', 'listening', 'thinking', 'speaking']
+const PHASES: readonly LiveVoicePhase[] = ['off', 'listening', 'sending', 'thinking', 'speaking']
 const MAX_TEXT = 200
 
 function isShortText(value: unknown): value is string {

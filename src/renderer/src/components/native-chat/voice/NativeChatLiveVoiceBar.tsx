@@ -6,6 +6,7 @@ import { useDictationMeter } from '@/components/dictation/dictation-meter-store'
 import { cn } from '@/lib/class-names'
 import { useChatVoiceStore } from './chat-voice-store'
 import { liveVoiceSessionCommands } from './live-voice-session-api'
+import { useLiveVoiceNow, useLiveVoiceStatus } from './use-live-voice-status'
 
 /** Live mode's status line: one monochrome orb that grows with the voice, mute, and leave. */
 export function NativeChatLiveVoiceBar(): React.JSX.Element {
@@ -15,13 +16,8 @@ export function NativeChatLiveVoiceBar(): React.JSX.Element {
   const meter = useDictationMeter()
   const listening = phase === 'listening' && !muted
   const level = listening ? Math.min(1, Math.max(0, meter.level)) : 0
-  const label = muted
-    ? t('components.native-chat.liveVoice.muted', 'Microphone muted')
-    : phase === 'thinking'
-      ? t('components.native-chat.liveVoice.thinking', 'Thinking…')
-      : phase === 'speaking'
-        ? t('components.native-chat.liveVoice.speaking', 'Speaking')
-        : t('components.native-chat.liveVoice.listening', 'Listening')
+  const startedAt = useChatVoiceStore((store) => store.liveVoiceStartedAt)
+  const { label, elapsed } = useLiveVoiceStatus({ phase, muted, startedAt }, useLiveVoiceNow())
 
   return (
     <div
@@ -43,6 +39,7 @@ export function NativeChatLiveVoiceBar(): React.JSX.Element {
         }}
       />
       <span className="text-chat-foreground">{label}</span>
+      <span className="tabular-nums">{elapsed}</span>
       <span className="ml-auto flex items-center gap-0.5">
         <Tooltip>
           <TooltipTrigger asChild>

@@ -25527,6 +25527,7 @@
       },
       "liveVoice": {
         "muted": "Microphone muted",
+        "sending": "Sending…",
         "thinking": "Thinking…",
         "speaking": "Speaking",
         "listening": "Listening",

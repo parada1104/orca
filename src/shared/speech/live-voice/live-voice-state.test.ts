@@ -121,3 +121,77 @@ describe('shouldMonitorBargeIn', () => {
     expect(shouldMonitorBargeIn(run([{ type: 'start' }]))).toBe(false)
   })
 })
+
+describe('sending a closed turn', () => {
+  const sending = run([{ type: 'start' }, { type: 'turn-closed' }])
+
+  it('enters sending when a spoken turn closes, and the mic stays closed meanwhile', () => {
+    expect(sending).toEqual({ phase: 'sending', muted: false })
+    expect(shouldListen(sending)).toBe(false)
+    expect(shouldMonitorBargeIn(sending)).toBe(false)
+  })
+
+  it('hands the turn to the bot once it is sent, muted or not', () => {
+    expect(transitionLiveVoice(sending, { type: 'turn-sent' })).toEqual({
+      phase: 'thinking',
+      muted: false
+    })
+    const mutedSending = run([{ type: 'start' }, { type: 'mute' }, { type: 'turn-closed' }])
+    expect(mutedSending).toEqual({ phase: 'sending', muted: true })
+    expect(transitionLiveVoice(mutedSending, { type: 'turn-sent' })).toEqual({
+      phase: 'thinking',
+      muted: true
+    })
+  })
+
+  it('goes back to listening when the turn turns out empty or unsent', () => {
+    expect(transitionLiveVoice(sending, { type: 'turn-empty' })).toEqual({
+      phase: 'listening',
+      muted: false
+    })
+    const mutedSending = run([{ type: 'start' }, { type: 'mute' }, { type: 'turn-closed' }])
+    expect(transitionLiveVoice(mutedSending, { type: 'turn-empty' })).toEqual({
+      phase: 'listening',
+      muted: true
+    })
+  })
+
+  it('ignores turn-closed outside listening and turn-empty outside sending', () => {
+    const thinking = run([{ type: 'start' }, { type: 'turn-sent' }])
+    expect(transitionLiveVoice(thinking, { type: 'turn-closed' })).toBe(thinking)
+    expect(transitionLiveVoice(thinking, { type: 'turn-empty' })).toBe(thinking)
+    expect(transitionLiveVoice(initialLiveVoiceState, { type: 'turn-closed' })).toBe(
+      initialLiveVoiceState
+    )
+    const listening = run([{ type: 'start' }])
+    expect(transitionLiveVoice(listening, { type: 'turn-empty' })).toBe(listening)
+  })
+
+  it('stops from sending, and a reply cannot be spoken over the closing turn without moving it', () => {
+    expect(transitionLiveVoice(sending, { type: 'stop' })).toEqual(initialLiveVoiceState)
+    expect(transitionLiveVoice(sending, { type: 'reply-idle' })).toBe(sending)
+    expect(transitionLiveVoice(sending, { type: 'speech-end' })).toBe(sending)
+  })
+})
+
+describe('working', () => {
+  it('moves a listening, unmuted session to thinking', () => {
+    expect(run([{ type: 'start' }, { type: 'working' }])).toEqual({
+      phase: 'thinking',
+      muted: false
+    })
+  })
+
+  it('does nothing while muted, speaking, sending, thinking or off', () => {
+    for (const events of [
+      [{ type: 'start' }, { type: 'mute' }],
+      [{ type: 'start' }, { type: 'speech-start' }],
+      [{ type: 'start' }, { type: 'turn-closed' }],
+      [{ type: 'start' }, { type: 'turn-sent' }],
+      []
+    ] satisfies LiveVoiceEvent[][]) {
+      const state = run(events)
+      expect(transitionLiveVoice(state, { type: 'working' })).toBe(state)
+    }
+  })
+})

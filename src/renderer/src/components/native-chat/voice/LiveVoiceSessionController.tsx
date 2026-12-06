@@ -1,10 +1,7 @@
-import { useCallback, useEffect, useRef, useState } from 'react'
+import { useCallback, useEffect, useRef } from 'react'
 import { toast } from 'sonner'
 import { useAppStore } from '@/store/index'
 import { translate } from '@/i18n/i18n'
-import { addAppKeyListener, removeAppKeyListener } from '@/lib/keyboard/app-keyboard-router'
-import { isImeOwnedKeyboardEvent } from '@/lib/text-input/ime/ime-composition-keyboard-event'
-import { isPlainEscapeKeyEvent } from '@/components/terminal-pane/input/keyboard/agent-interrupt-key-event'
 import { dispatchDictationControl } from '@/components/dictation/dictation-control-events'
 import { useAudioCapture } from '@/components/dictation/use-audio-capture'
 import {
@@ -44,7 +41,7 @@ import { liveVoiceSessionCommands } from './live-voice-session-api'
 import { installLiveVoiceInterval } from './live-voice-interval'
 import { installLiveVoiceFloatBridge } from './live-voice-float-bridge'
 import { createLiveVoiceTurns } from './live-voice-turns'
-import { escStopsLiveVoice } from './live-voice-esc-scope'
+import { useLiveVoiceEscStop } from './use-live-voice-esc-stop'
 import { followLiveVoiceOwnerTab } from './live-voice-owner-tab'
 import { liveVoiceAckPhrases } from './live-voice-ack-phrases'
 import { liveVoiceLatency } from './live-voice-latency-ledger'
@@ -97,8 +94,8 @@ export function LiveVoiceSessionController(): React.JSX.Element | null {
   const config = liveVoiceConfig(voiceSettings, voiceSettings?.microphoneDeviceId ?? null)
   const monitorCapture = useAudioCapture()
   const t = useTranslate()
-  const [ownerWorking, setOwnerWorking] = useState(false)
-  const isWorking = owner !== null && ownerWorking
+  const isWorking = useChatVoiceStore((store) => store.liveVoiceWorking)
+  const setLiveVoiceWorking = useChatVoiceStore((store) => store.setLiveVoiceWorking)
   const turnSentAtRef = useRef(0)
   const ackedRef = useRef(false)
   const ackIndexRef = useRef(-1)
@@ -124,6 +121,22 @@ export function LiveVoiceSessionController(): React.JSX.Element | null {
     captureStartedAtRef.current = performance.now()
     turns.openTurn()
   }, [])
+
+  // One acknowledgement per turn the bot takes on, sent by the user or started by the agent itself.
+  const startTurnClock = useCallback((): void => {
+    turnSentAtRef.current = performance.now()
+    ackedRef.current = false
+    spokeThisTurnRef.current = false
+  }, [])
+  useEffect(
+    () =>
+      useChatVoiceStore.subscribe((state, previous) => {
+        if (previous.liveVoice.phase === 'listening' && state.liveVoice.phase === 'thinking') {
+          startTurnClock()
+        }
+      }),
+    [startTurnClock]
+  )
 
   // A new owner replaces the old one; ending the session hangs up and drops the open turn's words.
   useEffect(() => {
@@ -157,8 +170,14 @@ export function LiveVoiceSessionController(): React.JSX.Element | null {
     }
     return () => {
       listenWhenIdleRef.current = false
+      const { liveVoice, dispatchLiveVoice: dispatch } = useChatVoiceStore.getState()
+      // The turn already closed for sending (the phase moved on because of it): its words stay.
+      if (liveVoice.phase === 'sending') {
+        return
+      }
       // Muting closes the open turn and sends it; any other exit drops its words.
-      if (useChatVoiceStore.getState().liveVoice.muted && turns.hasOpenTurn()) {
+      if (liveVoice.muted && turns.hasOpenTurn()) {
+        dispatch({ type: 'turn-closed' })
         dispatchDictationControl('stop')
         return
       }
@@ -210,6 +229,8 @@ export function LiveVoiceSessionController(): React.JSX.Element | null {
           spokenMs = 0
           if (noise) {
             turns.discardTurn()
+          } else {
+            dispatchLiveVoice({ type: 'turn-closed' })
           }
           dispatchDictationControl(noise ? 'cancel' : 'stop')
         }
@@ -219,7 +240,7 @@ export function LiveVoiceSessionController(): React.JSX.Element | null {
       offMeter()
       stopTicking()
     }
-  }, [config.endOfTurnMs, config.speechLevel, listening])
+  }, [config.endOfTurnMs, config.speechLevel, dispatchLiveVoice, listening])
 
   // The run's finals are in the turn buffer once dictation goes idle: send them and hand the turn over.
   useEffect(() => {
@@ -233,6 +254,11 @@ export function LiveVoiceSessionController(): React.JSX.Element | null {
       const startedAt = captureStartedAtRef.current
       void turns.dictationEnded().then((ended) => {
         if (ended !== 'sent') {
+          // A closed turn with nothing to send gives the mic back; the capture effect reopens it.
+          if (useChatVoiceStore.getState().liveVoice.phase === 'sending') {
+            dispatchLiveVoice({ type: 'turn-empty' })
+            return
+          }
           // Noise, nothing understood, or a capture that was waiting: keep listening.
           if (
             (ended === 'empty' || listenAfter) &&
@@ -244,14 +270,11 @@ export function LiveVoiceSessionController(): React.JSX.Element | null {
         }
         dictationEndedAtRef.current = performance.now()
         liveVoiceLatency.since('stt_final', startedAt, dictationEndedAtRef.current)
-        // One acknowledgement per sent turn: thinking is re-entered after the ack itself.
-        turnSentAtRef.current = performance.now()
-        ackedRef.current = false
-        spokeThisTurnRef.current = false
+        startTurnClock()
         dispatchLiveVoice({ type: 'turn-sent' })
       })
     })
-  }, [dispatchLiveVoice, listenNow])
+  }, [dispatchLiveVoice, listenNow, startTurnClock])
 
   // A reply starting or finishing is what moves the conversation between thinking and speaking.
   useEffect(() => {
@@ -398,29 +421,9 @@ export function LiveVoiceSessionController(): React.JSX.Element | null {
     monitorCapture
   ])
 
-  useEffect(() => {
-    if (phase === 'off') {
-      return
-    }
-    const onKeyDown = (event: KeyboardEvent): void => {
-      const target = event.target
-      const insideDialog = target instanceof Element && target.closest('[role="dialog"]') !== null
-      if (!isPlainEscapeKeyEvent(event) || isImeOwnedKeyboardEvent(event) || insideDialog) {
-        return
-      }
-      if (!owner || !escStopsLiveVoice(target, owner)) {
-        return
-      }
-      // Ahead of dictation's own Esc, which would only cancel the live capture and leave the mode on.
-      event.preventDefault()
-      event.stopImmediatePropagation()
-      liveVoiceSessionCommands.stop()
-    }
-    addAppKeyListener('keydown', onKeyDown, { first: true })
-    return () => removeAppKeyListener('keydown', onKeyDown)
-  }, [owner, phase])
+  useLiveVoiceEscStop(owner, phase)
 
   return owner ? (
-    <LiveVoiceOwnerReply key={owner.sessionId} owner={owner} onWorking={setOwnerWorking} />
+    <LiveVoiceOwnerReply key={owner.sessionId} owner={owner} onWorking={setLiveVoiceWorking} />
   ) : null
 }

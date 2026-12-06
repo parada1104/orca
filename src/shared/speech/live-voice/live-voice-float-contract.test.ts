@@ -19,6 +19,12 @@ describe('live voice float contract', () => {
     ).toBeNull()
   })
 
+  it('admits every phase of the session, sending included', () => {
+    for (const phase of ['off', 'listening', 'sending', 'thinking', 'speaking']) {
+      expect(admitLiveVoiceFloatState({ ...live, phase })?.phase).toBe(phase)
+    }
+  })
+
   it('rejects anything a renderer could forge or garble', () => {
     for (const bad of [
       null,

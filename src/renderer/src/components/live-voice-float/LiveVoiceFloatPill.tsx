@@ -2,6 +2,7 @@ import { Mic, MicOff, X } from 'lucide-react'
 import { Button } from '@/components/ui/button'
 import { useTranslate } from '@/i18n/use-translate'
 import { cn } from '@/lib/class-names'
+import { useLiveVoiceStatus } from '../native-chat/voice/use-live-voice-status'
 import type {
   LiveVoiceFloatCommand,
   LiveVoiceFloatState
@@ -10,32 +11,20 @@ import type {
 // Per-bar share of the level, so the waves are not a flat block.
 const WAVE_SHARES = [0.55, 0.9, 1, 0.75, 0.45]
 
-function formatElapsed(totalSeconds: number): string {
-  const minutes = Math.floor(totalSeconds / 60)
-  const seconds = totalSeconds % 60
-  return `${String(minutes).padStart(2, '0')}:${String(seconds).padStart(2, '0')}`
-}
-
 /** The whole surface drags the window; only the buttons opt out. */
 export function LiveVoiceFloatPill({
   state,
-  elapsedSeconds,
+  now,
   onCommand
 }: {
   state: LiveVoiceFloatState
-  elapsedSeconds: number
+  now: number
   onCommand: (command: LiveVoiceFloatCommand) => void
 }): React.JSX.Element {
   const t = useTranslate()
   const { phase, muted } = state
   const level = phase === 'listening' && !muted ? state.micLevel : 0
-  const label = muted
-    ? t('components.native-chat.liveVoice.muted', 'Microphone muted')
-    : phase === 'thinking'
-      ? t('components.native-chat.liveVoice.thinking', 'Thinking…')
-      : phase === 'speaking'
-        ? t('components.native-chat.liveVoice.speaking', 'Speaking')
-        : t('components.native-chat.liveVoice.listening', 'Listening')
+  const { label, elapsed } = useLiveVoiceStatus(state, now)
   const muteLabel = muted
     ? t('components.native-chat.liveVoice.unmute', 'Unmute the microphone')
     : t('components.native-chat.liveVoice.mute', 'Mute the microphone')
@@ -91,7 +80,7 @@ export function LiveVoiceFloatPill({
         {/* The label may truncate; the duration never does. */}
         <span className="flex max-w-full gap-1 text-xs text-muted-foreground tabular-nums">
           <span className="truncate">{label}</span>
-          <span className="shrink-0">· {formatElapsed(elapsedSeconds)}</span>
+          <span className="shrink-0">· {elapsed}</span>
         </span>
       </span>
       <Button

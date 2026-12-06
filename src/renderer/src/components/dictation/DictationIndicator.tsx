@@ -7,6 +7,7 @@ import { useTranslate } from '@/i18n/use-translate'
 import { installWindowVisibilityInterval } from '@/lib/window-activity/window-visibility-interval'
 import { cn } from '@/lib/class-names'
 import { useAppStoreKey } from '@/store/use-app-store-keys'
+import { useChatVoiceStore } from '../native-chat/voice/chat-voice-store'
 import { ArrowUp, Check, CornerDownLeft, Loader2 } from 'lucide-react'
 import { isDictationPillShown } from './dictation-session-machine'
 import { dictationSeparators } from '../../../../shared/speech/dictation/dictation-transcript-spacing'
@@ -58,7 +59,9 @@ export function DictationIndicator({
   ...props
 }: DictationIndicatorProps & DictationSetupProps) {
   const dictationState = useAppStoreKey('dictationState')
-  if (isDictationPillShown(dictationState)) {
+  // Live mode's status is its own bar and float; a failure still shows, as nothing else reports it.
+  const liveRunning = useChatVoiceStore((store) => store.liveVoiceOwner !== null)
+  if (isDictationPillShown(dictationState) && !(liveRunning && dictationState !== 'error')) {
     return <DictationPill {...props} />
   }
   if (setup) {

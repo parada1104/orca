@@ -13,6 +13,8 @@ type ChatVoiceState = {
   liveVoiceOwner: LiveVoiceOwner | null
   /** Date.now() of the start, for the session's duration; 0 while off. */
   liveVoiceStartedAt: number
+  /** The owner's agent is working on the conversation; its rising edge moves listening to thinking. */
+  liveVoiceWorking: boolean
   /** The composer's read-aloud button: the saved setting says the option is on, this says this session. */
   chatReadAloud: boolean
   /** This chat is on screen; a chat nobody is looking at never speaks. */
@@ -23,6 +25,7 @@ type ChatVoiceState = {
   /** One session at a time: starting for another conversation replaces the running one. */
   startLiveVoice: (owner: LiveVoiceOwner) => void
   stopLiveVoice: () => void
+  setLiveVoiceWorking: (working: boolean) => void
   setChatReadAloud: (on: boolean) => void
   setChatVisible: (visible: boolean) => void
   markAgentWrote: () => void
@@ -33,6 +36,7 @@ export const useChatVoiceStore = create<ChatVoiceState>((set) => ({
   liveVoice: initialLiveVoiceState,
   liveVoiceOwner: null,
   liveVoiceStartedAt: 0,
+  liveVoiceWorking: false,
   chatReadAloud: true,
   chatVisible: false,
   agentWroteAt: 0,
@@ -48,6 +52,7 @@ export const useChatVoiceStore = create<ChatVoiceState>((set) => ({
         : {
             liveVoiceOwner: owner,
             liveVoiceStartedAt: Date.now(),
+            liveVoiceWorking: false,
             liveVoice: transitionLiveVoice(transitionLiveVoice(store.liveVoice, { type: 'stop' }), {
               type: 'start'
             })
@@ -57,8 +62,22 @@ export const useChatVoiceStore = create<ChatVoiceState>((set) => ({
     set((store) => ({
       liveVoiceOwner: null,
       liveVoiceStartedAt: 0,
+      liveVoiceWorking: false,
       liveVoice: transitionLiveVoice(store.liveVoice, { type: 'stop' })
     })),
+  setLiveVoiceWorking: (working) =>
+    set((store) => {
+      if (store.liveVoiceWorking === working) {
+        return store
+      }
+      // Only the rising edge speaks: a barge-in while the agent still works keeps the mic.
+      return working
+        ? {
+            liveVoiceWorking: true,
+            liveVoice: transitionLiveVoice(store.liveVoice, { type: 'working' })
+          }
+        : { liveVoiceWorking: false }
+    }),
   setChatReadAloud: (on) => set({ chatReadAloud: on }),
   markAgentWrote: () => set({ agentWroteAt: performance.now() }),
   setChatVisible: (visible) =>

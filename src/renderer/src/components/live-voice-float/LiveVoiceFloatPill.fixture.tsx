@@ -21,7 +21,7 @@ export const listening = defineFixture({
   width: 300,
   render: () => (
     <Window>
-      <LiveVoiceFloatPill state={base} elapsedSeconds={83} onCommand={() => undefined} />
+      <LiveVoiceFloatPill state={base} now={83_001} onCommand={() => undefined} />
     </Window>
   )
 })
@@ -32,7 +32,7 @@ export const muted = defineFixture({
     <Window>
       <LiveVoiceFloatPill
         state={{ ...base, muted: true, micLevel: 0 }}
-        elapsedSeconds={754}
+        now={754_001}
         onCommand={() => undefined}
       />
     </Window>

@@ -1,5 +1,5 @@
 /** Hands-free voice chat with the bot: it listens, sends, speaks the reply and listens again. */
-export type LiveVoicePhase = 'off' | 'listening' | 'thinking' | 'speaking'
+export type LiveVoicePhase = 'off' | 'listening' | 'sending' | 'thinking' | 'speaking'
 
 export type LiveVoiceState = {
   phase: LiveVoicePhase
@@ -14,8 +14,14 @@ export type LiveVoiceEvent =
   | { type: 'stop' }
   | { type: 'mute' }
   | { type: 'unmute' }
-  /** The user stopped talking and their words were sent: the bot now has the turn. */
+  /** The user stopped talking: their words are being transcribed and sent. */
+  | { type: 'turn-closed' }
+  /** The closed turn had nothing to send (noise, nothing understood): the mic takes over again. */
+  | { type: 'turn-empty' }
+  /** The user's words were sent: the bot now has the turn. */
   | { type: 'turn-sent' }
+  /** The agent started working on the conversation, so every surface says it is thinking. */
+  | { type: 'working' }
   /** The turn ended and nothing is being said, so the mic takes over again. */
   | { type: 'reply-idle' }
   /** Speech synthesis started for a reply. */
@@ -57,9 +63,18 @@ export function transitionLiveVoice(state: LiveVoiceState, event: LiveVoiceEvent
       return state.muted || state.phase === 'off' ? state : { ...state, muted: true }
     case 'unmute':
       return state.muted ? { ...state, muted: false } : state
+    case 'turn-closed':
+      return state.phase === 'listening' ? { ...state, phase: 'sending' } : state
+    case 'turn-empty':
+      return state.phase === 'sending' ? { ...state, phase: 'listening' } : state
     // Muting closes the open turn and sends it, so a muted session still hands the turn over.
     case 'turn-sent':
-      return state.phase === 'listening' ? { ...state, phase: 'thinking' } : state
+      return state.phase === 'listening' || state.phase === 'sending'
+        ? { ...state, phase: 'thinking' }
+        : state
+    // A muted mic stays out of the conversation, whatever the agent does.
+    case 'working':
+      return state.phase === 'listening' && !state.muted ? { ...state, phase: 'thinking' } : state
     case 'reply-idle':
       return state.phase === 'thinking' ? { ...state, phase: 'listening' } : state
     case 'speech-start':
