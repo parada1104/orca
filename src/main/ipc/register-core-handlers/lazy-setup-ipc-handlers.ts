@@ -2,6 +2,7 @@ import { ipcMain } from 'electron'
 import type { CodexAccountService } from '../../codex-accounts/service'
 import type { KeybindingService } from '../../keybindings/keybinding-service'
 import type { Store } from '../../persistence/loading-store/store'
+import { LIVE_VOICE_FLOAT_CHANNELS } from '../../../shared/speech/live-voice/live-voice-float-contract'
 import { registerLazyIpcHandleGroup } from '../lazy-ipc-handle-group'
 import { abortWhenRendererGone } from '../renderer-requests/renderer-lifetime-abort'
 
@@ -69,6 +70,12 @@ export const OAUTH_LOOPBACK_IPC_CHANNELS = [
   'oauthLoopback:cancel'
 ] as const
 
+export const LIVE_VOICE_FLOAT_IPC_CHANNELS = [
+  LIVE_VOICE_FLOAT_CHANNELS.publishState,
+  LIVE_VOICE_FLOAT_CHANNELS.requestState,
+  LIVE_VOICE_FLOAT_CHANNELS.sendCommand
+] as const
+
 export function registerLazySetupIpcHandlers(
   store: Store,
   codexAccounts: CodexAccountService,
@@ -123,5 +130,10 @@ export function registerLazySetupIpcHandlers(
   registerLazyIpcHandleGroup(DASHBOARD_POPOUT_IPC_CHANNELS, async (ipc) => {
     const { registerDashboardPopoutHandlers } = await import('../dashboard/dashboard-popout')
     registerDashboardPopoutHandlers(store, keybindings, ipc)
+  })
+  registerLazyIpcHandleGroup(LIVE_VOICE_FLOAT_IPC_CHANNELS, async (ipc) => {
+    const { registerLiveVoiceFloatHandlers } =
+      await import('../../window/live-voice-float/live-voice-float-ipc')
+    registerLiveVoiceFloatHandlers(ipc)
   })
 }

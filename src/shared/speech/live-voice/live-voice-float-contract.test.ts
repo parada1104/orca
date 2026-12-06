@@ -1,0 +1,46 @@
+import { describe, expect, it } from 'vitest'
+import { admitLiveVoiceFloatState, isLiveVoiceFloatCommand } from './live-voice-float-contract'
+
+const live = {
+  owner: { sessionId: 's-irma', label: 'Irma' },
+  phase: 'listening',
+  muted: false,
+  startedAt: 1_700_000_000_000,
+  micLevel: 0.4,
+  showFloat: true
+}
+
+describe('live voice float contract', () => {
+  it('admits a well-formed state and clamps the level', () => {
+    expect(admitLiveVoiceFloatState(live)).toEqual(live)
+    expect(admitLiveVoiceFloatState({ ...live, micLevel: 3 })?.micLevel).toBe(1)
+    expect(
+      admitLiveVoiceFloatState({ ...live, owner: null, phase: 'off', startedAt: 0 })?.owner
+    ).toBeNull()
+  })
+
+  it('rejects anything a renderer could forge or garble', () => {
+    for (const bad of [
+      null,
+      'state',
+      { ...live, phase: 'shouting' },
+      { ...live, muted: 'no' },
+      { ...live, owner: { sessionId: 7, label: 'Irma' } },
+      { ...live, owner: { sessionId: 's', label: 'x'.repeat(500) } },
+      { ...live, startedAt: Number.NaN },
+      { ...live, micLevel: Number.NaN },
+      { ...live, showFloat: undefined }
+    ]) {
+      expect(admitLiveVoiceFloatState(bad)).toBeNull()
+    }
+  })
+
+  it('knows exactly the floating window commands', () => {
+    for (const command of ['stop', 'toggleMute', 'interrupt', 'focusOwner']) {
+      expect(isLiveVoiceFloatCommand(command)).toBe(true)
+    }
+    for (const command of ['start', 'delete', '', null, { command: 'stop' }]) {
+      expect(isLiveVoiceFloatCommand(command)).toBe(false)
+    }
+  })
+})
