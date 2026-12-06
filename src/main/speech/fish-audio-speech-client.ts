@@ -13,7 +13,7 @@ import {
 import { sanitizeOpenAiTranscriptionErrorMessage } from './openai-transcription-client'
 
 const SPEECH_TIMEOUT_MS = 30_000
-// 429 only: one try plus three waits of 1s, 2s, 4s (or Retry-After, capped) keeps a reply under ~20s.
+// 429 only: at most three waits of 1s, 2s, 4s (or Retry-After, capped at 8s) between four tries.
 const MAX_ATTEMPTS = 4
 const BASE_BACKOFF_MS = 1000
 const MAX_BACKOFF_MS = 8000
@@ -78,6 +78,7 @@ export async function synthesizeFishAudioSpeech(
       signal: AbortSignal.timeout(SPEECH_TIMEOUT_MS)
     })
     if (response.status === 429) {
+      await response.body?.cancel().catch(() => undefined)
       if (attempt + 1 >= MAX_ATTEMPTS) {
         throw new Error('Fish Audio speech is rate limited; try again shortly')
       }

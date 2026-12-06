@@ -81,6 +81,18 @@ describe('synthesizeSpeech', () => {
     )
   })
 
+  it('still plays media a server labels as application/ogg', async () => {
+    vi.stubGlobal(
+      'fetch',
+      async () =>
+        new Response(new Blob([Uint8Array.from([0x4f, 0x67, 0x67, 0x53])]), {
+          headers: { 'content-type': 'application/ogg' }
+        })
+    )
+
+    expect((await synthesizeSpeech(provider, 'Hola.')).mimeType).toBe('application/ogg')
+  })
+
   it('refuses text with nothing speakable instead of calling the provider', async () => {
     const calls = await capture()
 

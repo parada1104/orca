@@ -46,7 +46,12 @@ async function readErrorBody(response: Response, apiKey: string): Promise<string
 export function audioMimeType(header: string | null, bytes: Uint8Array): string | null {
   const declared = header?.split(';')[0]?.trim().toLowerCase()
   if (declared && declared !== 'application/octet-stream' && declared !== 'binary/octet-stream') {
-    return declared.startsWith('audio/') ? declared : null
+    // Media containers some servers label as video/* or application/ogg still play; an error page does not.
+    const media =
+      declared.startsWith('audio/') ||
+      declared.startsWith('video/') ||
+      declared === 'application/ogg'
+    return media ? declared : null
   }
   if (bytes[0] === 0x52 && bytes[1] === 0x49 && bytes[2] === 0x46 && bytes[3] === 0x46) {
     return 'audio/wav'
