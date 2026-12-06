@@ -22,7 +22,7 @@ function controls(enabled: boolean): () => React.JSX.Element {
         onHoldStart={() => {}}
         onHoldEnd={() => {}}
       />
-      {enabled ? <NativeChatLiveVoiceButton disabled={false} /> : null}
+      {enabled ? <NativeChatLiveVoiceButton disabled={false} sessionId="fixture" /> : null}
       {enabled ? <NativeChatReadAloudButton /> : null}
     </Row>
   )

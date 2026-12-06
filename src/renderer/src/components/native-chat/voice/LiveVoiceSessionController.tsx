@@ -45,7 +45,7 @@ import { installLiveVoiceInterval } from './live-voice-interval'
 import { installLiveVoiceFloatBridge } from './live-voice-float-bridge'
 import { createLiveVoiceTurns } from './live-voice-turns'
 import { escStopsLiveVoice } from './live-voice-esc-scope'
-import { liveVoiceOwnerTabOpen } from './live-voice-owner-tab'
+import { followLiveVoiceOwnerTab } from './live-voice-owner-tab'
 import { liveVoiceAckPhrases } from './live-voice-ack-phrases'
 import { liveVoiceLatency } from './live-voice-latency-ledger'
 import { setSpokenReplyVolume, speakReply, stopSpeaking, useSpokenReplyStore } from './spoken-reply'
@@ -141,20 +141,8 @@ export function LiveVoiceSessionController(): React.JSX.Element | null {
     // The store keeps the same owner object until another conversation takes the session.
   }, [owner])
 
-  // Closing the owner's tab removes every place to stop or hear the session, so it ends with it.
-  useEffect(() => {
-    if (!owner) {
-      return
-    }
-    return useAppStore.subscribe((state, previous) => {
-      if (
-        state.unifiedTabsByWorktree !== previous.unifiedTabsByWorktree &&
-        !liveVoiceOwnerTabOpen(state.unifiedTabsByWorktree, owner)
-      ) {
-        liveVoiceSessionCommands.stop()
-      }
-    })
-  }, [owner])
+  // A replaced chat is followed in its own tab; a closed one ends the session, never moving it to another bot.
+  useEffect(() => (owner ? followLiveVoiceOwnerTab(owner) : undefined), [owner])
 
   // Capture runs only while the conversation waits for the user, so the mic never hears the reply.
   useEffect(() => {

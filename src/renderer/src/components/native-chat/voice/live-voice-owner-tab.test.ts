@@ -1,17 +1,29 @@
 import { describe, expect, it } from 'vitest'
-import { liveVoiceOwnerTabOpen } from './live-voice-owner-tab'
+import { liveVoiceOwnerTabChange } from './live-voice-owner-tab'
 
-const owner = { worktreeId: 'wt-irma', tabId: 'tab-irma' }
+const owner = { worktreeId: 'wt-irma', tabId: 'tab-irma', sessionId: 's-irma' }
+const irmaTab = (entityId: string) => ({ id: 'tab-irma', contentType: 'agent-session', entityId })
 
 describe('live voice owner tab', () => {
-  it('stays open while the owner tab is in its workspace', () => {
-    expect(liveVoiceOwnerTabOpen({ 'wt-irma': [{ id: 'other' }, { id: 'tab-irma' }] }, owner)).toBe(
-      true
-    )
+  it('stays with the owner while its tab holds its session', () => {
+    expect(
+      liveVoiceOwnerTabChange({ 'wt-irma': [{ id: 'other' }, irmaTab('s-irma')] }, owner)
+    ).toEqual({ kind: 'same' })
   })
 
-  it('reports the session orphaned once the owner tab or its workspace is gone', () => {
-    expect(liveVoiceOwnerTabOpen({ 'wt-irma': [{ id: 'other' }] }, owner)).toBe(false)
-    expect(liveVoiceOwnerTabOpen({ 'wt-cody': [{ id: 'tab-irma' }] }, owner)).toBe(false)
+  it('follows the tab to the session that replaced it in the same workspace', () => {
+    expect(liveVoiceOwnerTabChange({ 'wt-irma': [irmaTab('s-irma-2')] }, owner)).toEqual({
+      kind: 'replaced',
+      sessionId: 's-irma-2'
+    })
+  })
+
+  it('reports the chat closed once its tab or workspace is gone, even if another bot holds the id', () => {
+    expect(liveVoiceOwnerTabChange({ 'wt-irma': [{ id: 'other' }] }, owner)).toEqual({
+      kind: 'closed'
+    })
+    expect(liveVoiceOwnerTabChange({ 'wt-cody': [irmaTab('s-irma')] }, owner)).toEqual({
+      kind: 'closed'
+    })
   })
 })

@@ -116,6 +116,7 @@ function permissionFixture({
         className="native-chat-appearance rounded-xl border border-chat-composer-border bg-chat-composer-surface p-1.5"
       >
         <NativeChatComposerActions
+          draftScopeKey={null}
           attachDisabled={false}
           dictationDisabled
           sendDisabled={false}

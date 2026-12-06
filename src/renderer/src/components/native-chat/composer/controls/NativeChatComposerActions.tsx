@@ -25,6 +25,7 @@ import { NativeChatComposerPrimaryButton } from './NativeChatComposerPrimaryButt
 import { NativeChatAttachButton } from './NativeChatAttachButton'
 import { NativeChatDictationButton } from './NativeChatDictationButton'
 import { NativeChatLiveVoiceButton } from './NativeChatLiveVoiceButton'
+import { structuredAgentSessionIdOfDraftScope } from '../../drafts/native-chat-draft-scope'
 import { NativeChatReadAloudButton } from './NativeChatReadAloudButton'
 import { composerVoiceControls } from '../../../../../../shared/speech/live-voice/composer-voice-controls'
 import { useAppStore } from '@/store/index'
@@ -34,6 +35,8 @@ import type { NativeChatOptionPickerRequest } from '../../session/options/contro
 import type { NativeChatSteerChordPreview } from '../../../../../../shared/native-chat/input/composer/use-native-chat-steer-chord-preview'
 
 export type NativeChatComposerActionsProps = {
+  /** The chat this composer shows now; the instance is reused when its slot shows another chat. */
+  draftScopeKey: string | null
   editSession?: { cancel: () => void; saveBlockedReason?: string }
   attachDisabled: boolean
   dictationDisabled: boolean
@@ -83,6 +86,7 @@ export type NativeChatComposerActionsProps = {
 
 // Memoized: typing re-renders the composer per keystroke, and these controls rarely change with it.
 export const NativeChatComposerActions = memo(function NativeChatComposerActions({
+  draftScopeKey,
   editSession,
   attachDisabled,
   dictationDisabled,
@@ -310,7 +314,16 @@ export const NativeChatComposerActions = memo(function NativeChatComposerActions
           {
             id: 'live-voice',
             priority: 2,
-            content: <NativeChatLiveVoiceButton disabled={dictationDisabled} />
+            content: (
+              <NativeChatLiveVoiceButton
+                disabled={dictationDisabled}
+                sessionId={
+                  draftScopeKey === null
+                    ? null
+                    : structuredAgentSessionIdOfDraftScope(draftScopeKey)
+                }
+              />
+            )
           }
         ]
       : []),
