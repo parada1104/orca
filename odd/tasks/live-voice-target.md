@@ -14,7 +14,7 @@ Encargo 10 on `fix/live-voice-target` (from dev `209fcf6c711`). Local commits on
 
 - T1 (S1) inline: the live voice button gets its chat as a prop; a replaced chat is followed, a closed one ends with a notice. Commit `ae6c6d6915b`.
 - T2 (S2-S4) worker: one source of truth for the live state and counter shared by the float, the chat live bar and the dictation pill. Commit `cf1f9a66711`.
-- T3 (S5) worker: controller-level tests for every `sending` path, and a fix for any path that leaves the phase stuck. Commit: pending.
+- T3 (S5) worker: controller-level tests for every `sending` path, and a fix for any path that leaves the phase stuck. Commit `4693b893de0`.
 
 ## Log
 
@@ -36,3 +36,8 @@ Encargo 10 on `fix/live-voice-target` (from dev `209fcf6c711`). Local commits on
 - L6. User: «Cierra R3-002 ahora: agrega las pruebas del controlador para los caminos de «enviando» (cierre de turno, limpieza al silenciar, vuelta desde frase vacía o no enviada) y arregla si alguna deja el estado atascado. Commit local, actualiza el informe 10 y vuelve a cerrar con LISTO VIVO-BOT.»
 - L7. Native review R3-002 (approved review, advisory): the capture-effect cleanup's early return on `sending`, the `turn-closed` dispatches (meter end-of-turn and muted cleanup) and the `sending` → `turn-empty` recovery when `dictationEnded` is not `sent` have no controller-level test, so a stuck `sending` phase is not ruled out.
 - L8. T3 decision (parent): if a test proves a stuck path, the fix is a recovery owned by the live session. While the phase is `sending` and no dictation run is in progress (dictation state `idle` or `error`) for longer than a short grace, dispatch `turn-empty`. Late finals still reach the draft through `keepUnsent`. No timeout may cut a transcription that is still running.
+- L9. T3 evidence:
+  - The controller tests left three stuck paths: dictation ending in `error`, already idle, or never started.
+  - Fix: `use-live-voice-sending-watch.ts` (2 s grace, only while no dictation run is in progress).
+  - Recovering from `error` exposed a second bug: the capture effect waited for `idle`, so the mic never reopened. It now uses `canStartDictation`.
+  - The parent found that the recovery dropped the words the dead run had already heard (RED: draft empty). Fix: `turns.keepOpenTurn()` moves them to the owner's draft before `turn-empty`.
