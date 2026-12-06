@@ -3,21 +3,24 @@ import { useEffect, useRef, useState } from 'react'
 import { Loader2, Lock, Play, RefreshCw } from 'lucide-react'
 import { toast } from 'sonner'
 import { Button } from '../../ui/button'
-import {
-  Dialog,
-  DialogContent,
-  DialogDescription,
-  DialogFooter,
-  DialogHeader,
-  DialogTitle
-} from '../../ui/dialog'
+import { Dialog, DialogContent, DialogFooter } from '../../ui/dialog'
 import { Input } from '../../ui/input'
 import { Label } from '../../ui/label'
 import { EditableCombobox } from '../../ui/editable-combobox'
+import {
+  FishAudioKeyNote,
+  ProviderDialogHeading,
+  SpokenRepliesServiceToggle
+} from './SpokenRepliesServiceParts'
 import { useTranslate } from '@/i18n/use-translate'
 import { readIpcErrorMessage } from '@/runtime/errors/ipc-error'
 import type { OpenAiCompatibleSpeechProviderSummary } from '../../../../../shared/speech/speech-types'
 import { isSameOpenAiCompatibleEndpoint } from '../../../../../shared/speech/openai-compatible-endpoint'
+import {
+  FISH_AUDIO_BASE_URL,
+  FISH_AUDIO_DEFAULT_MODEL,
+  FISH_AUDIO_DEFAULT_VOICE
+} from '../../../../../shared/speech/fish-audio'
 import { playSample } from './voice-sample-playback'
 
 type CatalogQuery = { baseUrl: string; apiKey: string; model: string }
@@ -54,6 +57,25 @@ export function OpenAiCompatibleProviderDialog({
   const previewAudio = useRef<HTMLAudioElement | null>(null)
   // Spoken replies read and write their own sealed record; everything else is the transcription one.
   const spokenReplies = variant === 'spoken-replies'
+  // Fish Audio is spoken replies only, with a fixed endpoint and a key the CLI saves.
+  const [vendor, setVendor] = useState<'fish-audio' | undefined>()
+  const fish = spokenReplies && vendor === 'fish-audio'
+
+  const chooseVendor = (next: string): void => {
+    const nextVendor = next === 'fish-audio' ? 'fish-audio' : undefined
+    if (!next || nextVendor === vendor) {
+      return
+    }
+    setVendor(nextVendor)
+    setModels([])
+    setVoices([])
+    setCatalogError(null)
+    setModelsQuery(null)
+    setVoicesQuery(null)
+    setBaseUrl(nextVendor ? FISH_AUDIO_BASE_URL : '')
+    setModel(nextVendor ? FISH_AUDIO_DEFAULT_MODEL : '')
+    setVoice(nextVendor ? FISH_AUDIO_DEFAULT_VOICE : '')
+  }
 
   useEffect(() => {
     if (modelsQuery === null) {
@@ -129,6 +151,7 @@ export function OpenAiCompatibleProviderDialog({
           variant,
           model,
           voice,
+          vendor,
           text: t(
             'components.settings.voice.openAiCompatible.voiceSample',
             'Hi, this is how this voice sounds.'
@@ -174,12 +197,15 @@ export function OpenAiCompatibleProviderDialog({
         if (cancelled) {
           return
         }
+        setVendor(summary?.vendor)
         setBaseUrl(summary?.baseUrl ?? '')
         setModel(summary?.model ?? '')
         setVoice(summary?.voice ?? '')
         setSaved(summary)
         setModelsQuery(
-          summary?.baseUrl ? { baseUrl: summary.baseUrl, apiKey: '', model: summary.model } : null
+          summary?.baseUrl && !summary.vendor
+            ? { baseUrl: summary.baseUrl, apiKey: '', model: summary.model }
+            : null
         )
       })
       .catch(() => {})
@@ -189,9 +215,10 @@ export function OpenAiCompatibleProviderDialog({
   }, [open, spokenReplies])
 
   const [attempted, setAttempted] = useSubmitAttempt(open)
-  const urlError = useFieldError(attempted && !baseUrl.trim())
-  const modelError = useFieldError(attempted && !model.trim())
-  const canSave = !pending && baseUrl.trim() !== '' && model.trim() !== ''
+  const urlError = useFieldError(attempted && !fish && !baseUrl.trim())
+  const modelError = useFieldError(attempted && !fish && !model.trim())
+  const canSave = !pending && (fish || (baseUrl.trim() !== '' && model.trim() !== ''))
+  const fishKeySaved = fish && saved?.vendor === 'fish-audio' && saved.hasApiKey
   const keepsSavedKey =
     saved?.hasApiKey === true && isSameOpenAiCompatibleEndpoint(saved.baseUrl, baseUrl)
 
@@ -203,7 +230,9 @@ export function OpenAiCompatibleProviderDialog({
     }
     setPending(true)
     try {
-      const provider = { baseUrl, model, apiKey, voice }
+      const provider = fish
+        ? { baseUrl, model, apiKey: '', voice, vendor: 'fish-audio' as const }
+        : { baseUrl, model, apiKey, voice }
       await (spokenReplies
         ? window.api.speech.saveOpenAiCompatibleTtsProvider(provider)
         : window.api.speech.saveOpenAiCompatibleProvider(provider))
@@ -224,19 +253,12 @@ export function OpenAiCompatibleProviderDialog({
   return (
     <Dialog open={open} onOpenChange={onOpenChange}>
       <DialogContent>
-        <DialogHeader>
-          <DialogTitle>
-            {t('components.settings.voice.openAiCompatible.title', 'OpenAI-compatible provider')}
-          </DialogTitle>
-          <DialogDescription>
-            {t(
-              'components.settings.voice.openAiCompatible.description',
-              'Audio goes here only when you select the OpenAI-compatible model. Supports Groq, Mistral, OpenAI and local servers.'
-            )}
-          </DialogDescription>
-        </DialogHeader>
+        <ProviderDialogHeading fish={fish} />
         <form className="space-y-3" onSubmit={(event) => void save(event)}>
-          <div className="space-y-2">
+          {spokenReplies ? (
+            <SpokenRepliesServiceToggle fish={fish} disabled={pending} onChange={chooseVendor} />
+          ) : null}
+          <div className={fish ? 'hidden' : 'space-y-2'}>
             <Label htmlFor="openai-compatible-base-url">
               {t('components.settings.voice.openAiCompatible.baseUrl', 'Base URL')}
             </Label>
@@ -263,6 +285,7 @@ export function OpenAiCompatibleProviderDialog({
                 type="button"
                 variant="ghost"
                 size="xs"
+                className={fish ? 'hidden' : undefined}
                 disabled={pending || catalogLoading || baseUrl.trim() === ''}
                 onClick={() => setModelsQuery({ baseUrl, apiKey, model })}
               >
@@ -279,10 +302,14 @@ export function OpenAiCompatibleProviderDialog({
               value={model}
               // The list is withheld while it reloads, so a pick never races a late response.
               options={catalogLoading ? [] : models}
-              placeholder={t(
-                'components.settings.voice.openAiCompatible.modelPlaceholder',
-                'whisper-large-v3-turbo'
-              )}
+              placeholder={
+                fish
+                  ? FISH_AUDIO_DEFAULT_MODEL
+                  : t(
+                      'components.settings.voice.openAiCompatible.modelPlaceholder',
+                      'whisper-large-v3-turbo'
+                    )
+              }
               disabled={pending}
               showAllLabel={t(
                 'components.settings.voice.openAiCompatible.chooseModel',
@@ -301,7 +328,8 @@ export function OpenAiCompatibleProviderDialog({
               </p>
             ) : null}
           </div>
-          <div className="space-y-2">
+          {fish ? <FishAudioKeyNote saved={fishKeySaved} /> : null}
+          <div className={fish ? 'hidden' : 'space-y-2'}>
             <Label htmlFor="openai-compatible-api-key">
               {t('components.settings.voice.openAiCompatible.apiKey', 'API Key')}
             </Label>
@@ -332,10 +360,14 @@ export function OpenAiCompatibleProviderDialog({
                     id="openai-compatible-voice"
                     value={voice}
                     options={catalogLoading ? [] : voices}
-                    placeholder={t(
-                      'components.settings.voice.openAiCompatible.voicePlaceholder',
-                      'Provider default'
-                    )}
+                    placeholder={
+                      fish
+                        ? FISH_AUDIO_DEFAULT_VOICE
+                        : t(
+                            'components.settings.voice.openAiCompatible.voicePlaceholder',
+                            'Provider default'
+                          )
+                    }
                     disabled={pending}
                     showAllLabel={t(
                       'components.settings.voice.openAiCompatible.chooseVoice',
@@ -350,7 +382,11 @@ export function OpenAiCompatibleProviderDialog({
                   size="icon"
                   aria-label={t('components.settings.voice.openAiCompatible.listen', 'Listen')}
                   title={t('components.settings.voice.openAiCompatible.listen', 'Listen')}
-                  disabled={pending || previewing || baseUrl.trim() === '' || model.trim() === ''}
+                  disabled={
+                    pending ||
+                    previewing ||
+                    (!fish && (baseUrl.trim() === '' || model.trim() === ''))
+                  }
                   onClick={() => void previewVoice()}
                 >
                   {previewing ? (

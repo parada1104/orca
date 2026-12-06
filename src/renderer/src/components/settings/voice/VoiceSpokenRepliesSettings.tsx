@@ -50,14 +50,20 @@ export function VoiceSpokenRepliesSettings(): React.JSX.Element {
       title={t('components.settings.voice.spokenReplies.title', 'Spoken replies provider')}
       description={t(
         'components.settings.voice.spokenReplies.description',
-        'Speaks replies through an OpenAI-compatible speech endpoint, saved apart from the speech-to-text provider.'
+        'Speaks replies through an OpenAI-compatible speech endpoint or Fish Audio, saved apart from the speech-to-text provider.'
       )}
     >
       <SettingsRow
         label={t('components.settings.voice.spokenReplies.provider', 'Provider')}
         description={
           provider
-            ? [provider.baseUrl, provider.model, provider.voice].filter(Boolean).join(' · ')
+            ? [
+                provider.vendor === 'fish-audio' ? 'Fish Audio' : provider.baseUrl,
+                provider.model,
+                provider.voice
+              ]
+                .filter(Boolean)
+                .join(' · ')
             : t(
                 'components.settings.voice.spokenReplies.missing',
                 'No spoken-replies provider saved yet.'

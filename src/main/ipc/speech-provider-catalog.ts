@@ -12,6 +12,8 @@ import {
   listOpenAiCompatibleVoices
 } from '../speech/openai-compatible-catalog'
 import { synthesizeSpeech } from '../speech/openai-speech-client'
+import { synthesizeFishAudioSpeech } from '../speech/fish-audio-speech-client'
+import { readFishAudioApiKey } from '../speech/fish-audio-api-key-store'
 
 // A sample is one short sentence; anything longer is not a preview.
 const MAX_PREVIEW_CHARS = 200
@@ -51,13 +53,24 @@ export function registerSpeechProviderCatalogHandlers(ipc: IpcHandleRegistrar): 
   ipc.handle(
     'speech:previewOpenAiCompatibleVoice',
     async (_event, input: OpenAiCompatibleVoicePreviewRequest): Promise<SpeechAudio> => {
+      const sample = text(input?.text).slice(0, MAX_PREVIEW_CHARS)
+      if (input?.vendor === 'fish-audio') {
+        return synthesizeFishAudioSpeech(
+          {
+            apiKey: await readFishAudioApiKey(),
+            model: text(input.model),
+            voice: text(input.voice)
+          },
+          sample
+        )
+      }
       const model = text(input?.model).trim()
       if (!model) {
         throw new Error('Enter the model name the provider expects')
       }
       return synthesizeSpeech(
         { ...(await catalogProvider(input)), model, voice: text(input?.voice).trim() },
-        text(input?.text).slice(0, MAX_PREVIEW_CHARS)
+        sample
       )
     }
   )

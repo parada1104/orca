@@ -62,6 +62,8 @@ export type OpenAiCompatibleSpeechProvider = {
   apiKey: string
   /** Voice for spoken replies; empty when the provider has no speech endpoint or picks its own. */
   voice?: string
+  /** Spoken replies only: Fish Audio speaks through its own API, with the key `orca speech fish-key set` saved. */
+  vendor?: 'fish-audio'
 }
 
 export type OpenAiCompatibleSpeechProviderSummary = Omit<
@@ -77,6 +79,7 @@ export type OpenAiCompatibleCatalogRequest = {
   apiKey: string
   variant: 'speech-to-text' | 'spoken-replies'
   model?: string
+  vendor?: 'fish-audio'
 }
 
 /** One sample sentence in the chosen voice, through the dialog's endpoint and the key saved for it. */

@@ -9,6 +9,8 @@ import {
   summarizeOpenAiCompatibleTtsProvider
 } from '../speech/openai-compatible-tts-provider-store'
 import { synthesizeSpeech } from '../speech/openai-speech-client'
+import { synthesizeFishAudioSpeech } from '../speech/fish-audio-speech-client'
+import { readFishAudioApiKey } from '../speech/fish-audio-api-key-store'
 import { registerSpeechProviderCatalogHandlers } from './speech-provider-catalog'
 
 /**
@@ -22,6 +24,12 @@ export function registerSpeechSynthesisHandler(ipc: IpcHandleRegistrar): void {
       (await readOpenAiCompatibleTtsProvider()) ?? (await readOpenAiCompatibleSpeechProvider())
     if (!provider) {
       throw new Error('Add an OpenAI-compatible speech provider in Settings → Voice first')
+    }
+    if (provider.vendor === 'fish-audio') {
+      return synthesizeFishAudioSpeech(
+        { apiKey: await readFishAudioApiKey(), model: provider.model, voice: provider.voice ?? '' },
+        text
+      )
     }
     return synthesizeSpeech(
       {
