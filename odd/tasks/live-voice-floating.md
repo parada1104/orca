@@ -26,11 +26,17 @@ Builds on `odd/tasks/live-session-by-bot.md` (delivery 1, `live-voice-session-ap
 - Tc S2,S6 shared IPC contract `src/shared/speech/live-voice/live-voice-float-contract.ts` (+ test 3/3: state validation, commands) and preload `window.api.liveVoiceFloat` (`src/preload/api/live-voice/*`, wired in `api-types.ts`/`index.ts`) · inline · done
 - T1 S1,S2,S3,S4,S5,S6 worker A: main-process relay (cache + replay state, open/close float by owner+showFloat, main-window throttling lease and `prevent-app-suspension` hold while a session runs, commands from the float only, focusOwner reveals the main window), float BrowserWindow (always on top, all Spaces, movable, remembers position, no mic), float renderer entry and surface · pending
 - T2 S3,S4,S6 worker B: main-window renderer side (publish state, apply commands incl. focusOwner tab activation), meter while hidden during a session, non-pausing session timers, AudioContext resume on statechange, Settings → Voice «show floating window» (default on) · pending
-- T4 S6 checks · pending
-- T5 S7 E2E (ask before audio) · pending
-- T6 S8 report · pending
+- T4 S6 checks + commits: gate 48/48 and 113 tests before the last two commits; `c05d90c09d1`, `6d3af683cf1`, `a6bc9153969`, `a40d3f3b147` · done
+- T5 S7 E2E · done: visible launch minimized through IPC (AXMinimized true) — float with waves and duration, mute and stop from it, phrase closed, sent and answered; second pass with `document.hidden` forced because this Electron build never reports `visibleState` hidden on minimize. Evidence `.git/encargos/07-e2e/`
+- T6 S8 report `07-informe.md` · written; E2E section pending the audio run
 
 ## Log
 
 - L1 (user, verbatim): «Robert autorizó commits locales (sin push ni PR). Lee y ejecuta /Users/robert/proyectos/orca-voice/.git/encargos/07-ui-flotante.md: primero commit de la entrega 1 y revisión nativa, luego la UI flotante. Termina con LISTO 07.»
 - L2: native review advisories: R4 fixed; R3-mute-turn-sent and R3-controller-untested kept with reasons in 06-informe.md.
+- L3: native review of delivery 2 approved (`review-d704cdfa076cc6eb`, escalated item 2, 3 lenses, 0.62 USD); advisories: float closed by user or crash kept `floatOpen` true (fixed in `a6bc9153969`, RED test first), unhandled open rejection (fixed), full preload in the float (kept, same as the dashboard popout), IPC-teardown test gap (kept: wiring).
+- L4: independent verify: S1-S6 met, no blockers, 6 mutations all caught. A3 (controller not pinned to the new interval) accepted.
+- L5: gate found and fixed: type assertion in the contract guard, workspace-walk ratchet and React Compiler bailouts in delivery 1 code, unlocalized float strings, an unused catalog key, and the recurring-timer baseline row for the session interval (documented exception).
+- L6 (user): «Espera, te aviso» before the audio E2E; nothing audio-related was run.
+- L7 (user): visible launch + minimize authorized for the E2E.
+- L8: E2E run B (minimized, AXMinimized true): float `Irma · Listening · 00:05` with waves, spoken `Déjame revisar.` then the final reply, message reached Irma, mute and stop from the float worked. Run C (document.hidden forced): float ticked 00:00→00:02, message reached Irma, progress note `Lo estoy mirando.`, stop from the float. macOS/Electron here never reports hidden while minimized. Volume restored to output 100 / input 17; dev and proxy closed.
