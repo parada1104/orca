@@ -138,4 +138,20 @@ describe('live voice turns', () => {
     expect(await end()).toBe('sent')
     expect(sent).toEqual([{ owner: cody, text: 'for Cody' }])
   })
+
+  it('keeps the words of a turn that will never be handed over in the owner draft, and its late finals too', () => {
+    const { turns, sinks, sent, kept } = harness()
+    turns.begin(irma)
+    turns.openTurn()
+    sinks[0].began()
+    sinks[0].insert('hola Irma')
+    turns.keepOpenTurn()
+    sinks[0].insert('tarde')
+    expect(kept).toEqual([
+      { owner: irma, text: 'hola Irma' },
+      { owner: irma, text: 'tarde' }
+    ])
+    expect(sent).toEqual([])
+    expect(turns.hasOpenTurn()).toBe(false)
+  })
 })

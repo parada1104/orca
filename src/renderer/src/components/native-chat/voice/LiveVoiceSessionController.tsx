@@ -3,6 +3,7 @@ import { toast } from 'sonner'
 import { useAppStore } from '@/store/index'
 import { translate } from '@/i18n/i18n'
 import { dispatchDictationControl } from '@/components/dictation/dictation-control-events'
+import { canStartDictation } from '@/components/dictation/dictation-session-machine'
 import { useAudioCapture } from '@/components/dictation/use-audio-capture'
 import {
   setDictationMeterPublishWhileHidden,
@@ -42,6 +43,7 @@ import { installLiveVoiceInterval } from './live-voice-interval'
 import { installLiveVoiceFloatBridge } from './live-voice-float-bridge'
 import { createLiveVoiceTurns } from './live-voice-turns'
 import { useLiveVoiceEscStop } from './use-live-voice-esc-stop'
+import { useLiveVoiceSendingWatch } from './use-live-voice-sending-watch'
 import { followLiveVoiceOwnerTab } from './live-voice-owner-tab'
 import { liveVoiceAckPhrases } from './live-voice-ack-phrases'
 import { liveVoiceLatency } from './live-voice-latency-ledger'
@@ -162,8 +164,8 @@ export function LiveVoiceSessionController(): React.JSX.Element | null {
     if (!listening || ownerKey === null) {
       return
     }
-    // A capture still winding down cannot restart; the idle handler starts this one.
-    if (useAppStore.getState().dictationState === 'idle') {
+    // A capture still winding down cannot restart; the idle handler starts this one. A failed one is replaced.
+    if (canStartDictation(useAppStore.getState().dictationState)) {
       listenNow()
     } else {
       listenWhenIdleRef.current = true
@@ -422,6 +424,7 @@ export function LiveVoiceSessionController(): React.JSX.Element | null {
   ])
 
   useLiveVoiceEscStop(owner, phase)
+  useLiveVoiceSendingWatch(phase, turns.keepOpenTurn)
 
   return owner ? (
     <LiveVoiceOwnerReply key={owner.sessionId} owner={owner} onWorking={setLiveVoiceWorking} />

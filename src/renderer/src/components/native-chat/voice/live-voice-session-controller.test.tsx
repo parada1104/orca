@@ -1,0 +1,247 @@
+// @vitest-environment happy-dom
+import { act, cleanup, render } from '@testing-library/react'
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
+import { useAppStore } from '@/store/index'
+import type { DictationSink } from '@/components/dictation/dictation-insertion-target'
+import {
+  publishDictationMeter,
+  resetDictationMeter
+} from '@/components/dictation/dictation-meter-store'
+import { dispatchDictationControl } from '@/components/dictation/dictation-control-events'
+import { sendMessageToAgent } from '@/lib/agent-session/messaging/agent-message-send'
+import type { DictationState } from '../../../../../shared/speech/speech-types'
+import { readNativeChatComposerDraft } from '../drafts/native-chat-composer-draft-store'
+import { structuredAgentSessionDraftScopeKey } from '../drafts/native-chat-draft-scope'
+import { useChatVoiceStore } from './chat-voice-store'
+import { LiveVoiceSessionController } from './LiveVoiceSessionController'
+import type * as SpokenReply from './spoken-reply'
+
+vi.mock('@/lib/agent-session/messaging/agent-message-send', () => ({
+  sendMessageToAgent: vi.fn()
+}))
+vi.mock('@/components/dictation/use-audio-capture', () => {
+  const capture = { start: vi.fn(), stop: vi.fn() }
+  return { useAudioCapture: () => capture }
+})
+vi.mock('@/components/dictation/dictation-control-events', () => ({
+  dispatchDictationControl: vi.fn()
+}))
+vi.mock('./LiveVoiceOwnerReply', () => ({ LiveVoiceOwnerReply: () => null }))
+vi.mock('./spoken-reply', async (importOriginal) => ({
+  ...(await importOriginal<typeof SpokenReply>()),
+  speakReply: vi.fn(),
+  stopSpeaking: vi.fn(),
+  setSpokenReplyVolume: vi.fn()
+}))
+vi.mock('sonner', () => ({ toast: { message: vi.fn() } }))
+
+const owner = { worktreeId: 'wt', tabId: 'tab', sessionId: 's-irma', label: 'Irma' }
+const END_OF_TURN_MS = 800
+const RECOVERY_WAIT_MS = 3000
+
+const commands = vi.mocked(dispatchDictationControl)
+const phase = () => useChatVoiceStore.getState().liveVoice.phase
+const sent = () => vi.mocked(sendMessageToAgent)
+const actions = () => commands.mock.calls.map(([action]) => action)
+const starts = () => actions().filter((action) => action === 'start').length
+const latestSink = (): DictationSink => {
+  const start = commands.mock.calls.findLast(([action]) => action === 'start')
+  if (!start?.[1]?.sink) {
+    throw new Error('no dictation run was started')
+  }
+  return start[1].sink
+}
+
+async function advance(ms: number): Promise<void> {
+  await act(async () => {
+    await vi.advanceTimersByTimeAsync(ms)
+  })
+}
+function dictation(state: DictationState): void {
+  act(() => useAppStore.setState({ dictationState: state }))
+}
+/** The dictation run of the open turn begins and the user says `words`. */
+function beginRun(words?: string): DictationSink {
+  const sink = latestSink()
+  sink.began?.()
+  dictation('listening')
+  if (words) {
+    sink.insert(words)
+  }
+  return sink
+}
+/** Speech long enough to be a message, then silence past the end-of-turn wait. */
+async function speakThenFallSilent(): Promise<void> {
+  await advance(300)
+  act(() => publishDictationMeter({ level: 0.5, isSpeaking: true, isClipping: false }))
+  await advance(END_OF_TURN_MS + 100)
+}
+
+describe('LiveVoiceSessionController: the sending phase', () => {
+  beforeEach(() => {
+    vi.useFakeTimers()
+    vi.clearAllMocks()
+    sent().mockResolvedValue({ status: 'sent' })
+    Object.assign(window, {
+      api: {
+        liveVoiceFloat: {
+          publishState: vi.fn().mockResolvedValue(undefined),
+          onCommand: vi.fn(() => () => undefined)
+        }
+      }
+    })
+    resetDictationMeter()
+    useAppStore.setState({ dictationState: 'idle' })
+    render(<LiveVoiceSessionController />)
+    act(() => useChatVoiceStore.getState().startLiveVoice(owner))
+  })
+
+  afterEach(() => {
+    act(() => useChatVoiceStore.getState().stopLiveVoice())
+    cleanup()
+    vi.useRealTimers()
+  })
+
+  it('opens the mic when the session starts', () => {
+    expect(phase()).toBe('listening')
+    expect(actions()).toEqual(['start'])
+  })
+
+  it('a closed spoken turn is sending, then thinking once its words are sent', async () => {
+    beginRun('hola irma')
+    await speakThenFallSilent()
+    expect(phase()).toBe('sending')
+    expect(actions()).toEqual(['start', 'stop'])
+
+    dictation('idle')
+    await advance(10)
+
+    expect(phase()).toBe('thinking')
+    expect(sent()).toHaveBeenCalledTimes(1)
+    expect(sent()).toHaveBeenCalledWith({
+      worktreeId: 'wt',
+      target: { kind: 'structured-session', sessionId: 's-irma' },
+      prompt: 'hola irma',
+      submit: true
+    })
+    expect(starts()).toBe(1)
+  })
+
+  it('muting with an open turn sends it: sending (muted), stop, then thinking still muted', async () => {
+    beginRun('hola irma')
+    act(() => useChatVoiceStore.getState().dispatchLiveVoice({ type: 'mute' }))
+    expect(phase()).toBe('sending')
+    expect(useChatVoiceStore.getState().liveVoice.muted).toBe(true)
+    expect(actions()).toEqual(['start', 'stop'])
+
+    dictation('idle')
+    await advance(10)
+
+    expect(phase()).toBe('thinking')
+    expect(useChatVoiceStore.getState().liveVoice.muted).toBe(true)
+    expect(sent()).toHaveBeenCalledTimes(1)
+    expect(starts()).toBe(1)
+  })
+
+  it('a closed turn with no words gives the mic back exactly once', async () => {
+    beginRun()
+    await speakThenFallSilent()
+    expect(phase()).toBe('sending')
+
+    dictation('idle')
+    await advance(10)
+
+    expect(phase()).toBe('listening')
+    expect(starts()).toBe(2)
+    expect(sent()).not.toHaveBeenCalled()
+  })
+
+  it('a closed turn that is not this session’s (never began) gives the mic back exactly once', async () => {
+    await speakThenFallSilent()
+    expect(phase()).toBe('sending')
+
+    dictation('listening')
+    dictation('idle')
+    await advance(10)
+
+    expect(phase()).toBe('listening')
+    expect(starts()).toBe(2)
+    expect(sent()).not.toHaveBeenCalled()
+  })
+
+  it('a blip of noise is cancelled and never reaches sending', async () => {
+    const phases: string[] = []
+    const off = useChatVoiceStore.subscribe((state) => phases.push(state.liveVoice.phase))
+    beginRun('ruido')
+    await advance(100)
+    act(() => publishDictationMeter({ level: 0.5, isSpeaking: true, isClipping: false }))
+    await advance(END_OF_TURN_MS + 100)
+    off()
+
+    expect(actions()).toEqual(['start', 'cancel'])
+    expect(phases).not.toContain('sending')
+    expect(phase()).toBe('listening')
+    expect(sent()).not.toHaveBeenCalled()
+  })
+
+  describe('a closed turn whose dictation never goes idle by itself', () => {
+    it('leaves sending when the dictation ends in error', async () => {
+      beginRun('hola irma')
+      await speakThenFallSilent()
+      expect(phase()).toBe('sending')
+
+      dictation('error')
+      await advance(RECOVERY_WAIT_MS)
+
+      expect(phase()).toBe('listening')
+      expect(starts()).toBe(2)
+      expect(sent()).not.toHaveBeenCalled()
+      // The words the dead run already heard are kept in the owner's draft, never dropped.
+      const scopeKey = structuredAgentSessionDraftScopeKey('s-irma')
+      expect(readNativeChatComposerDraft(scopeKey).text).toContain('hola irma')
+
+      // Late finals of the dead run still reach the owner's draft.
+      latestSink().insert('tarde')
+      beginRun()
+      expect(readNativeChatComposerDraft(scopeKey).text).toContain('tarde')
+    })
+
+    it('leaves sending when the dictation was already idle and never changes', async () => {
+      latestSink().began?.()
+      await speakThenFallSilent()
+      expect(phase()).toBe('sending')
+      expect(useAppStore.getState().dictationState).toBe('idle')
+
+      await advance(RECOVERY_WAIT_MS)
+
+      expect(phase()).toBe('listening')
+      expect(starts()).toBe(2)
+      expect(sent()).not.toHaveBeenCalled()
+    })
+
+    it('leaves sending when no dictation run was ever in progress', async () => {
+      await speakThenFallSilent()
+      expect(phase()).toBe('sending')
+
+      await advance(RECOVERY_WAIT_MS)
+
+      expect(phase()).toBe('listening')
+      expect(starts()).toBe(2)
+      expect(sent()).not.toHaveBeenCalled()
+    })
+
+    it('does not cut a transcription still in progress', async () => {
+      beginRun('hola irma')
+      await speakThenFallSilent()
+      dictation('stopping')
+
+      await advance(RECOVERY_WAIT_MS * 3)
+      expect(phase()).toBe('sending')
+
+      dictation('idle')
+      await advance(10)
+      expect(phase()).toBe('thinking')
+      expect(sent()).toHaveBeenCalledTimes(1)
+    })
+  })
+})

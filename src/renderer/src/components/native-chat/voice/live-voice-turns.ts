@@ -73,6 +73,15 @@ export function createLiveVoiceTurns(deps: LiveVoiceTurnsDeps) {
       }
     },
     hasOpenTurn: (): boolean => turn?.began === true,
+    /** A turn whose run will never hand it over closes here; its words go to the owner's draft. */
+    keepOpenTurn(): void {
+      const own = turn
+      turn = null
+      const text = own?.text.trim() ?? ''
+      if (owner && own && !own.discard && text !== '') {
+        deps.keepUnsent(owner, text)
+      }
+    },
     /** The dictation went idle: only a turn whose own run started can end here. */
     async dictationEnded(): Promise<LiveVoiceTurnEnd> {
       const own = turn
