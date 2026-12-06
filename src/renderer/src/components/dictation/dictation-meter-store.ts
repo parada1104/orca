@@ -9,6 +9,17 @@ import {
 
 const dictationMeterStore = createStore<DictationMeterState>(() => DEFAULT_DICTATION_METER)
 
+let publishWhileHidden = false
+
+/** A live voice session keeps its meter running with the window hidden. */
+export function setDictationMeterPublishWhileHidden(enabled: boolean): void {
+  publishWhileHidden = enabled
+}
+
+export function dictationMeterPublishesWhileHidden(): boolean {
+  return publishWhileHidden
+}
+
 export function publishDictationMeter(meter: DictationMeterState): void {
   if (!dictationMeterStatesEqual(dictationMeterStore.getState(), meter)) {
     dictationMeterStore.setState(meter, true)

@@ -25544,6 +25544,11 @@
         "ack8": "Checking now."
       }
     },
+    "live-voice-float": {
+      "openConversation": "Open {{name}}'s conversation",
+      "errorTitle": "Live voice hit an error.",
+      "errorDescription": "The floating window could not finish rendering. Retry to remount it."
+    },
     "tab": {
       "bar": {
         "SortableTabContextMenu": {
@@ -26206,6 +26211,8 @@
           "description": "Adds a hands-free conversation to the composer: it listens, sends when you stop talking, speaks the reply, then listens again.",
           "toggle": "Live voice mode",
           "toggleDescription": "Uses the dictation mic and the spoken replies provider. Leave it with its own button or with Esc.",
+          "float": "Show floating window",
+          "floatDescription": "A small always-on-top window with the mic waves, mute and stop while a live session runs.",
           "endOfTurn": "End of turn",
           "endOfTurnDescription": "Silence that sends your message.",
           "milliseconds": "{{value}} ms",

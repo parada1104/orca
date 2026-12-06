@@ -1,4 +1,5 @@
 import { useCallback, useRef } from 'react'
+import { dictationMeterPublishesWhileHidden } from './dictation-meter-store'
 import {
   DEFAULT_DICTATION_METER,
   analyzeDictationAudioLevel,
@@ -30,7 +31,7 @@ export function useAudioCaptureMeter(publishMeter?: DictationMeterPublisher) {
         performance.now(),
         analyzerRef.current
       )
-      if (document.hidden) {
+      if (document.hidden && !dictationMeterPublishesWhileHidden()) {
         return
       }
       const meter = toPublicDictationMeterState(analyzerRef.current)

@@ -186,6 +186,8 @@ export type VoiceSettings = {
   liveVoiceSensitivity?: number
   /** Calibrated sensitivity per microphone device id; it wins over liveVoiceSensitivity on that device. */
   liveVoiceSensitivityByDevice?: Record<string, number>
+  /** Shows the floating window while a live session runs. Absent = on. */
+  liveVoiceFloat?: boolean
   /** Talking over the bot cuts its reply. Absent = on. */
   liveVoiceInterrupt?: boolean
   /** Voice for spoken replies; empty uses the provider's own. Absent = empty. */

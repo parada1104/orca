@@ -172,6 +172,19 @@ export function VoiceLiveModeSettings({
       />
 
       <SettingsSwitchRow
+        label={t('components.settings.voice.liveMode.float', 'Show floating window')}
+        description={t(
+          'components.settings.voice.liveMode.floatDescription',
+          'A small always-on-top window with the mic waves, mute and stop while a live session runs.'
+        )}
+        checked={voiceSettings.liveVoiceFloat !== false}
+        disabled={!liveVoice}
+        onChange={() =>
+          onUpdateVoiceSettings({ liveVoiceFloat: voiceSettings.liveVoiceFloat === false })
+        }
+      />
+
+      <SettingsSwitchRow
         label={t('components.settings.voice.liveMode.interrupt', 'Interrupt by talking')}
         description={t(
           'components.settings.voice.liveMode.interruptDescription',

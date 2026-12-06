@@ -7,9 +7,11 @@ import { isImeOwnedKeyboardEvent } from '@/lib/text-input/ime/ime-composition-ke
 import { isPlainEscapeKeyEvent } from '@/components/terminal-pane/input/keyboard/agent-interrupt-key-event'
 import { dispatchDictationControl } from '@/components/dictation/dictation-control-events'
 import { useAudioCapture } from '@/components/dictation/use-audio-capture'
-import { subscribeDictationMeter } from '@/components/dictation/dictation-meter-store'
+import {
+  setDictationMeterPublishWhileHidden,
+  subscribeDictationMeter
+} from '@/components/dictation/dictation-meter-store'
 import { sendMessageToAgent } from '@/lib/agent-session/messaging/agent-message-send'
-import { installWindowVisibilityInterval } from '@/lib/window-activity/window-visibility-interval'
 import { useTranslate } from '@/i18n/use-translate'
 import { DICTATION_SAMPLE_RATE } from '../../../../../shared/rpc-contract/speech/speech-params'
 import {
@@ -39,6 +41,8 @@ import { structuredAgentSessionDraftScopeKey } from '../drafts/native-chat-draft
 import { useChatVoiceStore } from './chat-voice-store'
 import { LiveVoiceOwnerReply } from './LiveVoiceOwnerReply'
 import { liveVoiceSessionCommands } from './live-voice-session-api'
+import { installLiveVoiceInterval } from './live-voice-interval'
+import { installLiveVoiceFloatBridge } from './live-voice-float-bridge'
 import { createLiveVoiceTurns } from './live-voice-turns'
 import { escStopsLiveVoice } from './live-voice-esc-scope'
 import { liveVoiceOwnerTabOpen } from './live-voice-owner-tab'
@@ -107,6 +111,15 @@ export function LiveVoiceSessionController(): React.JSX.Element | null {
   const listenWhenIdleRef = useRef(false)
   const ownerKey = owner?.sessionId ?? null
 
+  useEffect(installLiveVoiceFloatBridge, [])
+
+  // Hidden Orca keeps its meter publishing for as long as a session runs.
+  const hasOwner = ownerKey !== null
+  useEffect(() => {
+    setDictationMeterPublishWhileHidden(hasOwner)
+    return () => setDictationMeterPublishWhileHidden(false)
+  }, [hasOwner])
+
   const listenNow = useCallback((): void => {
     captureStartedAtRef.current = performance.now()
     turns.openTurn()
@@ -125,9 +138,8 @@ export function LiveVoiceSessionController(): React.JSX.Element | null {
       stopSpeaking()
       setSpokenReplyVolume(1)
     }
-    // The owner object is rebuilt on each press; the conversation is what identifies the session.
-    // oxlint-disable-next-line react-hooks/exhaustive-deps
-  }, [ownerKey])
+    // The store keeps the same owner object until another conversation takes the session.
+  }, [owner])
 
   // Closing the owner's tab removes every place to stop or hear the session, so it ends with it.
   useEffect(() => {
@@ -186,7 +198,7 @@ export function LiveVoiceSessionController(): React.JSX.Element | null {
       lastTickMs = now
     })
     let lastTurnTickMs = performance.now()
-    const stopTicking = installWindowVisibilityInterval({
+    const stopTicking = installLiveVoiceInterval({
       intervalMs: TURN_END_TICK_MS,
       run: () => {
         const now = performance.now()
@@ -283,7 +295,7 @@ export function LiveVoiceSessionController(): React.JSX.Element | null {
       return
     }
     const ackPhrases = liveVoiceAckPhrases(t)
-    const stopTicking = installWindowVisibilityInterval({
+    const stopTicking = installLiveVoiceInterval({
       intervalMs: ACK_TICK_MS,
       run: () => {
         const due = shouldSayLiveAck({
@@ -365,7 +377,7 @@ export function LiveVoiceSessionController(): React.JSX.Element | null {
       })
     }
     void start()
-    const stopTicking = installWindowVisibilityInterval({
+    const stopTicking = installLiveVoiceInterval({
       intervalMs: TURN_END_TICK_MS,
       run: () => {
         const decision = barge.tick(performance.now())

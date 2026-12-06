@@ -33,7 +33,16 @@ let playbackContext: AudioContext | null = null
 /** Measured: a bare <audio> leaks past Chromium's echo canceller, the same clip through WebAudio does not. */
 function playThroughEchoCanceller(element: HTMLAudioElement): void {
   try {
-    playbackContext ??= new AudioContext()
+    if (!playbackContext) {
+      const created = new AudioContext()
+      // A hidden window can get its context suspended mid-reply.
+      created.onstatechange = () => {
+        if (created.state === 'suspended') {
+          created.resume().catch(() => undefined)
+        }
+      }
+      playbackContext = created
+    }
     playbackContext.resume().catch(() => undefined)
     const source = playbackContext.createMediaElementSource(element)
     source.connect(playbackContext.destination)

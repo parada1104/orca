@@ -179,9 +179,14 @@ export function useAudioCapture(publishMeter?: DictationMeterPublisher) {
       let processor: AudioWorkletNode | null = null
       try {
         // Run at the hardware rate and resample in the worklet; forcing 16kHz can produce macOS microphone silence.
-        context = new AudioContext()
-        contextRef.current = context
-
+        const capturing = (context = new AudioContext())
+        contextRef.current = capturing
+        // A hidden window can get its context suspended under the live session.
+        capturing.onstatechange = () => {
+          if (capturing.state === 'suspended' && contextRef.current === capturing) {
+            capturing.resume().catch(() => undefined)
+          }
+        }
         // Explicitly resume AudioContext because Chromium may suspend it pending a user gesture.
         await Promise.all([
           context.state === 'suspended' ? context.resume() : undefined,

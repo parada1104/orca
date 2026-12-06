@@ -1,7 +1,6 @@
 import { useCallback, useEffect, useMemo } from 'react'
-import { useAppStore } from '@/store/index'
 import { useTranslate } from '@/i18n/use-translate'
-import { structuredAgentSessionTargetForTab } from '@/runtime/native-chat/session-ownership/structured-agent-session-owner'
+import type { structuredAgentSessionTargetForTab } from '@/runtime/native-chat/session-ownership/structured-agent-session-owner'
 import { useStructuredAgentSessionRead } from '../session/structured/read/use-structured-agent-session-read'
 import { useStructuredAgentSessionHold } from '../session/structured/use-structured-agent-session-hold'
 import { nativeChatAgentRowWords } from '../messages/rows/native-chat-message-row-words'
@@ -14,6 +13,7 @@ import { projectStructuredAgentSessionMessages } from '../../../../../shared/age
 import type { NativeChatMessage } from '../../../../../shared/native-chat/native-chat-types'
 import { useChatVoiceStore } from './chat-voice-store'
 import type { LiveVoiceOwner } from './live-voice-turns'
+import { liveVoiceOwnerTarget } from './live-voice-owner'
 import { liveVoiceSpeakable } from './live-voice-speakable'
 import { speakReplyOnce } from './spoken-reply'
 
@@ -29,13 +29,10 @@ export function LiveVoiceOwnerReply({
   onWorking: (working: boolean) => void
 }): React.JSX.Element | null {
   const t = useTranslate()
-  const target = useMemo(() => {
-    const state = useAppStore.getState()
-    const tab = (state.unifiedTabsByWorktree[owner.worktreeId] ?? []).find(
-      (candidate) => candidate.id === owner.tabId
-    )
-    return tab ? structuredAgentSessionTargetForTab(state, tab) : null
-  }, [owner.tabId, owner.worktreeId])
+  const target = useMemo(
+    () => liveVoiceOwnerTarget({ worktreeId: owner.worktreeId, tabId: owner.tabId }),
+    [owner.tabId, owner.worktreeId]
+  )
   return target ? <Reader owner={owner} target={target} onWorking={onWorking} t={t} /> : null
 }
 
