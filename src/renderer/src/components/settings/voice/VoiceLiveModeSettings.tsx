@@ -5,6 +5,7 @@ import { Button } from '../../ui/button'
 import type { VoiceSettings } from '../../../../../shared/speech/speech-types'
 import {
   DEFAULT_LIVE_VOICE_SENSITIVITY,
+  DEFAULT_LIVE_VOICE_END_OF_TURN_MS,
   LIVE_VOICE_END_OF_TURN_CHOICES_MS,
   LIVE_VOICE_INTERRUPT_CHOICES_MS,
   MAX_LIVE_VOICE_SPEED,
@@ -122,12 +123,12 @@ export function VoiceLiveModeSettings({
         label={t('components.settings.voice.liveMode.endOfTurn', 'End of turn')}
         description={t(
           'components.settings.voice.liveMode.endOfTurnDescription',
-          'Silence that sends your message.'
+          'Silence that sends your message. A sentence left on «and» or «but» waits up to 2 s more.'
         )}
         labelId={endOfTurnId}
         control={
           <Select
-            value={String(voiceSettings.liveVoiceEndOfTurnMs ?? 800)}
+            value={String(voiceSettings.liveVoiceEndOfTurnMs ?? DEFAULT_LIVE_VOICE_END_OF_TURN_MS)}
             onValueChange={(value) =>
               onUpdateVoiceSettings({ liveVoiceEndOfTurnMs: Number(value) })
             }

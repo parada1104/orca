@@ -195,7 +195,7 @@ export type VoiceSettings = {
   readLastReplyOnOpen?: boolean
   /** Hands-free voice chat from the composer: listen, send, speak the reply, listen again. Absent = off. */
   liveVoiceMode?: boolean
-  /** Silence that ends a live turn, in ms; one of LIVE_VOICE_END_OF_TURN_CHOICES_MS. Absent = 800. */
+  /** Silence that ends a live turn, in ms; one of LIVE_VOICE_END_OF_TURN_CHOICES_MS. Absent = 1200. */
   liveVoiceEndOfTurnMs?: number
   /** Unbroken speech over a reply that cuts it, in ms; one of LIVE_VOICE_INTERRUPT_CHOICES_MS. Absent = 500. */
   liveVoiceInterruptMs?: number

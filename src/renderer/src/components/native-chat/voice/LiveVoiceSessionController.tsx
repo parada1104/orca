@@ -4,46 +4,35 @@ import { useAppStore } from '@/store/index'
 import { translate } from '@/i18n/i18n'
 import { dispatchDictationControl } from '@/components/dictation/dictation-control-events'
 import { canStartDictation } from '@/components/dictation/dictation-session-machine'
-import { useAudioCapture } from '@/components/dictation/use-audio-capture'
 import {
   setDictationMeterPublishWhileHidden,
   subscribeDictationMeter
 } from '@/components/dictation/dictation-meter-store'
 import { sendMessageToAgent } from '@/lib/agent-session/messaging/agent-message-send'
 import { useTranslate } from '@/i18n/use-translate'
-import { DICTATION_SAMPLE_RATE } from '../../../../../shared/rpc-contract/speech/speech-params'
 import {
   shouldListen,
   shouldMonitorBargeIn
 } from '../../../../../shared/speech/live-voice/live-voice-state'
 import { liveVoiceConfig } from '../../../../../shared/speech/live-voice/live-voice-settings'
-import {
-  gatedLevelDb,
-  speechFrameFeatures
-} from '../../../../../shared/speech/live-voice/speech-frame-features'
-import { createSpeechVad } from '../../../../../shared/speech/live-voice/speech-vad'
 import { liveVoiceTurnDecision } from '../../../../../shared/speech/live-voice/live-voice-turn-watch'
+import { LIVE_VOICE_OPEN_TURN_HOLD_MS } from '../../../../../shared/speech/live-voice/live-voice-open-transcript'
 import {
   pickAckIndex,
   shouldSayLiveAck
 } from '../../../../../shared/speech/live-voice/live-voice-ack'
-import { createBargeIn } from '../../../../../shared/speech/live-voice/speech-barge-in'
-import {
-  classifyOutputDevice,
-  outputDevicePolicy
-} from '../../../../../shared/speech/live-voice/output-device-policy'
 import { dictationSeparators } from '../../../../../shared/speech/dictation/dictation-transcript-spacing'
 import { readNativeChatComposerDraft } from '../drafts/native-chat-composer-draft-store'
 import { appendNativeChatDraftCache } from '../drafts/native-chat-draft-views'
 import { structuredAgentSessionDraftScopeKey } from '../drafts/native-chat-draft-scope'
 import { useChatVoiceStore } from './chat-voice-store'
 import { LiveVoiceOwnerReply } from './LiveVoiceOwnerReply'
-import { liveVoiceSessionCommands } from './live-voice-session-api'
 import { installLiveVoiceInterval } from './live-voice-interval'
 import { installLiveVoiceFloatBridge } from './live-voice-float-bridge'
 import { createLiveVoiceTurns } from './live-voice-turns'
 import { useLiveVoiceEscStop } from './use-live-voice-esc-stop'
 import { useLiveVoiceSendingWatch } from './use-live-voice-sending-watch'
+import { useLiveVoiceBargeIn } from './use-live-voice-barge-in'
 import { followLiveVoiceOwnerTab } from './live-voice-owner-tab'
 import { liveVoiceAckPhrases } from './live-voice-ack-phrases'
 import { liveVoiceLatency } from './live-voice-latency-ledger'
@@ -94,7 +83,6 @@ export function LiveVoiceSessionController(): React.JSX.Element | null {
   const dispatchLiveVoice = useChatVoiceStore((store) => store.dispatchLiveVoice)
   const voiceSettings = useAppStore((store) => store.settings?.voice)
   const config = liveVoiceConfig(voiceSettings, voiceSettings?.microphoneDeviceId ?? null)
-  const monitorCapture = useAudioCapture()
   const t = useTranslate()
   const isWorking = useChatVoiceStore((store) => store.liveVoiceWorking)
   const setLiveVoiceWorking = useChatVoiceStore((store) => store.setLiveVoiceWorking)
@@ -130,6 +118,16 @@ export function LiveVoiceSessionController(): React.JSX.Element | null {
     ackedRef.current = false
     spokeThisTurnRef.current = false
   }, [])
+  // The user's words went out: the bot has the turn.
+  const handTurnOver = useCallback(
+    (captureStartedAt: number): void => {
+      dictationEndedAtRef.current = performance.now()
+      liveVoiceLatency.since('stt_final', captureStartedAt, dictationEndedAtRef.current)
+      startTurnClock()
+      dispatchLiveVoice({ type: 'turn-sent' })
+    },
+    [dispatchLiveVoice, startTurnClock]
+  )
   useEffect(
     () =>
       useChatVoiceStore.subscribe((state, previous) => {
@@ -211,6 +209,19 @@ export function LiveVoiceSessionController(): React.JSX.Element | null {
       intervalMs: TURN_END_TICK_MS,
       run: () => {
         const now = performance.now()
+        // A turn reopened after a connector that hears nothing new goes out as it was.
+        if (
+          lastSpeechMs === 0 &&
+          now - turnStartedMs >= LIVE_VOICE_OPEN_TURN_HOLD_MS &&
+          turns.isHolding()
+        ) {
+          dispatchLiveVoice({ type: 'turn-closed' })
+          dispatchDictationControl('cancel')
+          if (turns.sendHeld()) {
+            handTurnOver(captureStartedAtRef.current)
+          }
+          return
+        }
         const sinceTick = now - lastTurnTickMs
         lastTurnTickMs = now
         // A blocked main thread (a chat view mounting) delays the meter too: its silence is not the user's.
@@ -242,7 +253,7 @@ export function LiveVoiceSessionController(): React.JSX.Element | null {
       offMeter()
       stopTicking()
     }
-  }, [config.endOfTurnMs, config.speechLevel, dispatchLiveVoice, listening])
+  }, [config.endOfTurnMs, config.speechLevel, dispatchLiveVoice, handTurnOver, listening])
 
   // The run's finals are in the turn buffer once dictation goes idle: send them and hand the turn over.
   useEffect(() => {
@@ -254,9 +265,12 @@ export function LiveVoiceSessionController(): React.JSX.Element | null {
       const listenAfter = listenWhenIdleRef.current
       listenWhenIdleRef.current = false
       const startedAt = captureStartedAtRef.current
-      void turns.dictationEnded().then((ended) => {
+      // A muted mic cannot continue a turn left open, so it goes out as it is.
+      const hold = !useChatVoiceStore.getState().liveVoice.muted
+      void turns.dictationEnded({ hold }).then((ended) => {
         if (ended !== 'sent') {
-          // A closed turn with nothing to send gives the mic back; the capture effect reopens it.
+          // A closed turn with nothing to send, or one left open on a connector, gives the mic
+          // back; the capture effect reopens it and the held words continue in the same turn.
           if (useChatVoiceStore.getState().liveVoice.phase === 'sending') {
             dispatchLiveVoice({ type: 'turn-empty' })
             return
@@ -270,13 +284,10 @@ export function LiveVoiceSessionController(): React.JSX.Element | null {
           }
           return
         }
-        dictationEndedAtRef.current = performance.now()
-        liveVoiceLatency.since('stt_final', startedAt, dictationEndedAtRef.current)
-        startTurnClock()
-        dispatchLiveVoice({ type: 'turn-sent' })
+        handTurnOver(startedAt)
       })
     })
-  }, [dispatchLiveVoice, listenNow, startTurnClock])
+  }, [dispatchLiveVoice, handTurnOver, listenNow])
 
   // A reply starting or finishing is what moves the conversation between thinking and speaking.
   useEffect(() => {
@@ -352,77 +363,7 @@ export function LiveVoiceSessionController(): React.JSX.Element | null {
     return () => clearTimeout(timer)
   }, [dispatchLiveVoice, isWorking, phase])
 
-  // Barge-in: a second, host-free capture hears the user over the reply and cuts it.
-  useEffect(() => {
-    if (!monitorBargeIn || !config.interrupt) {
-      return
-    }
-    const vad = createSpeechVad(config.bargeVad)
-    const barge = createBargeIn({ confirmMs: config.bargeConfirmMs })
-    let onsetAt = 0
-    let cancelled = false
-    let policy: ReturnType<typeof outputDevicePolicy> | null = null
-    const start = async (): Promise<void> => {
-      const devices = await navigator.mediaDevices?.enumerateDevices?.().catch(() => [])
-      const output = devices?.find((device) => device.kind === 'audiooutput')
-      policy = outputDevicePolicy(
-        classifyOutputDevice({ label: output?.label ?? '', kind: output?.kind ?? 'audiooutput' }),
-        config.devicePolicy
-      )
-      if (cancelled) {
-        return
-      }
-      await monitorCapture.start({
-        feedsHost: false,
-        autoGainControl: false,
-        onFrame: (samples) => {
-          const level = gatedLevelDb(
-            speechFrameFeatures(samples, DICTATION_SAMPLE_RATE),
-            config.gate
-          )
-          const event = vad.push(level, performance.now())
-          if (!event) {
-            return
-          }
-          onsetAt = performance.now()
-          barge.onActivity(event, onsetAt)
-        }
-      })
-    }
-    void start()
-    const stopTicking = installLiveVoiceInterval({
-      intervalMs: TURN_END_TICK_MS,
-      run: () => {
-        const decision = barge.tick(performance.now())
-        if (decision === 'duck' && policy) {
-          setSpokenReplyVolume(policy.duck ? policy.duckVolume : 1)
-        }
-        if (decision === 'restore') {
-          setSpokenReplyVolume(1)
-        }
-        if (decision === 'confirm') {
-          liveVoiceLatency.since('interrupt_stop', onsetAt, performance.now())
-          setSpokenReplyVolume(1)
-          liveVoiceSessionCommands.interrupt()
-        }
-      }
-    })
-    return () => {
-      cancelled = true
-      stopTicking()
-      monitorCapture.stop()
-      setSpokenReplyVolume(1)
-    }
-  }, [
-    config.bargeConfirmMs,
-    config.bargeVad,
-    config.devicePolicy,
-    config.gate,
-    config.interrupt,
-    monitorBargeIn,
-    monitorCapture
-  ])
-
+  useLiveVoiceBargeIn(monitorBargeIn, config)
   useLiveVoiceEscStop(owner, phase)
   useLiveVoiceSendingWatch(phase, turns.keepOpenTurn)
 

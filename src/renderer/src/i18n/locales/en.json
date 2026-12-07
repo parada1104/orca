@@ -26217,7 +26217,7 @@
           "float": "Show floating window",
           "floatDescription": "A small always-on-top window with the mic waves, mute and stop while a live session runs.",
           "endOfTurn": "End of turn",
-          "endOfTurnDescription": "Silence that sends your message.",
+          "endOfTurnDescription": "Silence that sends your message. A sentence left on «and» or «but» waits up to 2 s more.",
           "milliseconds": "{{value}} ms",
           "sensitivity": "Mic sensitivity",
           "sensitivityDescription": "Speech starts at {{db}} dB. Calibrate it in the microphone test below.",

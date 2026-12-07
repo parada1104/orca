@@ -1,5 +1,6 @@
 import type { DictationSink } from '@/components/dictation/dictation-insertion-target'
 import { appendDictationText } from '../../../../../shared/speech/dictation/dictation-transcript-spacing'
+import { isOpenTranscript } from '../../../../../shared/speech/live-voice/live-voice-open-transcript'
 
 /** The conversation a live session belongs to, fixed when its button is pressed, never by focus. */
 export type LiveVoiceOwner = {
@@ -20,15 +21,34 @@ export type LiveVoiceTurnsDeps = {
   keepUnsent: (owner: LiveVoiceOwner, text: string) => void
 }
 
-type Turn = { began: boolean; text: string; discard: boolean }
+/** `carried` holds an earlier run's words that ended open; this run continues them. */
+type Turn = { began: boolean; text: string; discard: boolean; carried: string }
 
-/** What closing a turn did: its words went out, it had none, or it was not this session's turn. */
-export type LiveVoiceTurnEnd = 'sent' | 'empty' | 'none'
+/**
+ * What closing a turn did: its words went out, it had none, it was not this session's turn,
+ * or they ended on a connector and wait for the next run to continue them.
+ */
+export type LiveVoiceTurnEnd = 'sent' | 'empty' | 'none' | 'held'
 
 /** A turn buffers only the finals of the dictation run it started; the chat input is never a source. */
 export function createLiveVoiceTurns(deps: LiveVoiceTurnsDeps) {
   let owner: LiveVoiceOwner | null = null
   let turn: Turn | null = null
+  let held = ''
+
+  const wordsOf = (own: Turn): string =>
+    appendDictationText(own.carried, own.discard ? '' : own.text).trim()
+
+  const send = (forOwner: LiveVoiceOwner, text: string): void => {
+    void deps
+      .send(forOwner, text)
+      .catch(() => false)
+      .then((sent) => {
+        if (!sent) {
+          deps.keepUnsent(forOwner, text)
+        }
+      })
+  }
 
   const sinkFor = (own: Turn, forOwner: LiveVoiceOwner): DictationSink => ({
     began: () => {
@@ -53,16 +73,19 @@ export function createLiveVoiceTurns(deps: LiveVoiceTurnsDeps) {
     begin(next: LiveVoiceOwner): void {
       owner = next
       turn = null
+      held = ''
     },
     end(): void {
       owner = null
       turn = null
+      held = ''
     },
     openTurn(): void {
       if (!owner) {
         return
       }
-      const own: Turn = { began: false, text: '', discard: false }
+      const own: Turn = { began: false, text: '', discard: false, carried: held }
+      held = ''
       turn = own
       deps.startDictation(sinkFor(own, owner))
     },
@@ -72,18 +95,33 @@ export function createLiveVoiceTurns(deps: LiveVoiceTurnsDeps) {
         turn.discard = true
       }
     },
-    hasOpenTurn: (): boolean => turn?.began === true,
+    hasOpenTurn: (): boolean => turn !== null && (turn.began || turn.carried !== ''),
+    /** The open turn continues words that ended on a connector. */
+    isHolding: (): boolean => (turn?.carried ?? '') !== '',
+    /** The hold ran out with nothing new: the held words go out as they are. */
+    sendHeld(): boolean {
+      const own = turn
+      if (!owner || !own || own.carried === '') {
+        return false
+      }
+      turn = null
+      send(owner, wordsOf(own))
+      return true
+    },
     /** A turn whose run will never hand it over closes here; its words go to the owner's draft. */
     keepOpenTurn(): void {
       const own = turn
       turn = null
-      const text = own?.text.trim() ?? ''
-      if (owner && own && !own.discard && text !== '') {
+      const text = own ? wordsOf(own) : ''
+      if (owner && text !== '') {
         deps.keepUnsent(owner, text)
       }
     },
-    /** The dictation went idle: only a turn whose own run started can end here. */
-    async dictationEnded(): Promise<LiveVoiceTurnEnd> {
+    /**
+     * The dictation went idle: only a turn whose own run started can end here.
+     * `hold` false (a muted mic) sends an open turn instead of waiting for more.
+     */
+    async dictationEnded({ hold = true }: { hold?: boolean } = {}): Promise<LiveVoiceTurnEnd> {
       const own = turn
       const forOwner = owner
       if (!own?.began || !forOwner) {
@@ -94,18 +132,17 @@ export function createLiveVoiceTurns(deps: LiveVoiceTurnsDeps) {
         return 'none'
       }
       turn = null
-      const text = own.text.trim()
-      if (own.discard || text === '') {
+      const text = wordsOf(own)
+      if (text === '') {
         return 'empty'
       }
-      void deps
-        .send(forOwner, text)
-        .catch(() => false)
-        .then((sent) => {
-          if (!sent) {
-            deps.keepUnsent(forOwner, text)
-          }
-        })
+      // Only new words can leave the turn open again; noise after a hold sends what was held.
+      const added = !own.discard && own.text.trim() !== ''
+      if (hold && added && isOpenTranscript(text)) {
+        held = text
+        return 'held'
+      }
+      send(forOwner, text)
       return 'sent'
     }
   }

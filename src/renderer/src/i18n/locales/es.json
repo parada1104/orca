@@ -25377,7 +25377,7 @@
           "toggle": "Modo de voz en vivo",
           "toggleDescription": "Usa el micrófono del dictado y el proveedor de respuestas habladas. Se sale con su botón o con Esc.",
           "endOfTurn": "Fin del turno",
-          "endOfTurnDescription": "Silencio que envía tu mensaje.",
+          "endOfTurnDescription": "Silencio que envía tu mensaje. Una frase que queda en «y» o «pero» espera hasta 2 s más.",
           "ack": "Acusar recibo mientras trabaja",
           "ackDescription": "Dice una frase corta cuando el turno se queda callado porque el agente está usando herramientas.",
           "ackDelay": "Acusar recibo tras",

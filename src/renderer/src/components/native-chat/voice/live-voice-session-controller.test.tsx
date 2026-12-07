@@ -36,7 +36,7 @@ vi.mock('./spoken-reply', async (importOriginal) => ({
 vi.mock('sonner', () => ({ toast: { message: vi.fn() } }))
 
 const owner = { worktreeId: 'wt', tabId: 'tab', sessionId: 's-irma', label: 'Irma' }
-const END_OF_TURN_MS = 800
+const END_OF_TURN_MS = 1200
 const RECOVERY_WAIT_MS = 3000
 
 const commands = vi.mocked(dispatchDictationControl)
@@ -242,6 +242,53 @@ describe('LiveVoiceSessionController: the sending phase', () => {
       await advance(10)
       expect(phase()).toBe('thinking')
       expect(sent()).toHaveBeenCalledTimes(1)
+    })
+  })
+
+  describe('a turn left open on a connector', () => {
+    async function holdOpenTurn(): Promise<void> {
+      beginRun('Revisa el informe y')
+      await speakThenFallSilent()
+      expect(phase()).toBe('sending')
+      dictation('idle')
+      await advance(10)
+    }
+
+    it('reopens the mic and sends what follows with it as one turn', async () => {
+      await holdOpenTurn()
+      expect(phase()).toBe('listening')
+      expect(starts()).toBe(2)
+      expect(sent()).not.toHaveBeenCalled()
+
+      beginRun('mándamelo.')
+      await speakThenFallSilent()
+      dictation('idle')
+      await advance(10)
+
+      expect(phase()).toBe('thinking')
+      expect(sent()).toHaveBeenCalledTimes(1)
+      expect(sent().mock.calls[0][0].prompt).toBe('Revisa el informe y mándamelo.')
+    })
+
+    it('sends what there is when nothing more is said within 2 s', async () => {
+      await holdOpenTurn()
+      await advance(1500)
+      expect(sent()).not.toHaveBeenCalled()
+      await advance(700)
+
+      expect(phase()).toBe('thinking')
+      expect(actions().at(-1)).toBe('cancel')
+      expect(sent()).toHaveBeenCalledTimes(1)
+      expect(sent().mock.calls[0][0].prompt).toBe('Revisa el informe y')
+    })
+
+    it('sends at once without a connector', async () => {
+      beginRun('Revisa el informe.')
+      await speakThenFallSilent()
+      dictation('idle')
+      await advance(10)
+      expect(phase()).toBe('thinking')
+      expect(sent().mock.calls[0][0].prompt).toBe('Revisa el informe.')
     })
   })
 })

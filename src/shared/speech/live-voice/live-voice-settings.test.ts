@@ -3,6 +3,7 @@ import { getDefaultVoiceSettings } from '../../orca-profiles/constants'
 import {
   liveVoiceSpeechLevel,
   LIVE_VOICE_CALIBRATION_MARGIN_DB,
+  LIVE_VOICE_END_OF_TURN_CHOICES_MS,
   LIVE_VOICE_ONSET_DB,
   liveVoiceConfig,
   liveVoiceOnsetDb,
@@ -39,7 +40,7 @@ describe('liveVoiceConfig', () => {
   it('uses the reference defaults for a voice profile that never set them', () => {
     const config = liveVoiceConfig(getDefaultVoiceSettings())
     expect(config).toMatchObject({
-      endOfTurnMs: 800,
+      endOfTurnMs: 1200,
       interrupt: true,
       voice: '',
       speed: 1,
@@ -86,8 +87,16 @@ describe('liveVoiceConfig', () => {
       liveVoiceEndOfTurnMs: 77,
       liveVoiceSpeed: 20
     })
-    expect(config.endOfTurnMs).toBe(800)
+    expect(config.endOfTurnMs).toBe(1200)
     expect(config.speed).toBe(2)
+  })
+
+  it('offers end-of-turn silences from 500 ms to 2 s', () => {
+    expect(LIVE_VOICE_END_OF_TURN_CHOICES_MS).toEqual([500, 800, 1200, 1600, 2000])
+    for (const choice of LIVE_VOICE_END_OF_TURN_CHOICES_MS) {
+      const voice = { ...getDefaultVoiceSettings(), liveVoiceEndOfTurnMs: choice }
+      expect(liveVoiceConfig(voice).endOfTurnMs).toBe(choice)
+    }
   })
 })
 

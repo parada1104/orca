@@ -1,15 +1,14 @@
 import type { VoiceSettings } from '../speech-types'
 import { DEFAULT_SPEECH_GATE_THRESHOLDS, type SpeechGateThresholds } from './speech-frame-features'
 import { DEFAULT_SPEECH_VAD, type SpeechVadOptions } from './speech-vad'
-import { DEFAULT_TURN_END } from './speech-turn-end'
 import { BARGE_MONITOR_VAD, DEFAULT_BARGE_IN } from './speech-barge-in'
 import { DEFAULT_LIVE_VOICE_ACK_DELAY_MS, LIVE_VOICE_ACK_DELAY_CHOICES_MS } from './live-voice-ack'
 import { DEFAULT_OUTPUT_DEVICE_POLICY, type OutputDevicePolicyName } from './output-device-policy'
 
 /**
  * Live-mode settings resolved for one conversation. Defaults come from
- * David's voice-agent (E1.15/E1.16/E1.21): 800 ms of silence ends a turn,
- * -40 dB onset, 400 ms of speech confirms an interruption.
+ * David's voice-agent (E1.15/E1.16/E1.21): -40 dB onset, 400 ms of speech confirms
+ * an interruption. A turn ends after 1200 ms of silence, so a pause to think does not send it.
  */
 
 export const DEFAULT_LIVE_VOICE_SENSITIVITY = 0.5
@@ -23,7 +22,8 @@ export const LIVE_VOICE_CALIBRATION_MARGIN_DB = 12
 /** An interruption needs a voice this far above the listening onset: close speech, not the next room. */
 export const LIVE_VOICE_BARGE_MARGIN_DB = 8
 
-export const LIVE_VOICE_END_OF_TURN_CHOICES_MS = [500, 800, 1200, 1600] as const
+export const LIVE_VOICE_END_OF_TURN_CHOICES_MS = [500, 800, 1200, 1600, 2000] as const
+export const DEFAULT_LIVE_VOICE_END_OF_TURN_MS = 1200
 
 export const LIVE_VOICE_INTERRUPT_CHOICES_MS = [300, 500, 800] as const
 
@@ -84,7 +84,7 @@ export function liveVoiceConfig(
   const savedEndOfTurn = voice?.liveVoiceEndOfTurnMs
   const endOfTurnMs =
     LIVE_VOICE_END_OF_TURN_CHOICES_MS.find((choice) => choice === savedEndOfTurn) ??
-    DEFAULT_TURN_END.silenceMs
+    DEFAULT_LIVE_VOICE_END_OF_TURN_MS
   const speed = voice?.liveVoiceSpeed ?? DEFAULT_LIVE_VOICE_SPEED
   const savedAckDelay = voice?.liveVoiceAckDelayMs
   const ackDelayMs =
