@@ -33,6 +33,8 @@ Run from the repository root (`/Users/robert/proyectos/orca-voice`).
    ```sh
    BACKUP="dev-backup-$(date +%Y%m%d)"
    git branch "$BACKUP" dev
+   LOCALE_MERGE="$(mktemp -d)/merge-locale-conflicts.mjs"
+   git show dev:config/scripts/git/merge-locale-conflicts.mjs > "$LOCALE_MERGE"   # the first stack commits predate the script
    cd .worktrees/dev
    git config rerere.enabled true
    git rebase --onto "$NEW_TAG" "$OLD_TAG" dev
@@ -43,7 +45,7 @@ Run from the repository root (`/Users/robert/proyectos/orca-voice`).
    - Locale catalogs (`src/renderer/src/i18n/locales/*.json`): merge key by key, then continue:
 
      ```sh
-     node config/scripts/git/merge-locale-conflicts.mjs $(git diff --name-only --diff-filter=U -- 'src/renderer/src/i18n/locales/*.json')
+     node "$LOCALE_MERGE" $(git diff --name-only --diff-filter=U -- 'src/renderer/src/i18n/locales/*.json')
      git add src/renderer/src/i18n/locales/
      GIT_EDITOR=true git rebase --continue
      ```

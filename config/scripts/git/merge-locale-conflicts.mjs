@@ -4,7 +4,7 @@
 // relative to its base. A key both sides changed to different values stops the merge.
 // Usage, inside a stopped rebase: node config/scripts/git/merge-locale-conflicts.mjs <file.json>...
 import { execFileSync } from 'node:child_process'
-import { writeFileSync } from 'node:fs'
+import { realpathSync, writeFileSync } from 'node:fs'
 
 const MISSING = Symbol('missing')
 
@@ -14,6 +14,8 @@ function stage(index, path) {
   try {
     text = execFileSync('git', ['show', `:${index}:${path}`], {
       encoding: 'utf8',
+      // Locale catalogs outgrew execFileSync's 1 MiB default buffer.
+      maxBuffer: 64 * 1024 * 1024,
       stdio: ['ignore', 'pipe', 'ignore']
     })
   } catch (error) {
@@ -64,7 +66,8 @@ export function mergeLocale(base, upstream, fork, path = '') {
   return merged
 }
 
-if (process.argv[1] === import.meta.filename) {
+// realpath: run from a symlinked temp dir (macOS /tmp, /var) the guard must still match.
+if (process.argv[1] && realpathSync(process.argv[1]) === import.meta.filename) {
   for (const path of process.argv.slice(2)) {
     const merged = mergeLocale(stage(1, path), stage(2, path), stage(3, path))
     writeFileSync(path, `${JSON.stringify(merged, null, 2)}\n`)
