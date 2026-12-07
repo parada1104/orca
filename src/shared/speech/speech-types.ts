@@ -197,7 +197,7 @@ export type VoiceSettings = {
   liveVoiceMode?: boolean
   /** Silence that ends a live turn, in ms; one of LIVE_VOICE_END_OF_TURN_CHOICES_MS. Absent = 1200. */
   liveVoiceEndOfTurnMs?: number
-  /** Extra silence after the end of turn in which more speech joins the same message, in ms; one of LIVE_VOICE_GRACE_CHOICES_MS (0 = off). Absent = 1500. */
+  /** Extra silence after the end of turn in which more speech joins the same message, in ms; one of LIVE_VOICE_GRACE_CHOICES_MS (0 = off). Absent = 1000. */
   liveVoiceGraceMs?: number
   /** Unbroken speech over a reply that cuts it, in ms; one of LIVE_VOICE_INTERRUPT_CHOICES_MS. Absent = 500. */
   liveVoiceInterruptMs?: number
