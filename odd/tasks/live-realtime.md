@@ -21,7 +21,7 @@ Local commits only, no push, no acoustic E2E on the Mac (unit tests and fixtures
 - T4 (S2): barge-in stops the reply, keeps the pre-roll, sends one steer-or-normal turn — worker (context backstop) — commits: 9db2951f7de, 4eb9f0c87b7 (test fixes)
 - T6 (S6, S3, S5): configurable grace (Off, 1 s, 1.5 s, 2.5 s, 4 s; default 1.5 s): the mic stays open after end-of-turn silence, sending waits for the grace and the transcripts in parallel, segments join one turn; S3's open-phrase hold extends it up to 2 s — worker — commit: 6fae2290243
 - T4 runs after T6 (both reshape the controller's turn flow); T3 runs in parallel with T6.
-- T5 (S7): `pnpm check:changed --base=main`, closing log — inline — commit: pending
+- T5 (S7): `pnpm check:changed --base=main`, closing log — inline — commits: 4eb9f0c87b7 (check fixes), this log
 
 ## Log
 
@@ -58,3 +58,10 @@ Local commits only, no push, no acoustic E2E on the Mac (unit tests and fixtures
 - L16 (native review, RDD on): assess on the committed range 5b234f7a01c..HEAD (T4 plus the test fixes), escalated as item 3 because ordinary dictation shares the dictation start path. Lenses: risk, resilience, reliability (3 model runs, Pi host relay). Approved and acknowledged; authority burned; lineage `review-c0b366e4b9a55b61`. Advisories, not blocking:
   - R3-onset-reset: a `speech_end` followed by a new `speech_start` before confirm moves the onset, so the earlier voiced audio is left out of the pre-roll. No test covers this. The confirm requires one unbroken run, so the dropped part is speech that came before a gap.
   - R3-ring-never-cleared: the ring takes every frame. It is bounded at 13 frames (1300 ms), so memory stays flat.
+- L17 (T5 closing): `pnpm check:changed --base=main` was rerun in the foreground (timeout 900) on HEAD `2d67742e061`: 36 changed files since `main` (`53e692e41e`), 42/42 checks passed in 114.8 s. No acoustic E2E: no app launch, no mic or speakers on the Mac (S7). Robert does the listening test. Commits are local only, no push.
+- L18 (known limits, reported to the parent):
+  - S6 is met as shape A, not literally. The grace does not reopen the mic: it is silence added to the end of turn inside the same dictation run. A literal reopen needs concurrent dictation sessions in code every dictation path shares, which is too risky without an acoustic test. A single-phrase turn adds no STT wait because its live decode is reused. A multi-phrase turn re-decodes at stop, after the grace (same cost as before, but not hidden by the grace).
+  - With the defaults (1200 ms end of turn + 1.5 s grace) a turn is sent after about 2.7 s of silence. Lower the grace in Settings → Voz if that feels long.
+  - S1: a preamble written before a `<!-- spoken: -->` block can be spoken before the block appears, since it cannot be predicted while streaming. A new reply row cuts audio still playing from the previous row. A sentence cut by a rewrite counts as said.
+  - S2: a pause between two voiced runs before the barge-in confirms leaves the earlier run out of the pre-roll (advisory R3-onset-reset). How well the STT joins pre-roll and live audio was not tested acoustically. The «steer when the agent works, normal message when idle» behavior comes from the host admission (L9). The idle branch of the host was not traced.
+  - A second `.encargo` follow-up could add a test for R3-onset-reset.
