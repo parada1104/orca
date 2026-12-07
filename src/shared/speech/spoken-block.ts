@@ -33,6 +33,12 @@ export function spokenBlockText(markdown: string): string | null {
   return range ? speakableText(range.text) || null : null
 }
 
+/** What live mode may say of a growing reply: its spoken block alone when it has one (even unclosed), else all its prose. */
+export function liveSpokenSource(markdown: string): string {
+  const range = spokenBlockRange(markdown)
+  return speakableText(range ? range.text : markdown)
+}
+
 /** A spoken block is for the ear only, so the transcript never shows it. */
 export function withoutSpokenBlock(markdown: string): string {
   let text = markdown
@@ -75,7 +81,7 @@ function speakableParagraphs(markdown: string): string[] {
   return paragraphs
 }
 
-function withinLimit(text: string): string {
+export function withinLimit(text: string): string {
   if (text.length <= SPOKEN_REPLY_LIMIT) {
     return text
   }

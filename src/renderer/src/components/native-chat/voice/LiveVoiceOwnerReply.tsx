@@ -15,7 +15,7 @@ import { useChatVoiceStore } from './chat-voice-store'
 import type { LiveVoiceOwner } from './live-voice-turns'
 import { liveVoiceOwnerTarget } from './live-voice-owner'
 import { liveVoiceSpeakable } from './live-voice-speakable'
-import { speakReplyOnce } from './spoken-reply'
+import { speakLiveReply } from './spoken-reply'
 
 /**
  * Keeps the owner's session subscribed even while its chat is hidden, and speaks its replies:
@@ -89,16 +89,17 @@ function Reader({
 
   const restOnScreen = t('components.native-chat.speakReply.restOnScreen', 'The rest is on screen.')
   const speakable = useMemo(
-    () => liveVoiceSpeakable(messages, { working, startedAt, wordsOf, restOnScreen }),
-    [messages, restOnScreen, startedAt, wordsOf, working]
+    () => liveVoiceSpeakable(messages, { working, startedAt, wordsOf }),
+    [messages, startedAt, wordsOf, working]
   )
   const speakId = speakable?.id
   const speakText = speakable?.text
-  // Progress notes and the final reply share the row's spoken ids, so nothing is read twice.
+  const speakFinal = speakable?.final ?? true
+  // The row's id is kept across its chunks, so each sentence is said once as the text grows.
   useEffect(() => {
     if (speakId && speakText) {
-      void speakReplyOnce(speakId, speakText)
+      speakLiveReply(speakId, speakText, { final: speakFinal, closing: restOnScreen })
     }
-  }, [speakId, speakText])
+  }, [speakId, speakText, speakFinal, restOnScreen])
   return null
 }

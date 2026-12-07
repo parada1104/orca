@@ -1,5 +1,6 @@
 import { describe, expect, it } from 'vitest'
 import {
+  appendSentences,
   claimNextSentence,
   createSentenceQueue,
   dropQueue,
@@ -74,5 +75,24 @@ describe('sentence queue', () => {
     takeSentenceToPlay(queue)
     markSentenceEnded(queue)
     expect(resolveSentence(queue, 0, 'late')).toBe(false)
+  })
+})
+
+describe('sentence queue that keeps growing', () => {
+  it('stays open for appended sentences and settles once closed and played', () => {
+    const queue = createSentenceQueue<string>()
+    startQueue(queue, 1, 'one')
+    queue.open = true
+    takeSentenceToPlay(queue)
+    markSentenceEnded(queue)
+    expect(isQueueSettled(queue)).toBe(false)
+    appendSentences(queue, 1)
+    expect(claimNextSentence(queue)).toBe(1)
+    resolveSentence(queue, 1, 'two')
+    expect(takeSentenceToPlay(queue)).toEqual({ index: 1, item: 'two' })
+    markSentenceEnded(queue)
+    expect(isQueueSettled(queue)).toBe(false)
+    queue.open = false
+    expect(isQueueSettled(queue)).toBe(true)
   })
 })

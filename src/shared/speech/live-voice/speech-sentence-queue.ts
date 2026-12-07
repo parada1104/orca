@@ -14,6 +14,8 @@ export type SentenceQueueEpisode<T> = {
   buffered: Map<number, T>
   fetching: number | null
   dropped: boolean
+  /** A streaming reply can still append sentences, so an empty queue is not finished. */
+  open: boolean
 }
 
 export function createSentenceQueue<T>(): SentenceQueueEpisode<T> {
@@ -25,7 +27,8 @@ export function createSentenceQueue<T>(): SentenceQueueEpisode<T> {
     playing: null,
     buffered: new Map(),
     fetching: null,
-    dropped: false
+    dropped: false,
+    open: false
   }
 }
 
@@ -36,6 +39,7 @@ export function startQueue<T>(
 ): SentenceQueueEpisode<T> {
   queue.started = true
   queue.dropped = false
+  queue.open = false
   queue.total = Number.isInteger(total) && total > 0 ? total : 0
   queue.nextPlay = 0
   queue.nextFetch = 0
@@ -47,6 +51,12 @@ export function startQueue<T>(
     queue.nextFetch = 1
   }
   return queue
+}
+
+export function appendSentences<T>(queue: SentenceQueueEpisode<T>, count: number): void {
+  if (queue.started && !queue.dropped && count > 0) {
+    queue.total += count
+  }
 }
 
 export function claimNextSentence<T>(queue: SentenceQueueEpisode<T>): number | null {
@@ -106,6 +116,7 @@ export function markSentenceEnded<T>(queue: SentenceQueueEpisode<T>): void {
 export function dropQueue<T>(queue: SentenceQueueEpisode<T>): SentenceQueueEpisode<T> {
   queue.started = false
   queue.dropped = true
+  queue.open = false
   queue.total = 0
   queue.nextPlay = 0
   queue.nextFetch = 0
@@ -118,6 +129,7 @@ export function dropQueue<T>(queue: SentenceQueueEpisode<T>): SentenceQueueEpiso
 export function isQueueExhausted<T>(queue: SentenceQueueEpisode<T>): boolean {
   return (
     queue.started &&
+    !queue.open &&
     queue.playing === null &&
     queue.nextPlay >= queue.total &&
     queue.fetching === null
