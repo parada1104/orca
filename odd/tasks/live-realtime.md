@@ -88,3 +88,11 @@ Local commits only, no push, no acoustic E2E on the Mac (unit tests and fixtures
   - closing the confirm-to-capture gap, for example by keeping the monitor ring until the new run starts and feeding it;
   - a test for R3-onset-reset;
   - the verifier's probe cases (dictation start without options, pre-roll leak, 15 open/closed phrases) as regression tests, if Robert wants them committed.
+
+## Encargo 12
+
+Source: `.git/encargos/12-gracia-1s-y-build.md`. Parent: «Robert aprobó: gracia por defecto en 1 s, merge a main y build de producción; la instalación la hace él, así que no corras install-fork.sh ni abras la app. Termina con LISTO encargo-12 y dime versión, ruta de latest-mac.yml y si el build salió limpio.»
+
+- E12-S1: «El valor por defecto del tiempo de gracia pasa a **1000 ms** (`DEFAULT_LIVE_VOICE_GRACE_MS`). Las opciones de Ajustes → Voz no cambian (Desactivado, 1, 1,5, 2,5, 4 s). [...] Con eso el silencio por defecto antes de enviar queda en 2,2 s (1,2 s + 1 s).» Commit `1955ccd6e11`. RED: the settings test, expecting 1000, failed at 1500. No UI copy states the default, so none changed. The `speech-types` comment now reads «Absent = 1000».
+- E12-S2: the voice suites (shared live-voice + native-chat voice) passed 193/193, and `pnpm check:changed --base=main` passed 42/42 (36 files since `53e692e41e`). Native assess: medium, review not due (under budget).
+- E12-S3–S6: merge to `main` in `.worktrees/main`, production build, no install, local commits only. Results below.
