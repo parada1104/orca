@@ -92,7 +92,10 @@ describe('LiveVoiceSessionController: the sending phase', () => {
       }
     })
     resetDictationMeter()
-    useAppStore.setState({ dictationState: 'idle' })
+    useAppStore.setState({
+      dictationState: 'idle',
+      settings: { voice: { liveVoiceGraceMs: 0 } } as never
+    })
     render(<LiveVoiceSessionController />)
     act(() => useChatVoiceStore.getState().startLiveVoice(owner))
   })
@@ -311,5 +314,115 @@ describe('LiveVoiceSessionController: the sending phase', () => {
     expect(firstText()?.samples).toBe(1)
     expect(firstText()?.p50Ms).toBeGreaterThanOrEqual(700)
     expect(firstText()?.p50Ms).toBeLessThan(1000)
+  })
+
+  describe('with the grace to keep talking on', () => {
+    const GRACE_MS = 1500
+    // The meter store drops a repeated identical level, so each burst differs a little.
+    let burst = 0
+    const speak = (): void =>
+      act(() =>
+        publishDictationMeter({ level: 0.5 + 0.01 * ++burst, isSpeaking: true, isClipping: false })
+      )
+    /** Spoken for 300 ms, then silent for `silenceMs`. */
+    async function speakThenSilence(silenceMs: number): Promise<void> {
+      await advance(300)
+      speak()
+      await advance(silenceMs)
+    }
+
+    beforeEach(() => {
+      act(() =>
+        useAppStore.setState({ settings: { voice: { liveVoiceGraceMs: GRACE_MS } } as never })
+      )
+    })
+
+    it('keeps the mic and the turn open through the grace, then sends once', async () => {
+      beginRun('hola irma')
+      await speakThenSilence(END_OF_TURN_MS + GRACE_MS - 400)
+      expect(phase()).toBe('listening')
+      expect(actions()).toEqual(['start'])
+
+      await advance(500)
+      expect(phase()).toBe('sending')
+      expect(actions()).toEqual(['start', 'stop'])
+      dictation('idle')
+      await advance(10)
+
+      expect(phase()).toBe('thinking')
+      expect(sent()).toHaveBeenCalledTimes(1)
+      expect(sent().mock.calls[0][0].prompt).toBe('hola irma')
+    })
+
+    it('joins what is said again within the grace into the same message', async () => {
+      const sink = beginRun('primero')
+      await speakThenSilence(END_OF_TURN_MS + 1000)
+      sink.insert('segundo')
+      await speakThenSilence(END_OF_TURN_MS + 1000)
+      expect(phase()).toBe('listening')
+      expect(sent()).not.toHaveBeenCalled()
+
+      await advance(600)
+      expect(phase()).toBe('sending')
+      dictation('idle')
+      await advance(10)
+
+      expect(sent()).toHaveBeenCalledTimes(1)
+      expect(sent().mock.calls[0][0].prompt).toBe('primero segundo')
+      expect(starts()).toBe(1)
+    })
+
+    it('adds nothing after the transcript: the send follows the idle at once', async () => {
+      beginRun('hola irma')
+      await speakThenSilence(END_OF_TURN_MS + GRACE_MS + 100)
+      dictation('stopping')
+      await advance(3000)
+      expect(sent()).not.toHaveBeenCalled()
+
+      dictation('idle')
+      await advance(10)
+      expect(sent()).toHaveBeenCalledTimes(1)
+    })
+
+    it('muting mid-grace sends what there is', async () => {
+      beginRun('hola irma')
+      await speakThenSilence(END_OF_TURN_MS + 300)
+      act(() => useChatVoiceStore.getState().dispatchLiveVoice({ type: 'mute' }))
+      expect(phase()).toBe('sending')
+      dictation('idle')
+      await advance(10)
+
+      expect(phase()).toBe('thinking')
+      expect(sent()).toHaveBeenCalledTimes(1)
+    })
+
+    it('a connector after the grace still holds the turn up to 2 s more', async () => {
+      beginRun('Revisa el informe y')
+      await speakThenSilence(END_OF_TURN_MS + GRACE_MS + 100)
+      dictation('idle')
+      await advance(10)
+      expect(phase()).toBe('listening')
+      expect(sent()).not.toHaveBeenCalled()
+
+      await advance(2200)
+      expect(sent()).toHaveBeenCalledTimes(1)
+      expect(sent().mock.calls[0][0].prompt).toBe('Revisa el informe y')
+    })
+
+    it('never leaves sending stuck when the closed turn is never handed over', async () => {
+      beginRun('hola irma')
+      await speakThenSilence(END_OF_TURN_MS + GRACE_MS + 100)
+      expect(phase()).toBe('sending')
+
+      dictation('error')
+      await advance(RECOVERY_WAIT_MS)
+      expect(phase()).toBe('listening')
+    })
+  })
+
+  it('with the grace Off a turn closes after the end-of-turn silence alone', async () => {
+    beginRun('hola irma')
+    await speakThenFallSilent()
+    expect(phase()).toBe('sending')
   })
 })

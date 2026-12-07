@@ -9,6 +9,7 @@ import {
   liveVoiceOnsetDb,
   sensitivityForNoiseFloor
 } from './live-voice-settings'
+import { LIVE_VOICE_GRACE_CHOICES_MS } from './live-voice-grace'
 
 describe('liveVoiceOnsetDb', () => {
   it('maps the slider between the quiet-room and noisy-room onsets', () => {
@@ -97,6 +98,18 @@ describe('liveVoiceConfig', () => {
       const voice = { ...getDefaultVoiceSettings(), liveVoiceEndOfTurnMs: choice }
       expect(liveVoiceConfig(voice).endOfTurnMs).toBe(choice)
     }
+  })
+})
+
+describe('the grace to keep talking', () => {
+  it('offers Off, 1 s, 1.5 s, 2.5 s and 4 s, and defaults to 1.5 s', () => {
+    expect(LIVE_VOICE_GRACE_CHOICES_MS).toEqual([0, 1000, 1500, 2500, 4000])
+    const base = getDefaultVoiceSettings()
+    expect(liveVoiceConfig(base).graceMs).toBe(1500)
+    for (const choice of LIVE_VOICE_GRACE_CHOICES_MS) {
+      expect(liveVoiceConfig({ ...base, liveVoiceGraceMs: choice }).graceMs).toBe(choice)
+    }
+    expect(liveVoiceConfig({ ...base, liveVoiceGraceMs: 77 }).graceMs).toBe(1500)
   })
 })
 

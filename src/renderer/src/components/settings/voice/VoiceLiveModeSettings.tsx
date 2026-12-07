@@ -12,12 +12,16 @@ import {
   MIN_LIVE_VOICE_SPEED,
   liveVoiceOnsetDb
 } from '../../../../../shared/speech/live-voice/live-voice-settings'
+import {
+  DEFAULT_LIVE_VOICE_GRACE_MS,
+  LIVE_VOICE_GRACE_CHOICES_MS
+} from '../../../../../shared/speech/live-voice/live-voice-grace'
 import type { OutputDevicePolicyName } from '../../../../../shared/speech/live-voice/output-device-policy'
 import {
   DEFAULT_LIVE_VOICE_ACK_DELAY_MS,
   LIVE_VOICE_ACK_DELAY_CHOICES_MS
 } from '../../../../../shared/speech/live-voice/live-voice-ack'
-import { useTranslate } from '@/i18n/use-translate'
+import { useIntlLocale, useTranslate } from '@/i18n/use-translate'
 import { Input } from '../../ui/input'
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '../../ui/select'
 import { Slider } from '../../ui/slider'
@@ -55,7 +59,9 @@ export function VoiceLiveModeSettings({
   onUpdateVoiceSettings
 }: VoiceLiveModeSettingsProps): React.JSX.Element {
   const t = useTranslate()
+  const intlLocale = useIntlLocale()
   const endOfTurnId = useId()
+  const graceId = useId()
   const interruptAfterId = useId()
   const policyId = useId()
   const speedId = useId()
@@ -143,6 +149,37 @@ export function VoiceLiveModeSettings({
                   {t('components.settings.voice.liveMode.milliseconds', '{{value}} ms', {
                     value: milliseconds
                   })}
+                </SelectItem>
+              ))}
+            </SelectContent>
+          </Select>
+        }
+      />
+
+      <SettingsRow
+        label={t('components.settings.voice.liveMode.grace', 'Time to keep talking')}
+        description={t(
+          'components.settings.voice.liveMode.graceDescription',
+          'After the end-of-turn silence, the message waits this long in case you go on. What you add joins the same message.'
+        )}
+        labelId={graceId}
+        control={
+          <Select
+            value={String(voiceSettings.liveVoiceGraceMs ?? DEFAULT_LIVE_VOICE_GRACE_MS)}
+            onValueChange={(value) => onUpdateVoiceSettings({ liveVoiceGraceMs: Number(value) })}
+            disabled={!liveVoice}
+          >
+            <SelectTrigger size="sm" className="min-w-32" aria-labelledby={graceId}>
+              <SelectValue />
+            </SelectTrigger>
+            <SelectContent>
+              {LIVE_VOICE_GRACE_CHOICES_MS.map((milliseconds) => (
+                <SelectItem key={milliseconds} value={String(milliseconds)}>
+                  {milliseconds === 0
+                    ? t('components.settings.voice.liveMode.graceOff', 'Off')
+                    : t('components.settings.voice.liveMode.seconds', '{{value}} s', {
+                        value: new Intl.NumberFormat(intlLocale).format(milliseconds / 1000)
+                      })}
                 </SelectItem>
               ))}
             </SelectContent>

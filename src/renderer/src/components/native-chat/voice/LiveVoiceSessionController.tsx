@@ -250,7 +250,8 @@ export function LiveVoiceSessionController(): React.JSX.Element | null {
           nowMs: now,
           turnStartedMs,
           lastSpeechMs,
-          endOfTurnMs: config.endOfTurnMs
+          endOfTurnMs: config.endOfTurnMs,
+          graceMs: config.graceMs
         })
         if (decision === 'end_turn') {
           // A blip of noise is not a message; drop the words instead of sending them.
@@ -270,7 +271,14 @@ export function LiveVoiceSessionController(): React.JSX.Element | null {
       offMeter()
       stopTicking()
     }
-  }, [config.endOfTurnMs, config.speechLevel, dispatchLiveVoice, handTurnOver, listening])
+  }, [
+    config.endOfTurnMs,
+    config.graceMs,
+    config.speechLevel,
+    dispatchLiveVoice,
+    handTurnOver,
+    listening
+  ])
 
   // The run's finals are in the turn buffer once dictation goes idle: send them and hand the turn over.
   useEffect(() => {

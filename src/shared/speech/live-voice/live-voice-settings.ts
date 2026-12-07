@@ -3,6 +3,7 @@ import { DEFAULT_SPEECH_GATE_THRESHOLDS, type SpeechGateThresholds } from './spe
 import { DEFAULT_SPEECH_VAD, type SpeechVadOptions } from './speech-vad'
 import { BARGE_MONITOR_VAD, DEFAULT_BARGE_IN } from './speech-barge-in'
 import { DEFAULT_LIVE_VOICE_ACK_DELAY_MS, LIVE_VOICE_ACK_DELAY_CHOICES_MS } from './live-voice-ack'
+import { DEFAULT_LIVE_VOICE_GRACE_MS, LIVE_VOICE_GRACE_CHOICES_MS } from './live-voice-grace'
 import { DEFAULT_OUTPUT_DEVICE_POLICY, type OutputDevicePolicyName } from './output-device-policy'
 
 /**
@@ -29,6 +30,8 @@ export const LIVE_VOICE_INTERRUPT_CHOICES_MS = [300, 500, 800] as const
 
 export type LiveVoiceConfig = {
   endOfTurnMs: number
+  /** Silence kept on top of endOfTurnMs before the turn closes; 0 = off. */
+  graceMs: number
   /** Cover a turn that stays silent while the agent works. */
   ack: boolean
   ackDelayMs: number
@@ -85,6 +88,9 @@ export function liveVoiceConfig(
   const endOfTurnMs =
     LIVE_VOICE_END_OF_TURN_CHOICES_MS.find((choice) => choice === savedEndOfTurn) ??
     DEFAULT_LIVE_VOICE_END_OF_TURN_MS
+  const graceMs =
+    LIVE_VOICE_GRACE_CHOICES_MS.find((choice) => choice === voice?.liveVoiceGraceMs) ??
+    DEFAULT_LIVE_VOICE_GRACE_MS
   const speed = voice?.liveVoiceSpeed ?? DEFAULT_LIVE_VOICE_SPEED
   const savedAckDelay = voice?.liveVoiceAckDelayMs
   const ackDelayMs =
@@ -92,6 +98,7 @@ export function liveVoiceConfig(
     DEFAULT_LIVE_VOICE_ACK_DELAY_MS
   return {
     endOfTurnMs,
+    graceMs,
     ack: voice?.liveVoiceAck !== false,
     speechLevel: liveVoiceSpeechLevel(sensitivity),
     ackDelayMs,

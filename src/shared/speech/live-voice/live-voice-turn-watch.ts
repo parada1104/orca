@@ -14,12 +14,15 @@ export type LiveVoiceTurnArgs = {
   /** When the user was last heard, or 0 for a turn with no speech yet. */
   lastSpeechMs: number
   endOfTurnMs: number
+  /** Silence added to endOfTurnMs, so speech resuming within it still belongs to the same turn. */
+  graceMs: number
 }
 
 export function liveVoiceTurnDecision({
   nowMs,
   lastSpeechMs,
-  endOfTurnMs
+  endOfTurnMs,
+  graceMs
 }: LiveVoiceTurnArgs): LiveVoiceTurnDecision {
-  return lastSpeechMs > 0 && nowMs - lastSpeechMs >= endOfTurnMs ? 'end_turn' : null
+  return lastSpeechMs > 0 && nowMs - lastSpeechMs >= endOfTurnMs + graceMs ? 'end_turn' : null
 }
