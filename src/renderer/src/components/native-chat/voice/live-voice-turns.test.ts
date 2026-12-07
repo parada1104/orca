@@ -1,5 +1,6 @@
 import { describe, expect, it } from 'vitest'
 import type { DictationSink } from '@/components/dictation/dictation-insertion-target'
+import { handOverLiveVoicePreroll } from './live-voice-preroll'
 import { createLiveVoiceTurns, type LiveVoiceOwner } from './live-voice-turns'
 
 const irma: LiveVoiceOwner = {
@@ -17,11 +18,15 @@ const cody: LiveVoiceOwner = {
 
 function harness(sendResult = true) {
   const sinks: DictationSink[] = []
+  const prerolls: (Float32Array[] | undefined)[] = []
   const sent: { owner: LiveVoiceOwner; text: string }[] = []
   const kept: { owner: LiveVoiceOwner; text: string }[] = []
   let settle: () => void = () => undefined
   const turns = createLiveVoiceTurns({
-    startDictation: (sink) => sinks.push(sink),
+    startDictation: (sink, preroll) => {
+      sinks.push(sink)
+      prerolls.push(preroll)
+    },
     settled: () => new Promise<void>((resolve) => (settle = resolve)),
     send: async (owner, text) => {
       sent.push({ owner, text })
@@ -34,7 +39,7 @@ function harness(sendResult = true) {
     settle()
     return ended
   }
-  return { turns, sinks, sent, kept, end, settleNow: () => settle() }
+  return { turns, sinks, prerolls, sent, kept, end, settleNow: () => settle() }
 }
 
 describe('live voice turns', () => {
@@ -247,5 +252,35 @@ describe('live voice turns left open', () => {
     turns.openTurn()
     expect(turns.isHolding()).toBe(false)
     expect(sent).toEqual([])
+  })
+
+  describe('the pre-roll of an interruption', () => {
+    const frames = [new Float32Array(1600), new Float32Array(1600), new Float32Array(1600)]
+
+    it('seeds the next turn’s dictation once, and credits its length to the turn clock', () => {
+      const { turns, prerolls } = harness()
+      turns.begin(irma)
+      handOverLiveVoicePreroll(frames)
+      turns.openTurn()
+      expect(prerolls[0]).toEqual(frames)
+      expect(turns.takeSeededMs()).toBe(300)
+      expect(turns.takeSeededMs()).toBe(0)
+
+      turns.openTurn()
+      expect(prerolls[1]).toBeUndefined()
+    })
+
+    it('is dropped when the session ends or changes owner', () => {
+      const { turns, prerolls } = harness()
+      turns.begin(irma)
+      handOverLiveVoicePreroll(frames)
+      turns.end()
+      turns.begin(irma)
+      turns.openTurn()
+      handOverLiveVoicePreroll(frames)
+      turns.begin(cody)
+      turns.openTurn()
+      expect(prerolls).toEqual([undefined, undefined])
+    })
   })
 })

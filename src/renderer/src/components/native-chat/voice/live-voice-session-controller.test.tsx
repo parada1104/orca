@@ -15,15 +15,16 @@ import { structuredAgentSessionDraftScopeKey } from '../drafts/native-chat-draft
 import { useChatVoiceStore } from './chat-voice-store'
 import { LiveVoiceSessionController } from './LiveVoiceSessionController'
 import { liveVoiceLatency } from './live-voice-latency-ledger'
+import { stopSpeaking } from './spoken-reply'
 import type * as SpokenReply from './spoken-reply'
 
 vi.mock('@/lib/agent-session/messaging/agent-message-send', () => ({
   sendMessageToAgent: vi.fn()
 }))
-vi.mock('@/components/dictation/use-audio-capture', () => {
-  const capture = { start: vi.fn(), stop: vi.fn() }
-  return { useAudioCapture: () => capture }
-})
+const monitorCapture = vi.hoisted(() => ({ start: vi.fn(), stop: vi.fn() }))
+vi.mock('@/components/dictation/use-audio-capture', () => ({
+  useAudioCapture: () => monitorCapture
+}))
 vi.mock('@/components/dictation/dictation-control-events', () => ({
   dispatchDictationControl: vi.fn()
 }))
@@ -45,6 +46,8 @@ const phase = () => useChatVoiceStore.getState().liveVoice.phase
 const sent = () => vi.mocked(sendMessageToAgent)
 const actions = () => commands.mock.calls.map(([action]) => action)
 const starts = () => actions().filter((action) => action === 'start').length
+const latestPreroll = (): Float32Array[] | undefined =>
+  commands.mock.calls.findLast(([action]) => action === 'start')?.[1]?.preroll
 const latestSink = (): DictationSink => {
   const start = commands.mock.calls.findLast(([action]) => action === 'start')
   if (!start?.[1]?.sink) {
@@ -424,5 +427,85 @@ describe('LiveVoiceSessionController: the sending phase', () => {
     beginRun('hola irma')
     await speakThenFallSilent()
     expect(phase()).toBe('sending')
+  })
+
+  describe('an interruption keeps what was said over the reply', () => {
+    const voiced = (): Float32Array =>
+      Float32Array.from(
+        { length: 1600 },
+        (_, index) => 0.3 * Math.sin((2 * Math.PI * 440 * index) / 16000)
+      )
+    /** The bot speaks, the user talks over it until the barge-in confirms; returns the voiced frames heard. */
+    async function talkOverTheReply(working: boolean): Promise<Float32Array[]> {
+      act(() => useChatVoiceStore.getState().setLiveVoiceWorking(working))
+      act(() => useChatVoiceStore.getState().dispatchLiveVoice({ type: 'speech-start' }))
+      await advance(0)
+      const onFrame = monitorCapture.start.mock.calls.at(-1)?.[0].onFrame
+      if (!onFrame) {
+        throw new Error('the barge-in monitor never started')
+      }
+      const feed = async (frame: Float32Array): Promise<void> => {
+        act(() => onFrame(frame))
+        await advance(100)
+      }
+      await feed(new Float32Array(1600))
+      await feed(new Float32Array(1600))
+      const heard: Float32Array[] = []
+      while (phase() === 'speaking' && heard.length < 20) {
+        heard.push(voiced())
+        await feed(heard.at(-1)!)
+      }
+      return heard
+    }
+
+    it.each([false, true])(
+      'cuts the reply, listens, seeds the next turn from the first voiced frame and sends it once (agent working: %s)',
+      async (working) => {
+        const heard = await talkOverTheReply(working)
+
+        expect(stopSpeaking).toHaveBeenCalled()
+        expect(phase()).toBe('listening')
+        expect(starts()).toBe(2)
+        const preroll = latestPreroll()
+        expect(preroll).toHaveLength(heard.length)
+        preroll?.forEach((frame, index) => expect(frame).toBe(heard[index]))
+
+        beginRun('para, mejor así.')
+        await speakThenFallSilent()
+        dictation('idle')
+        await advance(10)
+
+        expect(sent()).toHaveBeenCalledTimes(1)
+        expect(sent().mock.calls[0][0].prompt).toBe('para, mejor así.')
+        expect(sent().mock.calls[0][0]).not.toHaveProperty('delivery')
+        expect(latestPreroll()).toEqual(preroll)
+      }
+    )
+
+    it('counts the pre-roll as speech, so a turn that hears nothing more still ends and sends', async () => {
+      await talkOverTheReply(false)
+      beginRun('para')
+      await advance(END_OF_TURN_MS + 200)
+      expect(phase()).toBe('sending')
+
+      dictation('idle')
+      await advance(10)
+      expect(sent()).toHaveBeenCalledTimes(1)
+      expect(sent().mock.calls[0][0].prompt).toBe('para')
+    })
+
+    it('drops the snapshot when the session ends before a turn used it', async () => {
+      dictation('stopping')
+      await talkOverTheReply(false)
+      expect(phase()).toBe('listening')
+      expect(starts()).toBe(1)
+
+      act(() => useChatVoiceStore.getState().stopLiveVoice())
+      dictation('idle')
+      act(() => useChatVoiceStore.getState().startLiveVoice(owner))
+
+      expect(starts()).toBe(2)
+      expect(latestPreroll()).toBeUndefined()
+    })
   })
 })

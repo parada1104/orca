@@ -26,7 +26,9 @@ export type DictationKeptRecording = {
 export function createDictationKeptRecording(
   target: DictationInsertionTarget | null,
   deliver: DictationTranscriptDelivery,
-  context: DictationContext
+  context: DictationContext,
+  /** Audio heard before the run: it comes first, ahead of what the capture adds. */
+  preroll: Float32Array[] = []
 ): DictationKeptRecording & {
   keep: (samples: Float32Array) => void
   /** The host stopped accepting audio at its own cap, so the first ten minutes are all it would hear. */
@@ -59,12 +61,27 @@ export function createDictationKeptRecording(
       recording.complete = true
     }
   }
+  preroll.forEach(recording.keep)
   return recording
 }
 
 /** Whether a failure can offer Retry: some audio was kept, and all of it. */
 export function canRetryDictation(recording: DictationKeptRecording | null): boolean {
   return recording !== null && recording.complete && recording.chunks.length > 0
+}
+
+/** Audio heard before the run started goes to the engine first, ahead of the buffered capture. */
+export async function feedDictationPreroll(
+  frames: Float32Array[],
+  sessionId: string,
+  isCurrent: () => boolean
+): Promise<void> {
+  for (const frame of frames) {
+    if (!isCurrent()) {
+      return
+    }
+    await window.api.speech.feedAudio(frame, DICTATION_SAMPLE_RATE, sessionId)
+  }
 }
 
 // Ten-second blocks keep a retried recording to a few hundred feeds instead of one per 100 ms frame.

@@ -4,13 +4,14 @@ import { useAppStoreKey } from '@/store/use-app-store-keys'
 import { useAudioCapture } from '@/components/dictation/use-audio-capture'
 import { DictationIndicator } from './DictationIndicator'
 import { captureInsertionTarget } from './dictation-insertion-target'
-import { takeDictationStartSink } from './dictation-control-events'
+import { takeDictationStartPreroll, takeDictationStartSink } from './dictation-control-events'
 import { LiveVoiceSessionController } from '../native-chat/voice/LiveVoiceSessionController'
 import { captureDictationContext } from './dictation-context'
 import { dictationPillAnchorFor, type DictationPillAnchor } from './dictation-pill-anchor'
 import {
   canRetryDictation,
   createDictationKeptRecording,
+  feedDictationPreroll,
   type DictationKeptRecording
 } from './dictation-kept-recording'
 import { useDictationRetry } from './use-dictation-retry'
@@ -216,6 +217,7 @@ export function DictationController() {
 
   const startDictation = useCallback(async () => {
     const sink = takeDictationStartSink()
+    const preroll = takeDictationStartPreroll()
     if (!canStartDictation(sessionRef.current.phase)) {
       return
     }
@@ -245,7 +247,7 @@ export function DictationController() {
     const isCurrent = (): boolean => sessionRef.current.run === run
     const insertionTarget = sink ? captureInsertionTarget(sink) : focusedTarget
     const deliver = createDictationTranscriptDelivery(shouldHoldForCleanup())
-    const kept = createDictationKeptRecording(insertionTarget, deliver, context)
+    const kept = createDictationKeptRecording(insertionTarget, deliver, context, preroll)
     deliverRef.current = (text) => deliver(text, kept.target)
     keptRef.current = kept
     setRecordingKey((key) => key + 1)
@@ -302,6 +304,7 @@ export function DictationController() {
 
       await window.api.speech.startDictation(modelId, context, sessionId)
       if (isCurrent()) {
+        await feedDictationPreroll(preroll, sessionId, isCurrent)
         await flushBufferedAudio()
       }
       if (!isCurrent()) {

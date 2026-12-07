@@ -46,7 +46,7 @@ const REPLY_IDLE_GRACE_MS = 1000
 const MIN_TURN_SPEECH_MS = 250
 
 const turns = createLiveVoiceTurns({
-  startDictation: (sink) => dispatchDictationControl('start', { sink }),
+  startDictation: (sink, preroll) => dispatchDictationControl('start', { sink, preroll }),
   // A final reaches its sink in microtasks only, so one macrotask later every final of the run is in.
   settled: () => new Promise((resolve) => setTimeout(resolve, 0)),
   send: async (owner, text) => {
@@ -226,6 +226,12 @@ export function LiveVoiceSessionController(): React.JSX.Element | null {
       intervalMs: TURN_END_TICK_MS,
       run: () => {
         const now = performance.now()
+        // Speech heard over an interrupted reply seeded this turn: the user is mid-sentence.
+        const seeded = turns.takeSeededMs()
+        if (seeded > 0) {
+          lastSpeechMs = now
+          spokenMs += seeded
+        }
         // A turn reopened after a connector that hears nothing new goes out as it was.
         if (
           lastSpeechMs === 0 &&

@@ -15,6 +15,8 @@ export type PrerollRing = {
   push: (frame: Float32Array, nowMs: number) => void
   /** Frames captured since `nowMs` minus the kept lead, oldest first. */
   take: (nowMs: number) => Float32Array[]
+  /** Frames captured at or after `onsetMs`, oldest first. */
+  since: (onsetMs: number) => Float32Array[]
   clear: () => void
   leadMs: () => number
 }
@@ -37,6 +39,8 @@ export function createPrerollRing(
       const sinceMs = nowMs - keepMs
       return frames.filter((frame) => frame.atMs >= sinceMs).map((frame) => frame.samples)
     },
+    since: (onsetMs) =>
+      frames.filter((frame) => frame.atMs >= onsetMs).map((frame) => frame.samples),
     clear: () => {
       frames.length = 0
     },

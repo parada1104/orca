@@ -32,4 +32,13 @@ describe('createPrerollRing', () => {
     expect(ring.leadMs()).toBe(0)
     expect(ring.take(200)).toEqual([])
   })
+
+  it('replays the frames since an onset in order and leaves earlier ones out', () => {
+    const ring = createPrerollRing(100)
+    for (let index = 0; index < 6; index++) {
+      ring.push(frame(index), index * 100)
+    }
+    expect(ring.since(300).map((samples) => samples[0])).toEqual([3, 4, 5])
+    expect(ring.since(900)).toEqual([])
+  })
 })

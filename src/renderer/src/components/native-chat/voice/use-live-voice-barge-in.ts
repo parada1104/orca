@@ -6,21 +6,30 @@ import {
   gatedLevelDb,
   speechFrameFeatures
 } from '../../../../../shared/speech/live-voice/speech-frame-features'
+import { createPrerollRing } from '../../../../../shared/speech/live-voice/speech-preroll'
 import { createSpeechVad } from '../../../../../shared/speech/live-voice/speech-vad'
 import { createBargeIn } from '../../../../../shared/speech/live-voice/speech-barge-in'
 import {
   classifyOutputDevice,
   outputDevicePolicy
 } from '../../../../../shared/speech/live-voice/output-device-policy'
+import {
+  dropLiveVoicePrerollOnForeignDictation,
+  handOverLiveVoicePreroll
+} from './live-voice-preroll'
 import { installLiveVoiceInterval } from './live-voice-interval'
 import { liveVoiceLatency } from './live-voice-latency-ledger'
 import { liveVoiceSessionCommands } from './live-voice-session-api'
 import { setSpokenReplyVolume } from './spoken-reply'
 
 const TICK_MS = 100
+const FRAME_MS = 100
+// speech_start fires on the second voiced frame, so the run began one frame earlier.
+const ONSET_LEAD_MS = 1.5 * FRAME_MS
 
 export function useLiveVoiceBargeIn(monitorBargeIn: boolean, config: LiveVoiceConfig): void {
   const monitorCapture = useAudioCapture()
+  useEffect(dropLiveVoicePrerollOnForeignDictation, [])
   // Barge-in: a second, host-free capture hears the user over the reply and cuts it.
   useEffect(() => {
     if (!monitorBargeIn || !config.interrupt) {
@@ -28,6 +37,7 @@ export function useLiveVoiceBargeIn(monitorBargeIn: boolean, config: LiveVoiceCo
     }
     const vad = createSpeechVad(config.bargeVad)
     const barge = createBargeIn({ confirmMs: config.bargeConfirmMs })
+    const ring = createPrerollRing(FRAME_MS)
     let onsetAt = 0
     let cancelled = false
     let policy: ReturnType<typeof outputDevicePolicy> | null = null
@@ -49,12 +59,16 @@ export function useLiveVoiceBargeIn(monitorBargeIn: boolean, config: LiveVoiceCo
             speechFrameFeatures(samples, DICTATION_SAMPLE_RATE),
             config.gate
           )
-          const event = vad.push(level, performance.now())
+          const now = performance.now()
+          ring.push(samples, now)
+          const event = vad.push(level, now)
           if (!event) {
             return
           }
-          onsetAt = performance.now()
-          barge.onActivity(event, onsetAt)
+          if (event === 'speech_start') {
+            onsetAt = now
+          }
+          barge.onActivity(event, now)
         }
       })
     }
@@ -72,6 +86,8 @@ export function useLiveVoiceBargeIn(monitorBargeIn: boolean, config: LiveVoiceCo
         if (decision === 'confirm') {
           liveVoiceLatency.since('interrupt_stop', onsetAt, performance.now())
           setSpokenReplyVolume(1)
+          // The monitor stops with the speaking phase, so the run's audio goes to the next turn now.
+          handOverLiveVoicePreroll(ring.since(onsetAt - ONSET_LEAD_MS))
           liveVoiceSessionCommands.interrupt()
         }
       }

@@ -1,5 +1,10 @@
 import type { DictationSink } from '@/components/dictation/dictation-insertion-target'
 import { appendDictationText } from '../../../../../shared/speech/dictation/dictation-transcript-spacing'
+import {
+  clearLiveVoicePreroll,
+  liveVoicePrerollMs,
+  takeLiveVoicePreroll
+} from './live-voice-preroll'
 import { isOpenTranscript } from '../../../../../shared/speech/live-voice/live-voice-open-transcript'
 
 /** The conversation a live session belongs to, fixed when its button is pressed, never by focus. */
@@ -12,7 +17,8 @@ export type LiveVoiceOwner = {
 }
 
 export type LiveVoiceTurnsDeps = {
-  startDictation: (sink: DictationSink) => void
+  /** `preroll`: frames heard just before the run, fed ahead of its own audio. */
+  startDictation: (sink: DictationSink, preroll?: Float32Array[]) => void
   /** Resolves once every final of the ended run has reached its sink. */
   settled: () => Promise<void>
   /** Resolves whether the bot's session took the message. */
@@ -35,6 +41,7 @@ export function createLiveVoiceTurns(deps: LiveVoiceTurnsDeps) {
   let owner: LiveVoiceOwner | null = null
   let turn: Turn | null = null
   let held = ''
+  let seededMs = 0
 
   const wordsOf = (own: Turn): string =>
     appendDictationText(own.carried, own.discard ? '' : own.text).trim()
@@ -74,11 +81,13 @@ export function createLiveVoiceTurns(deps: LiveVoiceTurnsDeps) {
       owner = next
       turn = null
       held = ''
+      clearLiveVoicePreroll()
     },
     end(): void {
       owner = null
       turn = null
       held = ''
+      clearLiveVoicePreroll()
     },
     openTurn(): void {
       if (!owner) {
@@ -87,7 +96,15 @@ export function createLiveVoiceTurns(deps: LiveVoiceTurnsDeps) {
       const own: Turn = { began: false, text: '', discard: false, carried: held }
       held = ''
       turn = own
-      deps.startDictation(sinkFor(own, owner))
+      const preroll = takeLiveVoicePreroll()
+      seededMs = liveVoicePrerollMs(preroll)
+      deps.startDictation(sinkFor(own, owner), preroll)
+    },
+    /** The speech already in the open turn's pre-roll, once: the end-of-turn clock counts it as heard. */
+    takeSeededMs(): number {
+      const ms = seededMs
+      seededMs = 0
+      return ms
     },
     /** Too little speech to be a message: the turn closes without sending. */
     discardTurn(): void {
