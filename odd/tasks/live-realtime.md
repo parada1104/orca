@@ -14,13 +14,17 @@ Local commits only, no push, no acoustic E2E on the Mac (unit tests and fixtures
 
 ## Tasks
 
-- T1 (S3, S5): end-of-turn default 1200 ms with 500–2000 options, open-transcript grace — inline — commit: pending
-- T2 (S4): `reply_first_text` latency mark — inline — commit: pending
-- T3 (S1): speak the streaming reply sentence by sentence — inline — commit: pending
-- T4 (S2): barge-in stops the reply, keeps the pre-roll, sends one steer-or-normal turn — inline — commit: pending
+- T1 (S3, S5): end-of-turn default 1200 ms with 500–2000 options, open-transcript grace — inline — commit: 3844a23f7f7
+- T2 (S4): `reply_first_text` latency mark — inline — commit: 3cd59941daf
+- T3 (S1): speak the streaming reply sentence by sentence — worker (context backstop) — commit: pending
+- T4 (S2): barge-in stops the reply, keeps the pre-roll, sends one steer-or-normal turn — worker (context backstop) — commit: pending
 - T5 (S6): `pnpm check:changed --base=main`, closing log — inline — commit: pending
 
 ## Log
 
 - L1: Robert (verbatim): «hoy estamos turno a turno y si bien puedo interrumpirlo seguimos muy turno a turno si yo termino de hablar porque me callé 1s jajaja tengo que esperar a que le de la matraca; debemos mejorar un poco en realtime». Parent request: «Lee y ejecuta de principio a fin /Users/robert/proyectos/orca-voice/.git/encargos/11-realtime.md (worktree actual, rama feat/live-realtime). Respeta sus restricciones: nada de prueba acústica en el Mac; commits locales por unidad sin push; check:changed en verde; registra el encargo en odd/tasks/live-realtime.md. Termina con LISTO encargo-11.»
 - L2: Given diagnosis (encargo, not repeated): (a) speech waits for the row to be `settled`; (b) `liveVoiceSessionCommands.interrupt` cuts audio but not the agent turn, and the audio heard before confirmation is dropped; (c) end of turn is pure silence, 800 ms by default.
+- L3 (T1): «abierta» = the final ends on one of the listed connectors (accent-sensitive, so «sí» closes and «si» opens; trailing STT punctuation ignored) or on `, ; : —`. A text with no closing punctuation and no connector is sent at once, as today. The held words carry into the reopened run's turn; only new words can hold the turn again; noise after a hold sends the held words; a muted mic never holds. Hold expiry (2 s with no speech since the mic reopened) cancels the empty run and sends the held words. Default 1200 ms comes from `DEFAULT_LIVE_VOICE_END_OF_TURN_MS`, not the unused `createTurnEnder` default. RED: the new pure tests, the settings tests (800 default, no 2000) and the turns tests. The barge-in effect moved to `use-live-voice-barge-in.ts` unchanged, so the controller stays under the 400-line lint.
+- L4 (T2): `reply_first_text` is recorded once per sent turn, from the same send mark as `first_audio`, on the first `agentWroteAt` change after it. Settings → Voz lists every stage, so it appears there by its raw name like the others; nothing in the chat UI. RED: controller test (no stage).
+- L5 (decision, open item 1): «the turn that was speaking is still running» = `useChatVoiceStore.liveVoiceWorking`, the same flag the acknowledgement reads (`LiveVoiceOwnerReply` → host `working` flag with derived fallback).
+- L6 (routing): the parent context passed the 150k backstop after T2, so T3 (S1) and T4 (S2) went to two background workers with disjoint edit surfaces; the parent commits each.
