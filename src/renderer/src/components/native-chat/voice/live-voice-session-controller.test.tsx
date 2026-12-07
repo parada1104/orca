@@ -97,6 +97,7 @@ describe('LiveVoiceSessionController: the sending phase', () => {
     resetDictationMeter()
     useAppStore.setState({
       dictationState: 'idle',
+      // oxlint-disable-next-line typescript/consistent-type-assertions -- SAFETY: the controller reads only settings.voice
       settings: { voice: { liveVoiceGraceMs: 0 } } as never
     })
     render(<LiveVoiceSessionController />)
@@ -336,6 +337,7 @@ describe('LiveVoiceSessionController: the sending phase', () => {
 
     beforeEach(() => {
       act(() =>
+        // oxlint-disable-next-line typescript/consistent-type-assertions -- SAFETY: the controller reads only settings.voice
         useAppStore.setState({ settings: { voice: { liveVoiceGraceMs: GRACE_MS } } as never })
       )
     })

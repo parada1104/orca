@@ -19,8 +19,16 @@ class FakeAudio extends EventTarget {
 
 const feed = (id: string, text: string, final = false) =>
   speakLiveReply(id, text, { final, closing: CLOSING })
-const settle = () =>
-  vi.waitFor(() => expect(useSpokenReplyStore.getState().playingMessageId).toBeNull())
+/** The reply ended on its own: marked spoken and nothing loading or playing. */
+const settle = (id: string) =>
+  vi.waitFor(() => {
+    const { playingMessageId, loadingMessageId, spokenMessageIds } = useSpokenReplyStore.getState()
+    expect({ playingMessageId, loadingMessageId, spoken: spokenMessageIds.has(id) }).toEqual({
+      playingMessageId: null,
+      loadingMessageId: null,
+      spoken: true
+    })
+  })
 
 beforeEach(() => {
   synthesized.length = 0
@@ -58,7 +66,7 @@ describe('speaking a reply while it streams', () => {
     feed('m1', 'One. Two. Thr')
     await vi.waitFor(() => expect(synthesized).toEqual(['One.', 'Two.']))
     feed('m1', 'One. Two. Three', true)
-    await settle()
+    await settle('m1')
     expect(synthesized).toEqual(['One.', 'Two.', 'Three'])
     expect(useSpokenReplyStore.getState().spokenMessageIds.has('m1')).toBe(true)
   })
@@ -68,17 +76,17 @@ describe('speaking a reply while it streams', () => {
     await vi.waitFor(() => expect(synthesized).toEqual(['One.']))
     stopSpeaking()
     feed('m1', 'One. Two. Three. Four', true)
-    await new Promise((resolve) => setTimeout(resolve, 50))
-    expect(synthesized).toEqual(['One.'])
+    expect(useSpokenReplyStore.getState().loadingMessageId).toBeNull()
     feed('m2', 'Fresh one.', true)
-    await vi.waitFor(() => expect(synthesized).toEqual(['One.', 'Fresh one.']))
+    await settle('m2')
+    expect(synthesized).toEqual(['One.', 'Fresh one.'])
   })
 
   it('drops what was queued when the text is rewritten and does not repeat it', async () => {
     feed('m1', 'Alpha one. Beta two. Gamma')
     await vi.waitFor(() => expect(synthesized).toContain('Alpha one.'))
     feed('m1', 'Alpha one. Delta three.', true)
-    await settle()
+    await settle('m1')
     expect(synthesized.filter((text) => text === 'Alpha one.')).toHaveLength(1)
     expect(synthesized).toContain('Delta three.')
   })

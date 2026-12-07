@@ -32,6 +32,7 @@ describe('dictation pre-roll', () => {
     const kept = createDictationKeptRecording(
       null,
       createDictationTranscriptDelivery(),
+      // oxlint-disable-next-line typescript/consistent-type-assertions -- SAFETY: the kept recording never reads the dictation context
       { terms: [] } as never,
       [frame(1), frame(2)]
     )
