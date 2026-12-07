@@ -9,6 +9,8 @@ export const LIVE_VOICE_STAGES = [
   'capture_start',
   'stt_final',
   'first_visible',
+  /** The reply's first text after the send, to set against first_audio. */
+  'reply_first_text',
   'first_audio',
   'interrupt_stop'
 ] as const

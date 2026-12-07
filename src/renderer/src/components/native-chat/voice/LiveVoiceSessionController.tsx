@@ -96,6 +96,7 @@ export function LiveVoiceSessionController(): React.JSX.Element | null {
   const captureStartedAtRef = useRef(0)
   const dictationEndedAtRef = useRef(0)
   const listenWhenIdleRef = useRef(false)
+  const awaitingReplyTextRef = useRef(false)
   const ownerKey = owner?.sessionId ?? null
 
   useEffect(installLiveVoiceFloatBridge, [])
@@ -123,10 +124,26 @@ export function LiveVoiceSessionController(): React.JSX.Element | null {
     (captureStartedAt: number): void => {
       dictationEndedAtRef.current = performance.now()
       liveVoiceLatency.since('stt_final', captureStartedAt, dictationEndedAtRef.current)
+      awaitingReplyTextRef.current = true
       startTurnClock()
       dispatchLiveVoice({ type: 'turn-sent' })
     },
     [dispatchLiveVoice, startTurnClock]
+  )
+  // The first text of the reply to a sent turn, measured from the same send as first_audio.
+  useEffect(
+    () =>
+      useChatVoiceStore.subscribe((state, previous) => {
+        if (awaitingReplyTextRef.current && state.agentWroteAt !== previous.agentWroteAt) {
+          awaitingReplyTextRef.current = false
+          liveVoiceLatency.since(
+            'reply_first_text',
+            dictationEndedAtRef.current,
+            state.agentWroteAt
+          )
+        }
+      }),
+    []
   )
   useEffect(
     () =>

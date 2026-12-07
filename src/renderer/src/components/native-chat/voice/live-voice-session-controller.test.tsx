@@ -14,6 +14,7 @@ import { readNativeChatComposerDraft } from '../drafts/native-chat-composer-draf
 import { structuredAgentSessionDraftScopeKey } from '../drafts/native-chat-draft-scope'
 import { useChatVoiceStore } from './chat-voice-store'
 import { LiveVoiceSessionController } from './LiveVoiceSessionController'
+import { liveVoiceLatency } from './live-voice-latency-ledger'
 import type * as SpokenReply from './spoken-reply'
 
 vi.mock('@/lib/agent-session/messaging/agent-message-send', () => ({
@@ -290,5 +291,25 @@ describe('LiveVoiceSessionController: the sending phase', () => {
       expect(phase()).toBe('thinking')
       expect(sent().mock.calls[0][0].prompt).toBe('Revisa el informe.')
     })
+  })
+
+  it('marks when the reply text started arriving after the send, once per turn', async () => {
+    liveVoiceLatency.reset()
+    const firstText = () =>
+      liveVoiceLatency.report().find((stage) => stage.stage === 'reply_first_text')
+    beginRun('hola irma')
+    await speakThenFallSilent()
+    dictation('idle')
+    await advance(10)
+    expect(firstText()?.samples).toBe(0)
+
+    await advance(700)
+    act(() => useChatVoiceStore.getState().markAgentWrote())
+    await advance(300)
+    act(() => useChatVoiceStore.getState().markAgentWrote())
+
+    expect(firstText()?.samples).toBe(1)
+    expect(firstText()?.p50Ms).toBeGreaterThanOrEqual(700)
+    expect(firstText()?.p50Ms).toBeLessThan(1000)
   })
 })
