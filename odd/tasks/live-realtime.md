@@ -65,3 +65,26 @@ Local commits only, no push, no acoustic E2E on the Mac (unit tests and fixtures
   - S1: a preamble written before a `<!-- spoken: -->` block can be spoken before the block appears, since it cannot be predicted while streaming. A new reply row cuts audio still playing from the previous row. A sentence cut by a rewrite counts as said.
   - S2: a pause between two voiced runs before the barge-in confirms leaves the earlier run out of the pre-roll (advisory R3-onset-reset). How well the STT joins pre-roll and live audio was not tested acoustically. The «steer when the agent works, normal message when idle» behavior comes from the host admission (L9). The idle branch of the host was not traced.
   - A second `.encargo` follow-up could add a test for R3-onset-reset.
+- L19 (independent verifier, `Risk: item 3`, on `4eb9f0c87b7`): 244 tests and 31 of its own probes pass, and `tc:web` is 0. Item 3: no regression path in ordinary dictation. A start without options carries no sink and no pre-roll, and a live pre-roll never leaks into a later start or into `toggle`. An empty pre-roll makes no feed, the kept-recording retry is unchanged, the foreign-dictation clear only hits other dictations, and `begin`/`end` clear the slot.
+
+  Verdicts:
+
+  | S#  | Verdict | Reason                                                        |
+  | --- | ------- | ------------------------------------------------------------- |
+  | S1  | partial | The preamble before a late spoken block is already said (L18) |
+  | S2  | pass    | One send path, with no `delivery`                             |
+  | S3  | pass    |                                                               |
+  | S4  | pass    |                                                               |
+  | S5  | pass    | No visual check                                               |
+  | S6  | partial | Two gaps, below                                               |
+  | S7  | pass    | The parent's `check:changed` run, L17                         |
+
+  S6 gaps: (1) the mic is never closed and reopened; (2) with several stretches the STT re-decode is added after the grace, against «la espera no se suma a la del STT». A single stretch on the on-device recognizer overlaps; other STT engines were not verified.
+
+  New S2 risk (acoustic, untested): audio between the interrupt confirm and the new dictation's mic start is captured by nobody, so a few hundred ms of what follows may be lost. The monitor records with AGC off and dictation with AGC on, so the pre-roll's loudness may differ from the rest of the turn.
+
+  Its «T4 commit pending» note predates `2d67742e061`, which recorded T4's commits. Follow-ups:
+  - an S6 shape B with concurrent dictation sessions;
+  - closing the confirm-to-capture gap, for example by keeping the monitor ring until the new run starts and feeding it;
+  - a test for R3-onset-reset;
+  - the verifier's probe cases (dictation start without options, pre-roll leak, 15 open/closed phrases) as regression tests, if Robert wants them committed.
