@@ -96,3 +96,13 @@ Source: `.git/encargos/12-gracia-1s-y-build.md`. Parent: «Robert aprobó: graci
 - E12-S1: «El valor por defecto del tiempo de gracia pasa a **1000 ms** (`DEFAULT_LIVE_VOICE_GRACE_MS`). Las opciones de Ajustes → Voz no cambian (Desactivado, 1, 1,5, 2,5, 4 s). [...] Con eso el silencio por defecto antes de enviar queda en 2,2 s (1,2 s + 1 s).» Commit `1955ccd6e11`. RED: the settings test, expecting 1000, failed at 1500. No UI copy states the default, so none changed. The `speech-types` comment now reads «Absent = 1000».
 - E12-S2: the voice suites (shared live-voice + native-chat voice) passed 193/193, and `pnpm check:changed --base=main` passed 42/42 (36 files since `53e692e41e`). Native assess: medium, review not due (under budget).
 - E12-S3–S6: merge to `main` in `.worktrees/main`, production build, no install, local commits only. Results below.
+- E12-S3: `main` (`.worktrees/main`, was `53e692e41e7`) fast-forwarded to `feat/live-realtime` at `0a81bb8439e`, since `main` was the branch's direct ancestor. That brings 13 commits: the encargo 11 work, E12-S1 and the log. After the merge, `main` is clean and contains every encargo 11 commit plus `1955ccd6e11`.
+- E12-S4: production build from `.worktrees/main` at `0a81bb8439e`: `pnpm install:release`, then `pnpm -C mobile install --frozen-lockfile`, then `pnpm build:mac`. Exit 0 after 21 min 38 s. The log (`/tmp/e12-build.log`) has no errors; its «error» matches are asset file names. Results:
+  - Version: `1.4.291-local.1796621845779.0a81bb8439e2`.
+  - Manifest: `/Users/robert/proyectos/orca-voice/.worktrees/main/dist/latest-mac.yml`.
+  - App: `/Users/robert/proyectos/orca-voice/.worktrees/main/dist/mac-arm64/Orca.app`; x64 is in `dist/mac/Orca.app`.
+  - Zips for both architectures and the DMGs are in `dist/`.
+  - Signing: no official certificate. `build:mac` signed with the local «Apple Development» identity, as on earlier local builds, and skipped notarization (`notarize: false`).
+  - Packaging checks: `verify-packaged-daemon-entry` OK, `macos-terminal-host` OK.
+- E12-S5: nothing was installed. `docs/install-fork.sh` was not run, the app was not opened, and `/Applications/Orca.app` and `~/.orca` were not touched. Robert installs from Orca: Cmd+Option → Check for Updates → Choose a Local Orca Build → `dist/latest-mac.yml`.
+- E12-S6: local commits only, on `feat/live-realtime` and on `main`, with no push. This log entry is committed after the build, so `main`'s HEAD is one doc-only commit ahead of the built sha `0a81bb8439e2`.
