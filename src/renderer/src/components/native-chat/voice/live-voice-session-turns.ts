@@ -6,32 +6,60 @@ import { dictationSeparators } from '../../../../../shared/speech/dictation/dict
 import { readNativeChatComposerDraft } from '../drafts/native-chat-composer-draft-store'
 import { appendNativeChatDraftCache } from '../drafts/native-chat-draft-views'
 import { structuredAgentSessionDraftScopeKey } from '../drafts/native-chat-draft-scope'
-import { createLiveVoiceTurns } from './live-voice-turns'
+import { createLiveVoiceTurns, type LiveVoiceOwner } from './live-voice-turns'
 import { liveVoiceCancelSettled } from './live-voice-turn-cancel'
 
 // A chat takes one send at a time, so a turn waits for the one before it and for a pending cancel.
 let lastSend: Promise<unknown> = Promise.resolve()
+// A stalled host must not strand every later spoken turn behind one send or cancel.
+const SEND_WAIT_MS = 5000
+
+function boundedWait<T>(wait: Promise<T>, onTimeout: T): Promise<T> {
+  return new Promise((resolve) => {
+    const timer = setTimeout(() => resolve(onTimeout), SEND_WAIT_MS)
+    void wait.then(
+      (value) => {
+        clearTimeout(timer)
+        resolve(value)
+      },
+      () => {
+        clearTimeout(timer)
+        resolve(onTimeout)
+      }
+    )
+  })
+}
+
+export function sendLiveVoiceTurn(
+  owner: LiveVoiceOwner,
+  text: string,
+  delivery?: 'queue-if-active'
+): Promise<boolean> {
+  const previous = lastSend
+  const turn = (async () => {
+    await boundedWait(previous, undefined)
+    // A cancel the host did not take leaves the turn running: the correction must not steer it.
+    const cancelTaken = await boundedWait(liveVoiceCancelSettled(), false)
+    const mode = delivery ?? (cancelTaken ? undefined : 'queue-if-active')
+    const result = await sendMessageToAgent({
+      worktreeId: owner.worktreeId,
+      target: { kind: 'structured-session', sessionId: owner.sessionId },
+      prompt: text,
+      submit: true,
+      ...(mode ? { delivery: mode } : {})
+    })
+    return result.status === 'sent'
+  })()
+  lastSend = turn.catch(() => undefined)
+  return turn
+}
 
 /** The one turn buffer of the live session: it sends to the owner's conversation. */
 export const liveVoiceTurns = createLiveVoiceTurns({
   startDictation: (sink, preroll) => dispatchDictationControl('start', { sink, preroll }),
   // A final reaches its sink in microtasks only, so one macrotask later every final of the run is in.
   settled: () => new Promise((resolve) => setTimeout(resolve, 0)),
-  send: (owner, text, delivery) => {
-    const turn = lastSend.then(async () => {
-      await liveVoiceCancelSettled()
-      const result = await sendMessageToAgent({
-        worktreeId: owner.worktreeId,
-        target: { kind: 'structured-session', sessionId: owner.sessionId },
-        prompt: text,
-        submit: true,
-        ...(delivery ? { delivery } : {})
-      })
-      return result.status === 'sent'
-    })
-    lastSend = turn.catch(() => undefined)
-    return turn
-  },
+  send: sendLiveVoiceTurn,
   keepUnsent: (owner, text) => {
     const scopeKey = structuredAgentSessionDraftScopeKey(owner.sessionId)
     const { leading } = dictationSeparators(readNativeChatComposerDraft(scopeKey).text, text, '')

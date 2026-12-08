@@ -15,6 +15,7 @@ import {
 } from '../../../../../shared/speech/live-voice/output-device-policy'
 import { dropLiveVoicePrerollOnForeignDictation } from './live-voice-preroll'
 import { installLiveVoiceInterval } from './live-voice-interval'
+import { useChatVoiceStore } from './chat-voice-store'
 import { confirmLiveVoiceBarge } from './live-voice-barge-confirm'
 import { setSpokenReplyVolume } from './spoken-reply'
 
@@ -72,6 +73,15 @@ export function useLiveVoiceBargeIn(monitorBargeIn: boolean, config: LiveVoiceCo
       })
     }
     void start()
+    // A run only confirms on voice that began in the current phase: the bot's own audio ends with its phase.
+    const stopWatchingPhase = useChatVoiceStore.subscribe((state, previous) => {
+      if (state.liveVoice.phase !== previous.liveVoice.phase) {
+        vad.reset()
+        barge.reset()
+        onsetAt = 0
+        setSpokenReplyVolume(1)
+      }
+    })
     const stopTicking = installLiveVoiceInterval({
       intervalMs: TICK_MS,
       run: () => {
@@ -84,13 +94,17 @@ export function useLiveVoiceBargeIn(monitorBargeIn: boolean, config: LiveVoiceCo
         }
         if (decision === 'confirm') {
           setSpokenReplyVolume(1)
-          stopWaiting = confirmLiveVoiceBarge(onsetAt, () => ring.since(onsetAt - ONSET_LEAD_MS))
+          const runOnsetAt = onsetAt
+          stopWaiting = confirmLiveVoiceBarge(runOnsetAt, () =>
+            ring.since(runOnsetAt - ONSET_LEAD_MS)
+          )
         }
       }
     })
     return () => {
       cancelled = true
       stopWaiting?.()
+      stopWatchingPhase()
       stopTicking()
       monitorCapture.stop()
       setSpokenReplyVolume(1)

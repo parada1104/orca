@@ -15,8 +15,9 @@ import { structuredAgentSessionDraftScopeKey } from '../drafts/native-chat-draft
 import { useChatVoiceStore } from './chat-voice-store'
 import { LiveVoiceSessionController } from './LiveVoiceSessionController'
 import { liveVoiceLatency } from './live-voice-latency-ledger'
+import { takeLiveVoicePreroll, takeLiveVoiceQueueFlag } from './live-voice-preroll'
 import { registerLiveVoiceTurnCancel } from './live-voice-turn-cancel'
-import { stopSpeaking } from './spoken-reply'
+import { stopSpeaking, useSpokenReplyStore } from './spoken-reply'
 import type * as SpokenReply from './spoken-reply'
 
 vi.mock('@/lib/agent-session/messaging/agent-message-send', () => ({
@@ -439,6 +440,9 @@ describe('LiveVoiceSessionController: the sending phase', () => {
         (_, index) => 0.3 * Math.sin((2 * Math.PI * 440 * index) / 16000)
       )
     /** The bot speaks, the user talks over it until the barge-in confirms; returns the voiced frames heard. */
+    beforeEach(() => {
+      registerLiveVoiceTurnCancel(() => Promise.resolve(true))
+    })
     async function talkOverTheReply(working: boolean): Promise<Float32Array[]> {
       act(() => useChatVoiceStore.getState().setLiveVoiceWorking(working))
       act(() => useChatVoiceStore.getState().dispatchLiveVoice({ type: 'speech-start' }))
@@ -520,6 +524,7 @@ describe('LiveVoiceSessionController: the sending phase', () => {
     const cancelStage = () =>
       liveVoiceLatency.report().find((stage) => stage.stage === 'turn_cancel')
     let finishCancel: () => void
+    let failCancel: () => void
     let cancel: ReturnType<typeof vi.fn<() => Promise<boolean>>>
 
     beforeEach(() => {
@@ -528,6 +533,7 @@ describe('LiveVoiceSessionController: the sending phase', () => {
         () =>
           new Promise<boolean>((resolve) => {
             finishCancel = () => resolve(true)
+            failCancel = () => resolve(false)
           })
       )
       registerLiveVoiceTurnCancel(cancel)
@@ -627,6 +633,100 @@ describe('LiveVoiceSessionController: the sending phase', () => {
       expect(cancel).not.toHaveBeenCalled()
       expect(stopSpeaking).not.toHaveBeenCalled()
       expect(starts()).toBe(1)
+    })
+
+    it('a failed cancel queues the correction behind the turn that kept running', async () => {
+      act(() => useChatVoiceStore.getState().setLiveVoiceWorking(true))
+      await talkUntil(() => phase() !== 'thinking')
+      await correct('mejor otra cosa.')
+      failCancel()
+      await advance(10)
+
+      expect(sent()).toHaveBeenCalledTimes(1)
+      expect(sent().mock.calls[0][0].prompt).toBe('mejor otra cosa.')
+      expect(sent().mock.calls[0][0]).toHaveProperty('delivery', 'queue-if-active')
+    })
+
+    it('sending then the reply starts: cuts it like a barge on speaking and queues the words', async () => {
+      liveVoiceLatency.reset()
+      beginRun('uno.')
+      await speakThenFallSilent()
+      expect(phase()).toBe('sending')
+      const heard = await talkUntil(() => false)
+      expect(phase()).toBe('sending')
+      expect(heard.length).toBeGreaterThan(0)
+
+      act(() => useChatVoiceStore.getState().dispatchLiveVoice({ type: 'speech-start' }))
+
+      expect(phase()).toBe('listening')
+      expect(stopSpeaking).toHaveBeenCalled()
+      expect(
+        liveVoiceLatency.report().find((stage) => stage.stage === 'interrupt_stop')?.samples
+      ).toBe(1)
+      expect(takeLiveVoiceQueueFlag()).toBe(true)
+      expect(takeLiveVoicePreroll()?.length).toBeGreaterThan(0)
+    })
+
+    it('sending then the turn comes back empty: only the audio is handed to the reopened turn', async () => {
+      beginRun()
+      await speakThenFallSilent()
+      expect(phase()).toBe('sending')
+      await talkUntil(() => false)
+      expect(phase()).toBe('sending')
+
+      dictation('idle')
+      await advance(10)
+
+      expect(phase()).toBe('listening')
+      expect(starts()).toBe(2)
+      expect(latestPreroll()?.length).toBeGreaterThan(0)
+      expect(stopSpeaking).not.toHaveBeenCalled()
+      expect(cancel).not.toHaveBeenCalled()
+      expect(sent()).not.toHaveBeenCalled()
+      await correct('dos.')
+      expect(sent().mock.calls[0][0]).not.toHaveProperty('delivery')
+    })
+
+    describe('the bot’s own acknowledgement ending while the agent works', () => {
+      const speakAck = (playing: boolean): void =>
+        act(() => useSpokenReplyStore.setState({ playingMessageId: playing ? 'live-ack-0' : null }))
+
+      beforeEach(() => {
+        act(() =>
+          // oxlint-disable-next-line typescript/consistent-type-assertions -- SAFETY: the controller reads only settings.voice
+          useAppStore.setState({ settings: { voice: { liveVoiceGraceMs: 0 } } as never })
+        )
+      })
+
+      it('does not cancel the agent on an echo run that began over the ack, but cancels on a fresh one', async () => {
+        act(() => useChatVoiceStore.getState().setLiveVoiceWorking(true))
+        speakAck(true)
+        expect(phase()).toBe('speaking')
+        const feed = await monitorFeed()
+        await feed(new Float32Array(1600))
+        await feed(new Float32Array(1600))
+        for (let index = 0; index < 5; index += 1) {
+          await feed(voiced())
+        }
+        speakAck(false)
+        expect(phase()).toBe('thinking')
+        await feed(voiced())
+        await feed(voiced())
+        for (let index = 0; index < 4; index += 1) {
+          await feed(new Float32Array(1600))
+        }
+
+        expect(phase()).toBe('thinking')
+        expect(cancel).not.toHaveBeenCalled()
+        expect(starts()).toBe(1)
+
+        for (let index = 0; index < 8 && phase() === 'thinking'; index += 1) {
+          await feed(voiced())
+        }
+        expect(cancel).toHaveBeenCalledTimes(1)
+        expect(phase()).toBe('listening')
+        finishCancel()
+      })
     })
 
     it('sending: keeps both utterances, in order, the second queued behind the first', async () => {

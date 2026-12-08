@@ -5,6 +5,13 @@ import { liveVoiceSessionCommands } from './live-voice-session-api'
 import { cancelLiveVoiceTurn } from './live-voice-turn-cancel'
 import { stopSpeaking } from './spoken-reply'
 
+function interruptSpeech(onsetAt: number, preroll: () => Float32Array[], queue: boolean): void {
+  liveVoiceLatency.since('interrupt_stop', onsetAt, performance.now())
+  // The monitor stops with the speaking phase, so the run's audio goes to the next turn now.
+  handOverLiveVoicePreroll(preroll(), { queue })
+  liveVoiceSessionCommands.interrupt()
+}
+
 /**
  * Sustained voice was heard: what it interrupts depends on the phase. Returns a stop for a wait
  * that outlives the call (the previous turn is still going out), which the monitor's cleanup runs.
@@ -22,16 +29,23 @@ export function confirmLiveVoiceBarge(
         return
       }
       stopWaiting()
+      if (next === 'off') {
+        return
+      }
+      if (next === 'speaking') {
+        interruptSpeech(onsetAt, preroll, true)
+        return
+      }
+      // An empty turn (listening) reopens and takes the audio; a sent one (thinking) is queued behind.
       handOverLiveVoicePreroll(preroll(), { queue: next === 'thinking' })
-      dispatchLiveVoice({ type: 'barge' })
+      if (next === 'thinking') {
+        dispatchLiveVoice({ type: 'barge' })
+      }
     })
     return stopWaiting
   }
   if (liveVoice.phase === 'speaking') {
-    liveVoiceLatency.since('interrupt_stop', onsetAt, performance.now())
-    // The monitor stops with the speaking phase, so the run's audio goes to the next turn now.
-    handOverLiveVoicePreroll(preroll())
-    liveVoiceSessionCommands.interrupt()
+    interruptSpeech(onsetAt, preroll, false)
     return undefined
   }
   handOverLiveVoicePreroll(preroll())
