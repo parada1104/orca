@@ -1,14 +1,11 @@
 import { useCallback, useEffect, useRef } from 'react'
-import { toast } from 'sonner'
 import { useAppStore } from '@/store/index'
-import { translate } from '@/i18n/i18n'
 import { dispatchDictationControl } from '@/components/dictation/dictation-control-events'
 import { canStartDictation } from '@/components/dictation/dictation-session-machine'
 import {
   setDictationMeterPublishWhileHidden,
   subscribeDictationMeter
 } from '@/components/dictation/dictation-meter-store'
-import { sendMessageToAgent } from '@/lib/agent-session/messaging/agent-message-send'
 import { useTranslate } from '@/i18n/use-translate'
 import {
   shouldListen,
@@ -21,15 +18,11 @@ import {
   pickAckIndex,
   shouldSayLiveAck
 } from '../../../../../shared/speech/live-voice/live-voice-ack'
-import { dictationSeparators } from '../../../../../shared/speech/dictation/dictation-transcript-spacing'
-import { readNativeChatComposerDraft } from '../drafts/native-chat-composer-draft-store'
-import { appendNativeChatDraftCache } from '../drafts/native-chat-draft-views'
-import { structuredAgentSessionDraftScopeKey } from '../drafts/native-chat-draft-scope'
 import { useChatVoiceStore } from './chat-voice-store'
 import { LiveVoiceOwnerReply } from './LiveVoiceOwnerReply'
 import { installLiveVoiceInterval } from './live-voice-interval'
 import { installLiveVoiceFloatBridge } from './live-voice-float-bridge'
-import { createLiveVoiceTurns } from './live-voice-turns'
+import { liveVoiceTurns as turns } from './live-voice-session-turns'
 import { useLiveVoiceEscStop } from './use-live-voice-esc-stop'
 import { useLiveVoiceSendingWatch } from './use-live-voice-sending-watch'
 import { useLiveVoiceBargeIn } from './use-live-voice-barge-in'
@@ -44,33 +37,6 @@ const LIVE_ACK_ID_PREFIX = 'live-ack-'
 const REPLY_IDLE_GRACE_MS = 1000
 /** Less speech than this in a turn is room noise, never a message. */
 const MIN_TURN_SPEECH_MS = 250
-
-const turns = createLiveVoiceTurns({
-  startDictation: (sink, preroll) => dispatchDictationControl('start', { sink, preroll }),
-  // A final reaches its sink in microtasks only, so one macrotask later every final of the run is in.
-  settled: () => new Promise((resolve) => setTimeout(resolve, 0)),
-  send: async (owner, text) => {
-    const result = await sendMessageToAgent({
-      worktreeId: owner.worktreeId,
-      target: { kind: 'structured-session', sessionId: owner.sessionId },
-      prompt: text,
-      submit: true
-    })
-    return result.status === 'sent'
-  },
-  keepUnsent: (owner, text) => {
-    const scopeKey = structuredAgentSessionDraftScopeKey(owner.sessionId)
-    const { leading } = dictationSeparators(readNativeChatComposerDraft(scopeKey).text, text, '')
-    appendNativeChatDraftCache(scopeKey, `${leading}${text}`)
-    toast.message(
-      translate(
-        'components.native-chat.liveVoice.keptInDraft',
-        "Your words were kept in {{name}}'s draft.",
-        { name: owner.label }
-      )
-    )
-  }
-})
 
 /**
  * The one live voice session of the app. It belongs to the conversation whose button started it,

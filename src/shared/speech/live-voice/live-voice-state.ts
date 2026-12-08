@@ -28,6 +28,8 @@ export type LiveVoiceEvent =
   | { type: 'speech-start' }
   /** The reply finished playing, was stopped, or failed. */
   | { type: 'speech-end' }
+  /** The user talked over the bot or its work: the mic takes the turn back. */
+  | { type: 'barge' }
   /** An acknowledgement or progress note ended while the agent still works: the turn stays with it. */
   | { type: 'ack-end' }
 
@@ -47,9 +49,12 @@ export function speaksReplies(state: LiveVoiceState, readAloud: boolean): boolea
   return isLiveVoiceActive(state) || readAloud
 }
 
-/** A muted mic stays closed even while the bot speaks, so nothing can cut the reply. */
+/**
+ * The mic is open in every phase: dictation hears the user while listening, and this host-free
+ * monitor hears an interruption in the others. A muted mic stays closed, so nothing can cut the reply.
+ */
 export function shouldMonitorBargeIn(state: LiveVoiceState): boolean {
-  return state.phase === 'speaking' && !state.muted
+  return state.phase !== 'off' && state.phase !== 'listening' && !state.muted
 }
 
 /** Returns the same object when the event does not apply, so callers can skip its effects. */
@@ -83,6 +88,10 @@ export function transitionLiveVoice(state: LiveVoiceState, event: LiveVoiceEvent
         : { ...state, phase: 'speaking' }
     case 'speech-end':
       return state.phase === 'speaking' ? { ...state, phase: 'listening' } : state
+    case 'barge':
+      return state.phase === 'thinking' || state.phase === 'speaking'
+        ? { ...state, phase: 'listening' }
+        : state
     case 'ack-end':
       return state.phase === 'speaking' ? { ...state, phase: 'thinking' } : state
   }

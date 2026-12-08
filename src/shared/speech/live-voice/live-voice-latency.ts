@@ -12,7 +12,9 @@ export const LIVE_VOICE_STAGES = [
   /** The reply's first text after the send, to set against first_audio. */
   'reply_first_text',
   'first_audio',
-  'interrupt_stop'
+  'interrupt_stop',
+  /** From the voice that interrupted a working agent to the moment its turn's cancel settles. */
+  'turn_cancel'
 ] as const
 
 export type LiveVoiceStage = (typeof LIVE_VOICE_STAGES)[number]

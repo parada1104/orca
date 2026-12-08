@@ -3,9 +3,21 @@ import { DICTATION_SAMPLE_RATE } from '../../../../../shared/rpc-contract/speech
 
 // One-shot: the frames heard over an interrupted reply seed the next live turn's dictation only.
 let pending: Float32Array[] | null = null
+// Set when those frames are an utterance said while the previous turn was still going out.
+let pendingQueue = false
 
-export function handOverLiveVoicePreroll(frames: Float32Array[]): void {
+export function handOverLiveVoicePreroll(
+  frames: Float32Array[],
+  { queue = false }: { queue?: boolean } = {}
+): void {
   pending = frames.length > 0 ? frames : null
+  pendingQueue = pending !== null && queue
+}
+
+export function takeLiveVoiceQueueFlag(): boolean {
+  const queue = pendingQueue
+  pendingQueue = false
+  return queue
 }
 
 export function takeLiveVoicePreroll(): Float32Array[] | undefined {
@@ -16,6 +28,7 @@ export function takeLiveVoicePreroll(): Float32Array[] | undefined {
 
 export function clearLiveVoicePreroll(): void {
   pending = null
+  pendingQueue = false
 }
 
 export function liveVoicePrerollMs(frames: Float32Array[] | undefined): number {

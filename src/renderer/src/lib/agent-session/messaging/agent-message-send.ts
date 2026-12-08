@@ -14,6 +14,8 @@ export async function sendMessageToAgent(args: {
   prompt: string
   /** False leaves the prompt unsent in a terminal agent's input; a chat takes it in its composer instead. */
   submit?: boolean
+  /** A chat holds the message as a card while its agent works, instead of steering the turn. */
+  delivery?: 'queue-if-active'
 }): Promise<ActiveAgentNotesSendResult> {
   const { target, worktreeId, submit = true } = args
   const prompt = args.prompt.trim()
@@ -68,7 +70,8 @@ export async function sendMessageToAgent(args: {
     sessionId: target.sessionId,
     target: runtime,
     text: prompt,
-    callerKeepsText: true
+    callerKeepsText: true,
+    ...(args.delivery ? { delivery: args.delivery } : {})
   })
   // The chat's own send is still out: the notes wait, as its composer would.
   if (!sent) {

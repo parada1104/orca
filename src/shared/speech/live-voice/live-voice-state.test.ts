@@ -114,11 +114,43 @@ describe('speaksReplies', () => {
 })
 
 describe('shouldMonitorBargeIn', () => {
-  it('listens for an interruption only while the bot speaks to an unmuted mic', () => {
+  it('listens for an interruption in every phase but listening, to an unmuted mic', () => {
     const speaking = run([{ type: 'start' }, { type: 'turn-sent' }, { type: 'speech-start' }])
-    expect(shouldMonitorBargeIn(speaking)).toBe(true)
-    expect(shouldMonitorBargeIn(transitionLiveVoice(speaking, { type: 'mute' }))).toBe(false)
+    const thinking = run([{ type: 'start' }, { type: 'turn-sent' }])
+    const sending = run([{ type: 'start' }, { type: 'turn-closed' }])
+    for (const state of [speaking, thinking, sending]) {
+      expect(shouldMonitorBargeIn(state)).toBe(true)
+      expect(shouldMonitorBargeIn(transitionLiveVoice(state, { type: 'mute' }))).toBe(false)
+    }
     expect(shouldMonitorBargeIn(run([{ type: 'start' }]))).toBe(false)
+    expect(shouldMonitorBargeIn(initialLiveVoiceState)).toBe(false)
+  })
+})
+
+describe('barge', () => {
+  it('hands the turn back to the user from thinking or speaking, keeping the mute', () => {
+    const thinking = run([{ type: 'start' }, { type: 'turn-sent' }])
+    expect(transitionLiveVoice(thinking, { type: 'barge' })).toEqual({
+      phase: 'listening',
+      muted: false
+    })
+    const speaking = transitionLiveVoice(thinking, { type: 'speech-start' })
+    expect(transitionLiveVoice(speaking, { type: 'barge' }).phase).toBe('listening')
+    const muted = run([{ type: 'start' }, { type: 'turn-sent' }, { type: 'mute' }])
+    expect(transitionLiveVoice(muted, { type: 'barge' })).toEqual({
+      phase: 'listening',
+      muted: true
+    })
+  })
+
+  it('does nothing while listening, sending or off', () => {
+    for (const state of [
+      run([{ type: 'start' }]),
+      run([{ type: 'start' }, { type: 'turn-closed' }]),
+      initialLiveVoiceState
+    ]) {
+      expect(transitionLiveVoice(state, { type: 'barge' })).toBe(state)
+    }
   })
 })
 
@@ -128,7 +160,7 @@ describe('sending a closed turn', () => {
   it('enters sending when a spoken turn closes, and the mic stays closed meanwhile', () => {
     expect(sending).toEqual({ phase: 'sending', muted: false })
     expect(shouldListen(sending)).toBe(false)
-    expect(shouldMonitorBargeIn(sending)).toBe(false)
+    expect(shouldMonitorBargeIn(sending)).toBe(true)
   })
 
   it('hands the turn to the bot once it is sent, muted or not', () => {

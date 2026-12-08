@@ -16,6 +16,7 @@ import type { LiveVoiceOwner } from './live-voice-turns'
 import { liveVoiceOwnerTarget } from './live-voice-owner'
 import { liveVoiceSpeakable } from './live-voice-speakable'
 import { speakLiveReply } from './spoken-reply'
+import { useLiveVoiceTurnCancel } from './use-live-voice-turn-cancel'
 
 /**
  * Keeps the owner's session subscribed even while its chat is hidden, and speaks its replies:
@@ -58,6 +59,7 @@ function Reader({
     isViewed: false,
     showsReplyText: true
   })
+  useLiveVoiceTurnCancel(owner.sessionId, target, state)
   const working = structuredAgentSessionHostSaysWorking(state.working, () =>
     isStructuredAgentSessionMainAgentWorking(
       runningStructuredAgentSessionTurnId({ items: state.items, latestTurn: state.latestTurn }),

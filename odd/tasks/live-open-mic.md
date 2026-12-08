@@ -1,0 +1,27 @@
+# Live mode: mic open the whole session and real interruption
+
+Encargo 14 (item 97) on `main` in `.worktrees/main` (over v1.4.299). Source: `.git/encargos/14-live-open-mic.md`.
+Local commits only, no push, no PR, no install, no acoustic tests (fixtures only). Prior context: `live-realtime.md`, `live-mode-v2.md`.
+
+## Specs
+
+- S1: "**Micrófono siempre abierto mientras el modo en vivo está activo**, en las cuatro fases. Una sola captura, varios usos; el VAD decide: sobre `speaking`: cortar la reproducción y que lo dicho entre como corrección (el pre-roll de `handOverLiveVoicePreroll` ya existe); sobre `thinking` con el agente trabajando: **interrumpir de verdad** — cancelar el turno en curso (`agentSession.cancel`, la misma ruta que el Stop del chat) y mandar lo dicho como corrección del turno; sobre `thinking` en silencio o `sending`: encolar la frase como turno siguiente, sin perderla."
+- S2: "**Umbral explícito de interrupción**, no cualquier ruido: voz sostenida (usá el mismo criterio que el barge-in, ≥ 300–500 ms configurable, con el VAD ya afinado por la calibración existente). Un «eh» no debe tirar el turno."
+- S3: "**La cancelación tiene que ser limpia y visible**: si el agente ya escribió algo de la respuesta, se corta la reproducción en curso y el texto ya dicho queda en el hilo; no se pierde lo que el usuario dijo antes."
+- S4: "**Nada de eco**: con el micrófono abierto durante `speaking` la cancelación de eco tiene que seguir funcionando (tres commits ya pelean con eso: `c4cfb6fc91e`, `6da053a30b1`, `7483fab76ef`). Si el eco del propio bot dispara una interrupción, el cambio no sirve."
+- S5: "**Medible**: usá el medidor que ya existe (Ajustes → Voz → Modo en vivo → Mediciones; etapas `first_audio`, `reply_first_text`, `interrupt_stop`) y agregá la etapa que falte si hace falta (p. ej. cancelación del turno). El informe trae números antes/después, no impresiones."
+- S6 (limits): "No cambies el umbral del acuse ni la gracia sin decirlo en el informe." "Tests del fork en verde y `check:changed --base=v1.4.299`." "Nada de audio ni micrófono en las pruebas automáticas: usa fixtures, como hasta ahora." "Si aparece una decisión de producto (por ejemplo, si interrumpir en `thinking` tira el trabajo del agente y Robert prefiere encolar por defecto), párate y preguntá."
+
+## Tasks
+
+- T1 (S1, S2, S4): state + controller: mic open in all phases, VAD-gated interruption on thinking cancels the agent turn and sends the correction; idle/sending enqueue — worker (evidence budget) mxf448yg-2-gy0m — commit: see L6
+- T2 (S3, S5): clean visible cancel, `turn_cancel` latency stage — same worker — commit: see L6
+- T3 (S6): fork tests, `check:changed --base=v1.4.299`, closing log — inline — commit: see L6
+
+## Log
+
+- L1: Robert/parent (verbatim): «Trabajo nuevo en el modo en vivo. Encargo completo en .git/encargos/14-live-open-mic.md — léelo entero antes de empezar. En corto: hoy el micrófono solo escucha en la fase "listening" y el detector de interrupción solo vigila en "speaking", así que no se puede interrumpir un "thinking"; y un mensaje enviado mientras el agente trabaja se encola en vez de interrumpir. Quiero micrófono abierto toda la sesión con el VAD decidiendo: sobre speaking corta y corrige, sobre thinking con el agente trabajando CANCELA el turno (agentSession.cancel) y manda la corrección, y si está callado encola. Con umbral de voz sostenida, sin romper la cancelación de eco, y con números del medidor que ya existe. Trabajá en .worktrees/main. Sin push, sin PR, sin instalar. Marcador: LISTO live-open-mic»
+- L2: The S6 product question (cancel vs enqueue on `thinking`) is already decided by L1: cancel when the agent works, enqueue when idle.
+- L3: Design (parent): mic open = dictation capture in `listening` + the existing host-free barge monitor in `sending`/`thinking`/`speaking` (two streams alternating, one at a time, pre-roll bridging them), not a single physical stream; same VAD (`bargeVad`) and `bargeConfirmMs` (300/500/800, default 500) everywhere. Confirm: speaking = today; thinking+working = agentSession.cancel, then the correction is sent after the cancel settles; thinking idle = normal turn; sending = wait for the send, then the next utterance goes with `delivery: 'queue-if-active'`. Bot audio only plays in `speaking`, so echo exposure is unchanged. New latency stage `turn_cancel` (onset → cancel settled).
+- L4 (worker): `barge` is valid from thinking/speaking only; from `sending` the confirm waits for the phase to leave `sending` (sending→listening would race `turn-empty`), then hands over the audio since the onset and queues it. Monitor ring raised 1.3 s → 30 s (~1.9 MB) to survive that wait. Cancel reaches the host through `useStructuredAgentSessionMutate` mounted in the Reader (`use-live-voice-turn-cancel.ts`), same fields as the chat Stop (`{}` when the host stops conversations and the fence is set, else `{ turnId }`). Turn sends are serialized and wait for a pending cancel (`live-voice-session-turns.ts`). Ack delay and grace defaults unchanged. RED 9 failed / GREEN 29 files, 200 tests.
+- L5 (T3): `check:changed --base=v1.4.299`: 49/50 green; changed-code quality flagged `import(no-duplicates)` in `use-live-voice-turn-cancel.ts` (fixed) and two React Doctor findings in upstream `use-project-secrets-state.ts:137-138` (#58351, not touched by the fork; the gate diffs from 59765bd66de, before v1.4.299).

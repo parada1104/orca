@@ -15,6 +15,7 @@ import { structuredAgentSessionDraftScopeKey } from '../drafts/native-chat-draft
 import { useChatVoiceStore } from './chat-voice-store'
 import { LiveVoiceSessionController } from './LiveVoiceSessionController'
 import { liveVoiceLatency } from './live-voice-latency-ledger'
+import { registerLiveVoiceTurnCancel } from './live-voice-turn-cancel'
 import { stopSpeaking } from './spoken-reply'
 import type * as SpokenReply from './spoken-reply'
 
@@ -508,6 +509,152 @@ describe('LiveVoiceSessionController: the sending phase', () => {
 
       expect(starts()).toBe(2)
       expect(latestPreroll()).toBeUndefined()
+    })
+  })
+  describe('the open mic outside the reply', () => {
+    const voiced = (): Float32Array =>
+      Float32Array.from(
+        { length: 1600 },
+        (_, index) => 0.3 * Math.sin((2 * Math.PI * 440 * index) / 16000)
+      )
+    const cancelStage = () =>
+      liveVoiceLatency.report().find((stage) => stage.stage === 'turn_cancel')
+    let finishCancel: () => void
+    let cancel: ReturnType<typeof vi.fn<() => Promise<boolean>>>
+
+    beforeEach(() => {
+      liveVoiceLatency.reset()
+      cancel = vi.fn<() => Promise<boolean>>(
+        () =>
+          new Promise<boolean>((resolve) => {
+            finishCancel = () => resolve(true)
+          })
+      )
+      registerLiveVoiceTurnCancel(cancel)
+      act(() =>
+        useAppStore.setState({
+          // oxlint-disable-next-line typescript/consistent-type-assertions -- SAFETY: the controller reads only settings.voice
+          settings: { voice: { liveVoiceGraceMs: 0, liveVoiceInterruptMs: 300 } } as never
+        })
+      )
+    })
+
+    async function monitorFeed(): Promise<(frame: Float32Array) => Promise<void>> {
+      await advance(0)
+      const onFrame = monitorCapture.start.mock.calls.at(-1)?.[0].onFrame
+      if (!onFrame) {
+        throw new Error('the monitor never started')
+      }
+      return async (frame) => {
+        act(() => onFrame(frame))
+        await advance(100)
+      }
+    }
+    /** Silence, then voice until `stop()` says the interruption landed (or 20 frames pass). */
+    async function talkUntil(stop: () => boolean): Promise<Float32Array[]> {
+      const feed = await monitorFeed()
+      await feed(new Float32Array(1600))
+      await feed(new Float32Array(1600))
+      const heard: Float32Array[] = []
+      while (!stop() && heard.length < 20) {
+        heard.push(voiced())
+        await feed(heard.at(-1)!)
+      }
+      return heard
+    }
+    async function correct(words: string): Promise<void> {
+      beginRun(words)
+      await speakThenFallSilent()
+      dictation('idle')
+      await advance(10)
+    }
+
+    it('thinking with the agent working: cancels the turn once, then sends the correction after the cancel settles', async () => {
+      act(() => useChatVoiceStore.getState().setLiveVoiceWorking(true))
+      expect(phase()).toBe('thinking')
+
+      const heard = await talkUntil(() => phase() !== 'thinking')
+
+      expect(phase()).toBe('listening')
+      expect(cancel).toHaveBeenCalledTimes(1)
+      expect(stopSpeaking).toHaveBeenCalled()
+      expect(starts()).toBe(2)
+      expect(latestPreroll()).toHaveLength(heard.length)
+
+      await correct('mejor otra cosa.')
+      expect(phase()).toBe('thinking')
+      expect(sent()).not.toHaveBeenCalled()
+
+      finishCancel()
+      await advance(10)
+
+      expect(cancel).toHaveBeenCalledTimes(1)
+      expect(sent()).toHaveBeenCalledTimes(1)
+      expect(sent().mock.calls[0][0].prompt).toBe('mejor otra cosa.')
+      expect(sent().mock.calls[0][0]).not.toHaveProperty('delivery')
+      expect(cancelStage()?.samples).toBe(1)
+    })
+
+    it('thinking with the agent idle: no cancel, the words go out as the next turn', async () => {
+      act(() => useChatVoiceStore.getState().dispatchLiveVoice({ type: 'turn-sent' }))
+      expect(phase()).toBe('thinking')
+
+      const heard = await talkUntil(() => phase() !== 'thinking')
+
+      expect(phase()).toBe('listening')
+      expect(heard.length).toBeGreaterThan(0)
+      expect(latestPreroll()).toHaveLength(heard.length)
+      await correct('y otra cosa.')
+
+      expect(cancel).not.toHaveBeenCalled()
+      expect(sent()).toHaveBeenCalledTimes(1)
+      expect(sent().mock.calls[0][0].prompt).toBe('y otra cosa.')
+      expect(sent().mock.calls[0][0]).not.toHaveProperty('delivery')
+      expect(cancelStage()?.samples).toBe(0)
+    })
+
+    it('a short voice in thinking does nothing', async () => {
+      act(() => useChatVoiceStore.getState().setLiveVoiceWorking(true))
+      const feed = await monitorFeed()
+      await feed(new Float32Array(1600))
+      await feed(voiced())
+      await feed(voiced())
+      for (let index = 0; index < 8; index += 1) {
+        await feed(new Float32Array(1600))
+      }
+
+      expect(phase()).toBe('thinking')
+      expect(cancel).not.toHaveBeenCalled()
+      expect(stopSpeaking).not.toHaveBeenCalled()
+      expect(starts()).toBe(1)
+    })
+
+    it('sending: keeps both utterances, in order, the second queued behind the first', async () => {
+      beginRun('uno.')
+      await speakThenFallSilent()
+      expect(phase()).toBe('sending')
+
+      await talkUntil(() => starts() > 1 || phase() !== 'sending')
+      expect(phase()).toBe('sending')
+      expect(starts()).toBe(1)
+      expect(cancel).not.toHaveBeenCalled()
+
+      dictation('idle')
+      await advance(10)
+
+      expect(phase()).toBe('listening')
+      expect(starts()).toBe(2)
+      expect(latestPreroll()?.length).toBeGreaterThan(0)
+      expect(sent()).toHaveBeenCalledTimes(1)
+      expect(sent().mock.calls[0][0].prompt).toBe('uno.')
+      expect(sent().mock.calls[0][0]).not.toHaveProperty('delivery')
+
+      await correct('dos.')
+
+      expect(cancel).not.toHaveBeenCalled()
+      expect(sent()).toHaveBeenCalledTimes(2)
+      expect(sent().mock.calls[1][0].prompt).toBe('dos.')
+      expect(sent().mock.calls[1][0]).toHaveProperty('delivery', 'queue-if-active')
     })
   })
 })

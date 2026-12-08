@@ -15,6 +15,10 @@ describe('nearestRankPercentile', () => {
 })
 
 describe('createLiveVoiceLatencyLedger', () => {
+  it('measures the turn cancel right after the playback stop', () => {
+    expect(LIVE_VOICE_STAGES.slice(-2)).toEqual(['interrupt_stop', 'turn_cancel'])
+  })
+
   it('reports every stage, with null for one never exercised', () => {
     const ledger = createLiveVoiceLatencyLedger()
     const report = ledger.report()
