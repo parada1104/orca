@@ -14,9 +14,9 @@ Local commits only, no push, no PR, no install, no acoustic tests (fixtures only
 
 ## Tasks
 
-- T1 (S1, S2, S4): state + controller: mic open in all phases, VAD-gated interruption on thinking cancels the agent turn and sends the correction; idle/sending enqueue — worker (evidence budget) mxf448yg-2-gy0m — commit: see L6
-- T2 (S3, S5): clean visible cancel, `turn_cancel` latency stage — same worker — commit: see L6
-- T3 (S6): fork tests, `check:changed --base=v1.4.299`, closing log — inline — commit: see L6
+- T1 (S1, S2, S4): state + controller: mic open in all phases, VAD-gated interruption on thinking cancels the agent turn and sends the correction; idle/sending enqueue — worker (evidence budget) mxf448yg-2-gy0m — commit: c874c1ccbce
+- T2 (S3, S5): clean visible cancel, `turn_cancel` latency stage — same worker — commit: c874c1ccbce
+- T3 (S6): fork tests, `check:changed --base=v1.4.299`, closing log — inline — commit: c874c1ccbce
 
 ## Log
 
@@ -25,3 +25,4 @@ Local commits only, no push, no PR, no install, no acoustic tests (fixtures only
 - L3: Design (parent): mic open = dictation capture in `listening` + the existing host-free barge monitor in `sending`/`thinking`/`speaking` (two streams alternating, one at a time, pre-roll bridging them), not a single physical stream; same VAD (`bargeVad`) and `bargeConfirmMs` (300/500/800, default 500) everywhere. Confirm: speaking = today; thinking+working = agentSession.cancel, then the correction is sent after the cancel settles; thinking idle = normal turn; sending = wait for the send, then the next utterance goes with `delivery: 'queue-if-active'`. Bot audio only plays in `speaking`, so echo exposure is unchanged. New latency stage `turn_cancel` (onset → cancel settled).
 - L4 (worker): `barge` is valid from thinking/speaking only; from `sending` the confirm waits for the phase to leave `sending` (sending→listening would race `turn-empty`), then hands over the audio since the onset and queues it. Monitor ring raised 1.3 s → 30 s (~1.9 MB) to survive that wait. Cancel reaches the host through `useStructuredAgentSessionMutate` mounted in the Reader (`use-live-voice-turn-cancel.ts`), same fields as the chat Stop (`{}` when the host stops conversations and the fence is set, else `{ turnId }`). Turn sends are serialized and wait for a pending cancel (`live-voice-session-turns.ts`). Ack delay and grace defaults unchanged. RED 9 failed / GREEN 29 files, 200 tests.
 - L5 (T3): `check:changed --base=v1.4.299`: 49/50 green; changed-code quality flagged `import(no-duplicates)` in `use-live-voice-turn-cancel.ts` (fixed) and two React Doctor findings in upstream `use-project-secrets-state.ts:137-138` (#58351, not touched by the fork; the gate diffs from 59765bd66de, before v1.4.299).
+- L6: Commit c874c1ccbce holds T1-T3 (code, tests, this document). Acoustic behaviour (echo with the monitor open, real `turn_cancel` numbers) not measured: no mic in tests; Robert reads them in Settings → Voice → Live mode → Measurements.
