@@ -1,6 +1,5 @@
 import { app, ipcMain, type WebContents } from 'electron'
 import type { IpcHandleRegistrar } from '../../ipc/lazy-ipc-handle-group'
-import { isFullTrustUIRenderer } from '../../ipc/ui'
 import { holdPowerSaveBlocker } from '../../power/power-save-blocker-hold'
 import {
   admitLiveVoiceFloatState,
@@ -8,7 +7,7 @@ import {
   LIVE_VOICE_FLOAT_CHANNELS as CHANNELS
 } from '../../../shared/speech/live-voice/live-voice-float-contract'
 import { safelyRevealWindow } from '../activation/focus-existing-window'
-import { mainWindow } from '../app-window-registry'
+import { mainWindow, senderIs } from '../app-window-registry'
 import { sendToMainWindow } from '../app-window-routing'
 import { isBackgroundLaunch } from '../activation/foreground-activation-policy'
 import { rendererPublicationThrottle } from '../visibility/renderer-publication-throttle'
@@ -22,7 +21,6 @@ import {
 import { LiveVoiceFloatRelay } from './live-voice-float-relay'
 
 function revealMainWindow(): void {
-  // shortcut: targets the newest main window, not the one running the session; track the publishing sender once multi-window voice matters.
   const window = mainWindow()
   if (!window) {
     return
@@ -76,7 +74,8 @@ export function registerLiveVoiceFloatHandlers(ipc: IpcHandleRegistrar = ipcMain
   }
 
   ipc.handle(CHANNELS.publishState, (event, value: unknown): void => {
-    if (!isFullTrustUIRenderer(event.sender)) {
+    // Only the main window publishes, since commands, the lease and reveal all go back to it.
+    if (!senderIs(event.sender, 'main')) {
       return
     }
     const state = admitLiveVoiceFloatState(value)

@@ -5,6 +5,8 @@ import type { LiveVoiceFloatState } from '../../../shared/speech/live-voice/live
 const mocks = vi.hoisted(() => ({
   mainSender: { id: 'main', on: vi.fn() },
   floatSender: { id: 'float' },
+  // A full-trust secondary window: commands would route to mainWindow(), not back to it.
+  workspaceSender: { id: 'workspace', on: vi.fn() },
   sendToMainWindow: vi.fn(),
   openFloat: vi.fn(async () => {}),
   closeFloat: vi.fn(),
@@ -14,10 +16,10 @@ const mocks = vi.hoisted(() => ({
 }))
 
 vi.mock('electron', () => ({ app: { focus: vi.fn() }, ipcMain: {} }))
-vi.mock('../../ipc/ui', () => ({
-  isFullTrustUIRenderer: (sender: unknown) => sender === mocks.mainSender
+vi.mock('../app-window-registry', () => ({
+  mainWindow: () => null,
+  senderIs: (sender: unknown, kind: string) => kind === 'main' && sender === mocks.mainSender
 }))
-vi.mock('../app-window-registry', () => ({ mainWindow: () => null }))
 vi.mock('../app-window-routing', () => ({ sendToMainWindow: mocks.sendToMainWindow }))
 vi.mock('../../power/power-save-blocker-hold', () => ({ holdPowerSaveBlocker: mocks.holdPower }))
 vi.mock('../visibility/renderer-publication-throttle', () => ({
@@ -55,6 +57,7 @@ it('only the trusted main renderer publishes, and only a valid state', () => {
   const { call } = register()
   call('liveVoiceFloat:publishState', mocks.floatSender, STATE)
   call('liveVoiceFloat:publishState', { id: 'forged' }, STATE)
+  call('liveVoiceFloat:publishState', mocks.workspaceSender, STATE)
   call('liveVoiceFloat:publishState', mocks.mainSender, { ...STATE, phase: 'bogus' })
   expect(mocks.holdPower).not.toHaveBeenCalled()
   expect(call('liveVoiceFloat:requestState', mocks.floatSender)).toBeNull()
