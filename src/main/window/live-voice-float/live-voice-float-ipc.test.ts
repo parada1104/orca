@@ -5,7 +5,7 @@ import type { LiveVoiceFloatState } from '../../../shared/speech/live-voice/live
 const mocks = vi.hoisted(() => ({
   mainSender: { id: 'main', on: vi.fn() },
   floatSender: { id: 'float' },
-  sendToTrustedUIRenderer: vi.fn(),
+  sendToMainWindow: vi.fn(),
   openFloat: vi.fn(async () => {}),
   closeFloat: vi.fn(),
   sendToFloat: vi.fn(),
@@ -15,11 +15,10 @@ const mocks = vi.hoisted(() => ({
 
 vi.mock('electron', () => ({ app: { focus: vi.fn() }, ipcMain: {} }))
 vi.mock('../../ipc/ui', () => ({
-  getTrustedUIRendererWebContents: () => mocks.mainSender,
-  getTrustedUIRendererWindow: () => null,
-  isTrustedUIRenderer: (sender: unknown) => sender === mocks.mainSender,
-  sendToTrustedUIRenderer: mocks.sendToTrustedUIRenderer
+  isFullTrustUIRenderer: (sender: unknown) => sender === mocks.mainSender
 }))
+vi.mock('../app-window-registry', () => ({ mainWindow: () => null }))
+vi.mock('../app-window-routing', () => ({ sendToMainWindow: mocks.sendToMainWindow }))
 vi.mock('../../power/power-save-blocker-hold', () => ({ holdPowerSaveBlocker: mocks.holdPower }))
 vi.mock('../visibility/renderer-publication-throttle', () => ({
   rendererPublicationThrottle: { acquire: mocks.acquire }
@@ -74,8 +73,8 @@ it('only the float window requests state and sends valid commands', () => {
   call('liveVoiceFloat:sendCommand', mocks.mainSender, 'stop')
   call('liveVoiceFloat:sendCommand', { id: 'forged' }, 'stop')
   call('liveVoiceFloat:sendCommand', mocks.floatSender, 'format-disk')
-  expect(mocks.sendToTrustedUIRenderer).not.toHaveBeenCalled()
+  expect(mocks.sendToMainWindow).not.toHaveBeenCalled()
 
   call('liveVoiceFloat:sendCommand', mocks.floatSender, 'stop')
-  expect(mocks.sendToTrustedUIRenderer).toHaveBeenCalledWith('liveVoiceFloat:command', 'stop')
+  expect(mocks.sendToMainWindow).toHaveBeenCalledWith('liveVoiceFloat:command', 'stop')
 })

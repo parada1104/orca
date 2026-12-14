@@ -1,11 +1,6 @@
 import { app, ipcMain, type WebContents } from 'electron'
 import type { IpcHandleRegistrar } from '../../ipc/lazy-ipc-handle-group'
-import {
-  getTrustedUIRendererWebContents,
-  getTrustedUIRendererWindow,
-  isTrustedUIRenderer,
-  sendToTrustedUIRenderer
-} from '../../ipc/ui'
+import { isFullTrustUIRenderer } from '../../ipc/ui'
 import { holdPowerSaveBlocker } from '../../power/power-save-blocker-hold'
 import {
   admitLiveVoiceFloatState,
@@ -13,6 +8,8 @@ import {
   LIVE_VOICE_FLOAT_CHANNELS as CHANNELS
 } from '../../../shared/speech/live-voice/live-voice-float-contract'
 import { safelyRevealWindow } from '../activation/focus-existing-window'
+import { mainWindow } from '../app-window-registry'
+import { sendToMainWindow } from '../app-window-routing'
 import { isBackgroundLaunch } from '../activation/foreground-activation-policy'
 import { rendererPublicationThrottle } from '../visibility/renderer-publication-throttle'
 import {
@@ -25,11 +22,12 @@ import {
 import { LiveVoiceFloatRelay } from './live-voice-float-relay'
 
 function revealMainWindow(): void {
-  const mainWindow = getTrustedUIRendererWindow()
-  if (!mainWindow) {
+  // shortcut: targets the newest main window, not the one running the session; track the publishing sender once multi-window voice matters.
+  const window = mainWindow()
+  if (!window) {
     return
   }
-  safelyRevealWindow(mainWindow)
+  safelyRevealWindow(window)
   if (!isBackgroundLaunch()) {
     try {
       app.focus({ steal: true })
@@ -56,9 +54,9 @@ export function registerLiveVoiceFloatHandlers(ipc: IpcHandleRegistrar = ipcMain
     },
     closeFloat: closeLiveVoiceFloatWindow,
     sendToFloat: (state) => sendToLiveVoiceFloat(CHANNELS.state, state),
-    sendToMain: (command) => sendToTrustedUIRenderer(CHANNELS.command, command),
+    sendToMain: (command) => sendToMainWindow(CHANNELS.command, command),
     acquireMainLease: () => {
-      const renderer = getTrustedUIRendererWebContents()
+      const renderer = mainWindow()?.webContents
       return renderer ? rendererPublicationThrottle.acquire(renderer) : () => {}
     },
     holdPower: () => holdPowerSaveBlocker('prevent-app-suspension'),
@@ -78,7 +76,7 @@ export function registerLiveVoiceFloatHandlers(ipc: IpcHandleRegistrar = ipcMain
   }
 
   ipc.handle(CHANNELS.publishState, (event, value: unknown): void => {
-    if (!isTrustedUIRenderer(event.sender)) {
+    if (!isFullTrustUIRenderer(event.sender)) {
       return
     }
     const state = admitLiveVoiceFloatState(value)
