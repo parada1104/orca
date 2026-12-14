@@ -54,6 +54,7 @@ import {
   DeleteWorktreeDialog,
   DiagramViewerModal,
   DictationController,
+  LiveVoiceSessionController,
   FeatureTipsModal,
   FeatureWallModal,
   FloatingTerminalPanel,
@@ -379,6 +380,7 @@ export const AppRootSurfaces = memo(function AppRootSurfaces({
         <Suspense fallback={null}>
           <OverlayBoundary boundaryId="overlay.dictation" resetKey={activeView}>
             <DictationController />
+            <LiveVoiceSessionController />
           </OverlayBoundary>
         </Suspense>
       )}

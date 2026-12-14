@@ -5,7 +5,6 @@ import { useAudioCapture } from '@/components/dictation/use-audio-capture'
 import { DictationIndicator } from './DictationIndicator'
 import { captureInsertionTarget } from './dictation-insertion-target'
 import { takeDictationStartPreroll, takeDictationStartSink } from './dictation-control-events'
-import { LiveVoiceSessionController } from '../native-chat/voice/LiveVoiceSessionController'
 import { captureDictationContext } from './dictation-context'
 import { dictationPillAnchorFor, type DictationPillAnchor } from './dictation-pill-anchor'
 import {
@@ -424,18 +423,15 @@ export function DictationController() {
   })
 
   return (
-    <>
-      <DictationIndicator
-        key={recordingKey}
-        captureLive={captureLive}
-        anchor={pillAnchor}
-        failure={failure}
-        queued={queuedSend.queuedKind}
-        cleanup={cleanup}
-        setup={setupTarget}
-        onSetupClose={closeSetup}
-      />
-      <LiveVoiceSessionController />
-    </>
+    <DictationIndicator
+      key={recordingKey}
+      captureLive={captureLive}
+      anchor={pillAnchor}
+      failure={failure}
+      queued={queuedSend.queuedKind}
+      cleanup={cleanup}
+      setup={setupTarget}
+      onSetupClose={closeSetup}
+    />
   )
 }
