@@ -2,6 +2,7 @@ import { useEffect, useRef } from 'react'
 import { structuredAgentSessionIdOfDraftScope } from '../drafts/native-chat-draft-scope'
 import { useChatVoiceStore } from './chat-voice-store'
 import { NativeChatLiveVoiceBar } from './NativeChatLiveVoiceBar'
+import { WakeWordFailureNotice } from './wake-word/WakeWordFailureNotice'
 
 /** Mounts once per composer: the chat-on-screen signal, and the status line in the owner's chat. */
 export function NativeChatLiveVoiceMount({
@@ -33,7 +34,12 @@ export function NativeChatLiveVoiceMount({
   )
   return (
     <div ref={anchorRef} data-native-chat-live-voice-anchor="">
-      {owns ? <NativeChatLiveVoiceBar /> : null}
+      {owns ? (
+        <>
+          <WakeWordFailureNotice />
+          <NativeChatLiveVoiceBar />
+        </>
+      ) : null}
     </div>
   )
 }

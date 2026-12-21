@@ -19,7 +19,8 @@ export function resolveLiveVoiceOwner(sessionId: string): LiveVoiceOwner | null 
         worktreeId: tab.worktreeId,
         tabId: tab.id,
         sessionId,
-        label: bot?.name ?? tab.agentSessionAgent ?? tab.label
+        label: bot?.name ?? tab.agentSessionAgent ?? tab.label,
+        ...(bot ? { botId: bot.id } : {})
       }
     }
   }

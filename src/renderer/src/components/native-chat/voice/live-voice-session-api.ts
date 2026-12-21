@@ -1,5 +1,10 @@
 import { subscribeDictationMeter } from '@/components/dictation/dictation-meter-store'
-import type { LiveVoicePhase } from '../../../../../shared/speech/live-voice/live-voice-state'
+import { useAppStore } from '@/store/index'
+import type {
+  LiveVoiceMode,
+  LiveVoicePhase
+} from '../../../../../shared/speech/live-voice/live-voice-state'
+import { liveVoiceListenMode } from '../../../../../shared/speech/wake-word/wake-word-config'
 import { useChatVoiceStore } from './chat-voice-store'
 import type { LiveVoiceOwner } from './live-voice-turns'
 import { stopSpeaking } from './spoken-reply'
@@ -32,7 +37,11 @@ export function liveVoiceSessionSnapshot(): LiveVoiceSessionSnapshot {
 }
 
 export const liveVoiceSessionCommands = {
-  start: (owner: LiveVoiceOwner): void => useChatVoiceStore.getState().startLiveVoice(owner),
+  /** Starts in the mode Settings chose unless the caller names one. */
+  start: (owner: LiveVoiceOwner, mode?: LiveVoiceMode): void =>
+    useChatVoiceStore
+      .getState()
+      .startLiveVoice(owner, mode ?? liveVoiceListenMode(useAppStore.getState().settings?.voice)),
   stop: (): void => useChatVoiceStore.getState().stopLiveVoice(),
   toggleMute: (): void => {
     const { liveVoice, dispatchLiveVoice } = useChatVoiceStore.getState()

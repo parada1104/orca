@@ -22688,7 +22688,8 @@
         "uploadNotSent": "No se envió: no se puede conectar con {{host}}.",
         "uploadHostUnreachable": "No se puede conectar con {{host}}.",
         "uploadIncomplete": "{{name}} no terminó de subirse. {{reason}}",
-        "searchBotChats": "Buscar chats"
+        "searchBotChats": "Buscar chats",
+        "startWakeWordVoice": "Iniciar modo en vivo (palabra de activación)"
       },
       "tool": {
         "result": "Resultado",
@@ -24719,7 +24720,18 @@
         "ack5": "Mmm, déjame ver.",
         "ack6": "Un momento.",
         "ack7": "Voy con eso.",
-        "ack8": "Lo estoy mirando."
+        "ack8": "Lo estoy mirando.",
+        "standby": "Esperando la palabra de activación",
+        "wakeWord": {
+          "notConfigured": "El modo con palabra de activación necesita un proveedor. Elige Picovoice en Ajustes → Voz.",
+          "noAccessKey": "Añade tu AccessKey de Picovoice en Ajustes → Voz para usar el modo con palabra de activación.",
+          "invalidAccessKey": "Picovoice no aceptó la AccessKey. Revísala en Ajustes → Voz.",
+          "keywordFile": "No se pudo usar el archivo de la palabra de activación. Revisa su ruta en Ajustes → Voz.",
+          "modelFile": "No se pudo usar el modelo de idioma de la palabra de activación. Revisa su ruta en Ajustes → Voz.",
+          "engineUnavailable": "El motor de palabra de activación no está disponible en este equipo.",
+          "failed": "El motor de palabra de activación se detuvo. Sal del modo en vivo y vuelve a iniciarlo.",
+          "openSettings": "Ajustes de voz"
+        }
       }
     },
     "tab": {
@@ -25439,6 +25451,40 @@
           "voiceHelpSentence": "Déjalo vacío para usar la voz predeterminada de Fish, o pega el ID de cualquier voz desde su página.",
           "voiceLibraryLink": "Ver la biblioteca de voces de Fish",
           "keyScriptHintTerminal": "Los scripts también pueden guardarla desde una terminal:"
+        },
+        "wakeWord": {
+          "title": "Palabra de activación",
+          "description": "El modo en vivo puede esperar una palabra de activación antes de cada turno en lugar de escuchar todo el tiempo, así la tele, las conversaciones y el ruido de los auriculares nunca inician un mensaje. Suena un pitido al oír la palabra y otro cuando se envía tu turno.",
+          "listenMode": "El modo en vivo escucha",
+          "modeContinuous": "Todo el tiempo",
+          "modeWakeWord": "Tras la palabra de activación",
+          "unconfigured": "El modo con palabra de activación necesita Picovoice y tu AccessKey (abajo). Mientras tanto, el modo en vivo espera sin escuchar; el modo en vivo continuo, el dictado y la lectura en voz alta siguen funcionando.",
+          "provider": "Motor de palabra de activación",
+          "providerNone": "Ninguno",
+          "unavailable": "Porcupine no funciona en este equipo (es compatible con macOS, Windows y Linux Intel de 64 bits).",
+          "keyword": "Palabra de activación",
+          "customKeyword": "Archivo de palabra personalizado",
+          "keywordFile": "Archivo de palabra (.ppn)",
+          "keywordFileHelp": "En la consola de Picovoice abre Porcupine, escribe tu frase (por ejemplo \"oye Irma\"), elige su idioma y la plataforma de este equipo (macOS, Windows o Linux), entrénala y descarga el .ppn. Pega aquí la ruta completa del archivo.",
+          "consoleLink": "Abrir la consola de Picovoice",
+          "modelFile": "Modelo de idioma (.pv)",
+          "modelFileHelp": "Solo para palabras en un idioma distinto del inglés: descarga el modelo de ese idioma, como porcupine_params_es.pv para español, y pega su ruta completa. Déjalo vacío para inglés.",
+          "modelsLink": "Modelos de idioma de Porcupine",
+          "modelPlaceholder": "Inglés (incluido)",
+          "sensitivity": "Sensibilidad de la palabra de activación",
+          "sensitivityDescription": "Más alta detecta la palabra más a menudo, pero también se activa más por error.",
+          "keySaveFailed": "No se pudo guardar la AccessKey",
+          "accessKey": "AccessKey de Picovoice",
+          "accessKeySaved": "Guardada y cifrada en este equipo. Pega una nueva para reemplazarla.",
+          "accessKeyHelp": "Regístrate gratis en la consola de Picovoice y copia la AccessKey de su página principal. Se cifra en este equipo y nunca se vuelve a mostrar.",
+          "keyKept": "Se conserva la clave guardada",
+          "keyPlaceholder": "Pega tu AccessKey",
+          "saveKey": "Guardar",
+          "removeKey": "Quitar",
+          "perBotTitle": "Palabra de activación por bot",
+          "perBotDescription": "Da a cada bot su propio archivo de palabra, como \"oye Irma\". Un bot sin archivo usa la palabra de arriba.",
+          "perBotPlaceholder": "Palabra compartida",
+          "perBotAria": "Archivo de palabra para {{name}}"
         }
       },
       "advanced": {

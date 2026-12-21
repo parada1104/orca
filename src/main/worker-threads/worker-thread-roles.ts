@@ -33,6 +33,7 @@ export type WorkerThreadRole =
   | 'orca-screenshot-stitch'
   | 'orca-session-search'
   | 'orca-usage-scan'
+  | 'orca-wake-word'
   | 'orca-warp-theme-parser'
   | 'orca-workspace-space-scan'
   | 'orca-worktree-catalog'

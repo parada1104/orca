@@ -219,6 +219,20 @@ export type VoiceSettings = {
   liveVoiceSpeed?: number
   /** How an open mic treats the playback device. Absent = 'only_speakerphone'. */
   liveVoiceDevicePolicy?: 'only_speakerphone' | 'no_bluetooth' | 'everywhere' | 'nowhere'
+  /** 'wake-word' waits for the wake word before each turn instead of listening after every reply. Absent = 'continuous'. */
+  liveVoiceListenMode?: 'continuous' | 'wake-word'
+  /** The wake-word engine; its AccessKey stays sealed on the desktop, never in settings. Absent = 'none'. */
+  wakeWordProvider?: 'none' | 'picovoice'
+  /** A Porcupine built-in keyword, or 'custom' for wakeWordKeywordPath. Absent = 'porcupine'. */
+  wakeWordKeyword?: string
+  /** Absolute path to a custom Porcupine keyword file (.ppn), used when wakeWordKeyword is 'custom'. */
+  wakeWordKeywordPath?: string
+  /** Absolute path to the Porcupine language model (.pv) a non-English keyword needs; empty = English. */
+  wakeWordModelPath?: string
+  /** A keyword file (.ppn) per bot id, such as "oye <bot>"; it wins over the shared keyword. */
+  wakeWordKeywordPathByBot?: Record<string, string>
+  /** 0..1: higher misses less but wakes more by mistake. Absent = 0.5. */
+  wakeWordSensitivity?: number
 }
 
 /** Where a dictation goes: an engine in the desktop's own process takes repoTerms, a host resolves worktreeId itself. */

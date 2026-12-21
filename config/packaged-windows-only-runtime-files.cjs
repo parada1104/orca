@@ -10,6 +10,16 @@ const RUNTIME_PACKAGE_EXCLUDED_FILES = {
   ssh2: {
     everyPlatform: ['util/pagent.c', 'util/build_pagent.bat'],
     nonWindows: ['util/pagent.exe']
+  },
+  // Porcupine resolves lib/<platform>/<arch>; Raspberry Pi builds, sources and Windows DLLs are dead weight elsewhere.
+  '@picovoice/porcupine-node': {
+    everyPlatform: [
+      'lib/raspberry-pi/**',
+      'resources/keyword_files/raspberry-pi/**',
+      'src/**',
+      'test/**'
+    ],
+    nonWindows: ['lib/windows/**', 'resources/keyword_files/windows/**']
   }
 }
 

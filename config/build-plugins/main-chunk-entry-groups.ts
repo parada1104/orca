@@ -98,7 +98,8 @@ export const ZOD_FREE_WORKER_ENTRY_NAMES = [
   'parcel-watcher-process-entry',
   'wsl-transcript-fs-process-entry',
   'stt-worker',
-  'warp-theme-parser-worker'
+  'warp-theme-parser-worker',
+  'wake-word-worker-entry'
 ] as const
 
 // Small Zod-using workers isolated from journal/markdown/CLI/daemon startup bundles.

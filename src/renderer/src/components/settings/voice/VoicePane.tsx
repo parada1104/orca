@@ -16,6 +16,7 @@ import {
 import { VoiceWordsSettings } from './VoiceWordsSettings'
 import { VoiceReadAloudSettings } from './VoiceReadAloudSettings'
 import { VoiceLiveModeSettings } from './VoiceLiveModeSettings'
+import { VoiceWakeWordSettings } from './VoiceWakeWordSettings'
 import { VoiceSpokenRepliesSettings } from './VoiceSpokenRepliesSettings'
 import { VoiceCleanupSettings } from './VoiceCleanupSettings'
 import type { SourceControlAiSettingsPatch } from '../../../../../shared/source-control/ai/settings/source-control-ai-settings-types'
@@ -355,6 +356,11 @@ export function VoicePane({
       />
 
       <VoiceLiveModeSettings
+        voiceSettings={voiceSettings}
+        onUpdateVoiceSettings={updateVoiceSettings}
+      />
+
+      <VoiceWakeWordSettings
         voiceSettings={voiceSettings}
         onUpdateVoiceSettings={updateVoiceSettings}
       />
