@@ -1,6 +1,7 @@
 import { useCallback, useEffect, useRef } from 'react'
 import { useAppStore } from '@/store/index'
 import { useAppStoreKey } from '@/store/use-app-store-keys'
+import { keepDocumentSessionShown } from '../session/structured/read/document-viewer-visibility'
 import { dispatchDictationControl } from '@/components/dictation/dictation-control-events'
 import { canStartDictation } from '@/components/dictation/dictation-session-machine'
 import {
@@ -74,6 +75,9 @@ export function LiveVoiceSessionController(): React.JSX.Element | null {
     setDictationMeterPublishWhileHidden(hasOwner)
     return () => setDictationMeterPublishWhileHidden(false)
   }, [hasOwner])
+
+  // Orca minimized still streams the owner chat's reply, so it is spoken as it arrives.
+  useEffect(() => (ownerKey ? keepDocumentSessionShown(ownerKey) : undefined), [ownerKey])
 
   const listenNow = useCallback((): void => {
     captureStartedAtRef.current = performance.now()

@@ -9,6 +9,44 @@ import {
 // The window's recovered visibility: macOS can latch the document hidden after display sleep, and
 // real input then proves it shown.
 const documentHidden = (): boolean => typeof document !== 'undefined' && !getWindowParkVisible()
+// Chats that read as shown while their window is hidden: live voice must hear its reply with Orca minimized.
+const keptShownSessions = new Map<string, number>()
+const keptShownListeners = new Set<() => void>()
+
+/** Treats one chat's reads as shown, even in a hidden window, until the returned release. */
+export function keepDocumentSessionShown(sessionId: string): () => void {
+  keptShownSessions.set(sessionId, (keptShownSessions.get(sessionId) ?? 0) + 1)
+  keptShownListeners.forEach((changed) => changed())
+  let released = false
+  return () => {
+    if (released) {
+      return
+    }
+    released = true
+    const left = (keptShownSessions.get(sessionId) ?? 1) - 1
+    if (left > 0) {
+      keptShownSessions.set(sessionId, left)
+      return
+    }
+    keptShownSessions.delete(sessionId)
+    keptShownListeners.forEach((changed) => changed())
+  }
+}
+
+function sessionHidden(sessionId: string | undefined): () => boolean {
+  return () => documentHidden() && (sessionId === undefined || !keptShownSessions.has(sessionId))
+}
+
+function subscribeSessionShownChange(changed: () => void): () => void {
+  const stopWindow =
+    typeof document === 'undefined' ? () => {} : subscribeWindowParkVisibility(changed)
+  keptShownListeners.add(changed)
+  return () => {
+    stopWindow()
+    keptShownListeners.delete(changed)
+  }
+}
+
 const documentVisible = (): boolean =>
   typeof document === 'undefined' || document.visibilityState === 'visible'
 
@@ -25,15 +63,16 @@ function subscribeWindowFocusRefresh(refresh: () => void): () => void {
   return () => window.removeEventListener('focus', onFocus)
 }
 
-function subscribeDocumentShown(shown: () => void): () => void {
-  if (typeof document === 'undefined') {
-    return () => {}
-  }
-  return subscribeWindowParkVisibility(() => {
-    if (!documentHidden()) {
-      shown()
-    }
-  })
+function subscribeSessionShown(sessionId: string): (shown: () => void) => () => void {
+  const hidden = sessionHidden(sessionId)
+  return (shown) =>
+    typeof document === 'undefined'
+      ? () => {}
+      : subscribeSessionShownChange(() => {
+          if (!hidden()) {
+            shown()
+          }
+        })
 }
 
 const activeHeldDrawnBySession = new Map<string, number>()
@@ -115,9 +154,9 @@ export function documentViewerVisibility(
 ): StructuredAgentSessionViewerVisibility {
   return {
     ...(sendsShownTail ? { sendsShownTail } : {}),
-    hidden: documentHidden,
+    hidden: sessionHidden(sessionId),
     heldDrawn: () => markDocumentHeldDrawn(sessionId),
-    subscribeShown: subscribeDocumentShown
+    subscribeShown: subscribeSessionShown(sessionId)
   }
 }
 
@@ -128,23 +167,25 @@ const UNHIDE_FOCUS_DEDUPE_MS = 250
 export function documentLiveTextViewer(
   supported: StructuredAgentSessionLiveTextViewer['supported'],
   setShown: StructuredAgentSessionLiveTextViewer['setShown'],
-  replyText?: StructuredAgentSessionReplyTextInterest
+  replyText?: StructuredAgentSessionReplyTextInterest,
+  sessionId?: string
 ): StructuredAgentSessionLiveTextViewer {
-  let wasHidden = documentHidden()
+  const hidden = sessionHidden(sessionId)
+  let wasHidden = hidden()
   let lastUnhiddenAt = -Infinity
   return {
     supported,
-    shown: () => !documentHidden() && (replyText?.shown() ?? true),
+    shown: () => !hidden() && (replyText?.shown() ?? true),
     subscribeShown: (changed) => {
       const stopWindow =
         typeof document === 'undefined'
           ? () => {}
-          : subscribeWindowParkVisibility(() => {
-              const hidden = documentHidden()
-              if (wasHidden && !hidden) {
+          : subscribeSessionShownChange(() => {
+              const nowHidden = hidden()
+              if (wasHidden && !nowHidden) {
                 lastUnhiddenAt = Date.now()
               }
-              wasHidden = hidden
+              wasHidden = nowHidden
               changed()
             })
       const stopReaders = replyText?.subscribe(changed) ?? (() => {})

@@ -79,7 +79,8 @@ export function startStructuredAgentSessionReadTransport(
           shown,
           seq
         }),
-      replyText
+      replyText,
+      read.sessionId
     ),
     readCurrentRequests: (request) =>
       callStructuredAgentSession(target, 'agentSession.currentRequests', request),
