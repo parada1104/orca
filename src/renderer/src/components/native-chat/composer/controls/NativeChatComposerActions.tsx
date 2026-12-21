@@ -29,6 +29,7 @@ import { structuredAgentSessionIdOfDraftScope } from '../../drafts/native-chat-d
 import { NativeChatReadAloudButton } from './NativeChatReadAloudButton'
 import { composerVoiceControls } from '../../../../../../shared/speech/live-voice/composer-voice-controls'
 import { useAppStoreKey } from '@/store/use-app-store-keys'
+import { isSecondaryAppWindow } from '@/lib/workspace/ownership/window-ownership-identity'
 import { NativeChatContextUsageRing } from '../../usage/NativeChatContextUsageRing'
 import type { NativeChatContextUsageSummary } from '../../../../../../shared/native-chat/native-chat-context-usage-summary'
 import type { NativeChatOptionPickerRequest } from '../../session/options/controls/native-chat-option-picker-request'
@@ -125,7 +126,9 @@ export const NativeChatComposerActions = memo(function NativeChatComposerActions
   const saveReason =
     editSession && sendDisabled && saveReasonId ? editSession.saveBlockedReason : undefined
   const voiceSettings = useAppStoreKey('settings', (settings) => settings?.voice)
-  const voiceControls = composerVoiceControls(voiceSettings)
+  const voiceControls = composerVoiceControls(voiceSettings, {
+    secondaryWindow: isSecondaryAppWindow()
+  })
   const roomReplies = useContext(NativeChatRoomContext)?.replies
   const mode = useNativeChatPlanMode({
     surface: sessionOptionsSurface,

@@ -38,6 +38,12 @@ describe('composerVoiceControls', () => {
     expect(controls).toEqual({ dictation: true, liveVoice: false, readAloud: false })
   })
 
+  it('offers live mode only in the main window', () => {
+    const voice = { ...getDefaultVoiceSettings(), enabled: true, liveVoiceMode: true }
+    expect(composerVoiceControls(voice, { secondaryWindow: true }).liveVoice).toBe(false)
+    expect(composerVoiceControls(voice, { secondaryWindow: false }).liveVoice).toBe(true)
+  })
+
   it('keeps the composer without voice settings unchanged', () => {
     expect(composerVoiceControls(undefined)).toEqual({
       dictation: true,
