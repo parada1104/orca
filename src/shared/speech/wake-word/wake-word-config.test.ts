@@ -2,6 +2,7 @@ import { describe, expect, it } from 'vitest'
 import type { VoiceSettings } from '../speech-types'
 import {
   admitWakeWordEngineConfig,
+  expandHomePath,
   clampWakeWordSensitivity,
   liveVoiceListenMode,
   resolveWakeWordEngineConfig
@@ -80,25 +81,66 @@ describe('admitWakeWordEngineConfig', () => {
   }
 
   it('admits a well-formed config and clamps its sensitivity', () => {
-    expect(admitWakeWordEngineConfig(valid)).toEqual({ ...valid, sensitivity: 1 })
+    expect(admitWakeWordEngineConfig(valid)).toEqual({
+      ok: true,
+      config: { ...valid, sensitivity: 1 }
+    })
     expect(
       admitWakeWordEngineConfig({ ...valid, keyword: { kind: 'builtin', name: 'jarvis' } })
-    ).not.toBeNull()
+    ).toMatchObject({ ok: true })
   })
 
-  it('rejects files the engine must not open', () => {
-    const rejected = [
+  it('expands ~ to the home directory in keyword and model paths', () => {
+    const home = {
+      ...valid,
+      keyword: { kind: 'file', path: '~/oye-irma.ppn' },
+      modelPath: '~/m/es.pv'
+    }
+    expect(admitWakeWordEngineConfig(home, '/Users/robert/')).toMatchObject({
+      ok: true,
+      config: {
+        keyword: { kind: 'file', path: '/Users/robert/oye-irma.ppn' },
+        modelPath: '/Users/robert/m/es.pv'
+      }
+    })
+    // Without a home (Windows) ~ stays literal, and is then not a full path.
+    expect(admitWakeWordEngineConfig(home, null)).toMatchObject({
+      ok: false,
+      reason: 'keyword-file'
+    })
+    expect(expandHomePath('/abs/~/x.ppn', '/home/me')).toBe('/abs/~/x.ppn')
+    expect(expandHomePath('~other/x.ppn', '/home/me')).toBe('~other/x.ppn')
+  })
+
+  it('names the bad file instead of calling a chosen provider unconfigured', () => {
+    for (const path of ['relative/oye.ppn', '/etc/passwd', 'oye.ppn']) {
+      expect(
+        admitWakeWordEngineConfig({ ...valid, keyword: { kind: 'file', path } }, '/home/me')
+      ).toEqual({
+        ok: false,
+        reason: 'keyword-file',
+        message: `The keyword file must be a full path to a .ppn file: ${path}`
+      })
+    }
+    for (const modelPath of ['/Users/me/notes.txt', 'model.pv']) {
+      expect(admitWakeWordEngineConfig({ ...valid, modelPath })).toMatchObject({
+        ok: false,
+        reason: 'model-file'
+      })
+    }
+  })
+
+  it('rejects anything else that is malformed', () => {
+    expect(admitWakeWordEngineConfig({ ...valid, provider: 'other' })).toMatchObject({
+      ok: false,
+      reason: 'not-configured'
+    })
+    for (const input of [
       null,
-      { ...valid, provider: 'other' },
-      { ...valid, keyword: { kind: 'file', path: 'relative/oye.ppn' } },
-      { ...valid, keyword: { kind: 'file', path: '/etc/passwd' } },
       { ...valid, keyword: { kind: 'builtin', name: 'unknown' } },
-      { ...valid, modelPath: '/Users/me/notes.txt' },
-      { ...valid, modelPath: 'model.pv' },
       { ...valid, sensitivity: '0.5' }
-    ]
-    for (const input of rejected) {
-      expect(admitWakeWordEngineConfig(input)).toBeNull()
+    ]) {
+      expect(admitWakeWordEngineConfig(input)).toMatchObject({ ok: false, reason: 'failed' })
     }
   })
 })

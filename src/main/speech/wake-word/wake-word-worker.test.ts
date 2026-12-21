@@ -46,7 +46,8 @@ describe('wake-word worker runtime', () => {
     await runtime.handle({ type: 'frame', frame: new Int16Array(4) })
     expect(replies).toEqual([
       { type: 'ready', frameLength: 4, sampleRate: 16000 },
-      { type: 'detected', keywordIndex: 0 }
+      { type: 'detected', keywordIndex: 0 },
+      { type: 'stopped' }
     ])
     expect(detector.release).toHaveBeenCalledTimes(1)
   })
@@ -75,11 +76,14 @@ describe('wake-word worker runtime', () => {
       (reply) => replies.push(reply)
     )
     const starting = runtime.handle({ type: 'start', config: CONFIG, accessKey: ACCESS_KEY })
-    await runtime.handle({ type: 'stop' })
-    finish(detector)
-    await starting
-    expect(detector.release).toHaveBeenCalledTimes(1)
+    const stopping = runtime.handle({ type: 'stop' })
+    // The ack waits for the in-flight start, so main never kills a thread mid-init.
+    await Promise.resolve()
     expect(replies).toEqual([])
+    finish(detector)
+    await Promise.all([starting, stopping])
+    expect(detector.release).toHaveBeenCalledTimes(1)
+    expect(replies).toEqual([{ type: 'stopped' }])
   })
 })
 
@@ -119,7 +123,50 @@ describe('worker-backed wake-word engine', () => {
     expect(onDetected).toHaveBeenCalledWith(0)
     engine.stop()
     expect(worker.sent.map((message) => message.type)).toEqual(['start', 'frame', 'stop'])
+    // Porcupine is released in the worker before the thread goes.
+    expect(worker.terminated).toBe(false)
+    worker.reply({ type: 'detected', keywordIndex: 0 })
+    expect(onDetected).toHaveBeenCalledTimes(1)
+    worker.reply({ type: 'stopped' })
     expect(worker.terminated).toBe(true)
+  })
+
+  it('kills a worker that never acks its stop, and only after the grace', async () => {
+    vi.useFakeTimers()
+    try {
+      const worker = new FakeWorker()
+      const starting = starter(worker)(CONFIG, ACCESS_KEY, {
+        onDetected: vi.fn(),
+        onFailed: vi.fn()
+      })
+      worker.reply({ type: 'ready', frameLength: 512, sampleRate: 16000 })
+      const engine = await starting
+      engine.stop()
+      await vi.advanceTimersByTimeAsync(999)
+      expect(worker.terminated).toBe(false)
+      await vi.advanceTimersByTimeAsync(1)
+      expect(worker.terminated).toBe(true)
+    } finally {
+      vi.useRealTimers()
+    }
+  })
+
+  it('does not kill a worker that exited on its own after the stop', async () => {
+    vi.useFakeTimers()
+    try {
+      const worker = new FakeWorker()
+      const onFailed = vi.fn()
+      const starting = starter(worker)(CONFIG, ACCESS_KEY, { onDetected: vi.fn(), onFailed })
+      worker.reply({ type: 'ready', frameLength: 512, sampleRate: 16000 })
+      const engine = await starting
+      engine.stop()
+      worker.emit('exit', 0)
+      await vi.advanceTimersByTimeAsync(2000)
+      expect(worker.terminated).toBe(false)
+      expect(onFailed).not.toHaveBeenCalled()
+    } finally {
+      vi.useRealTimers()
+    }
   })
 
   it('rejects with the worker failure reason', async () => {
@@ -127,6 +174,8 @@ describe('worker-backed wake-word engine', () => {
     const starting = starter(worker)(CONFIG, ACCESS_KEY, { onDetected: vi.fn(), onFailed: vi.fn() })
     worker.reply({ type: 'failed', reason: 'invalid-access-key', message: 'nope' })
     await expect(starting).rejects.toMatchObject({ reason: 'invalid-access-key' })
+    expect(worker.sent.at(-1)).toEqual({ type: 'stop' })
+    worker.reply({ type: 'stopped' })
     expect(worker.terminated).toBe(true)
   })
 
@@ -141,6 +190,8 @@ describe('worker-backed wake-word engine', () => {
       const outcome = starting.catch((error: unknown) => error)
       await vi.advanceTimersByTimeAsync(60)
       expect(await outcome).toMatchObject({ reason: 'failed' })
+      // A worker stuck in Porcupine's init cannot ack, so the grace ends it.
+      await vi.advanceTimersByTimeAsync(1000)
       expect(worker.terminated).toBe(true)
     } finally {
       vi.useRealTimers()

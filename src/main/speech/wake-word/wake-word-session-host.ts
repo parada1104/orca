@@ -69,6 +69,10 @@ export function createWakeWordSessionHost(deps: WakeWordSessionHostDeps): WakeWo
       let accessKey: string | null = null
       try {
         accessKey = await deps.readAccessKey()
+        // A stop or a newer start while the key was read owns the id now.
+        if (session.stopped || sessions.get(sessionId) !== session) {
+          return { ok: false, reason: 'failed', message: 'Stopped before the engine was ready' }
+        }
         if (!accessKey) {
           sessions.delete(sessionId)
           return {

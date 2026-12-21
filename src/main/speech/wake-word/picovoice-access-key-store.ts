@@ -13,7 +13,7 @@ export const savePicovoiceAccessKey = store.save
 export const picovoiceAccessKeyProtection = store.protection
 export const clearPicovoiceAccessKey = store.clear
 export const readPicovoiceAccessKey = store.read
-/** For orcad's migration, which seals a key a headless server saved in plaintext. */
+/** Where the sealed key lives, so tests can check it never holds the key in plain text. */
 export const picovoiceAccessKeyEnvelopeFile = store.envelopeFile
 
 // AccessKeys are short base64 strings; anything else is a paste of the wrong thing.

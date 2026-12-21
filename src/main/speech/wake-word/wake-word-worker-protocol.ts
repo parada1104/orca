@@ -11,4 +11,6 @@ export type WakeWordWorkerRequest =
 export type WakeWordWorkerReply =
   | { type: 'ready'; frameLength: number; sampleRate: number }
   | { type: 'detected'; keywordIndex: number }
+  /** Porcupine is released; the thread may go. */
+  | { type: 'stopped' }
   | ({ type: 'failed' } & WakeWordFailure)

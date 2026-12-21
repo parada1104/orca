@@ -5,6 +5,12 @@ import { appStoreActions } from '@/store/actions'
 import type { WakeWordFailureReason } from '../../../../../../shared/speech/wake-word/wake-word-protocol'
 import { useChatVoiceStore } from '../chat-voice-store'
 
+const DETAILED_REASONS: ReadonlySet<WakeWordFailureReason> = new Set([
+  'keyword-file',
+  'model-file',
+  'failed'
+])
+
 /** Wake-word standby that cannot listen says why, and where to fix it, above the live status line. */
 export function WakeWordFailureNotice(): React.JSX.Element | null {
   const t = useTranslate()
@@ -50,7 +56,13 @@ export function WakeWordFailureNotice(): React.JSX.Element | null {
       className="mb-1 flex items-center gap-2 rounded-md border border-destructive/40 px-2.5 py-1.5 text-xs text-destructive"
     >
       <AlertCircle className="size-3.5 shrink-0" aria-hidden="true" />
-      <span className="min-w-0 flex-1">{messages[failure.reason]}</span>
+      <span className="min-w-0 flex-1">
+        {messages[failure.reason]}
+        {DETAILED_REASONS.has(failure.reason) && failure.message ? (
+          // Main's own words name the file or the engine error; the line above says where to fix it.
+          <span className="block break-all text-muted-foreground">{failure.message}</span>
+        ) : null}
+      </span>
       <Button
         type="button"
         variant="ghost"

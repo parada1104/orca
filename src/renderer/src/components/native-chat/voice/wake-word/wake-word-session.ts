@@ -80,8 +80,12 @@ export function runWakeWordSession(deps: WakeWordSessionDeps): () => void {
           framer?.push(samples)
         }
       })
-    ).catch(() => {
+    ).catch((error: unknown) => {
       capturing = false
+      if (!disposed) {
+        const reason = error instanceof Error ? error.message : String(error)
+        fail({ reason: 'failed', message: `Could not open the microphone: ${reason}` })
+      }
     })
   }
 
@@ -182,7 +186,8 @@ export function runWakeWordSession(deps: WakeWordSessionDeps): () => void {
         .catch(() => undefined)
         .then(() => {
           waking = false
-          if (!disposed) {
+          // The engine may have failed, or the session ended, while the beep played.
+          if (!disposed && ready) {
             deps.dispatch({ type: 'wake' })
             sync()
           }

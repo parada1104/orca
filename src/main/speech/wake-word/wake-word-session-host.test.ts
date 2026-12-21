@@ -12,7 +12,13 @@ const CONFIG: WakeWordEngineConfig = {
   sensitivity: 0.5
 }
 
-function harness(options: { key?: string | null; available?: boolean } = {}) {
+function harness(
+  options: {
+    key?: string | null
+    available?: boolean
+    readAccessKey?: () => Promise<string | null>
+  } = {}
+) {
   const engine = { frameLength: 4, sampleRate: 16000, feed: vi.fn(), stop: vi.fn() }
   let events: WakeWordEngineEvents | null = null
   const startEngine = vi.fn<StartWakeWordEngine>(async (_config, _key, nextEvents) => {
@@ -21,7 +27,8 @@ function harness(options: { key?: string | null; available?: boolean } = {}) {
   })
   const host = createWakeWordSessionHost({
     available: () => options.available ?? true,
-    readAccessKey: async () => (options.key === undefined ? ACCESS_KEY : options.key),
+    readAccessKey:
+      options.readAccessKey ?? (async () => (options.key === undefined ? ACCESS_KEY : options.key)),
     startEngine
   })
   const sink = { detected: vi.fn(), error: vi.fn() }
@@ -52,6 +59,29 @@ describe('wake-word session host', () => {
     expect(engine.stop).toHaveBeenCalledTimes(1)
     events()?.onDetected(0)
     expect(sink.detected).toHaveBeenCalledTimes(1)
+  })
+
+  it('starts no engine for a session stopped or replaced while its key was being read', async () => {
+    const reads: ((key: string | null) => void)[] = []
+    const { host, engine, startEngine, sink } = harness({
+      readAccessKey: () => new Promise((resolve) => reads.push(resolve))
+    })
+    const stopped = host.start('s1', CONFIG, sink)
+    host.stop('s1')
+    reads[0](ACCESS_KEY)
+    expect(await stopped).toMatchObject({ ok: false, reason: 'failed' })
+    expect(startEngine).not.toHaveBeenCalled()
+
+    // A restart during the first read: only the newer start gets an engine, and keeps its id.
+    const first = host.start('s1', CONFIG, sink)
+    const second = host.start('s1', CONFIG, sink)
+    reads[1](null)
+    expect(await first).toMatchObject({ ok: false, reason: 'failed' })
+    reads[2](ACCESS_KEY)
+    expect(await second).toMatchObject({ ok: true })
+    expect(startEngine).toHaveBeenCalledTimes(1)
+    host.feed('s1', bytes([1, 2, 3, 4]))
+    expect(engine.feed).toHaveBeenCalledTimes(1)
   })
 
   it('asks for the AccessKey without starting anything when none is saved', async () => {

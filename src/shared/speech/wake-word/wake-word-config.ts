@@ -1,5 +1,6 @@
 import type { VoiceSettings } from '../speech-types'
 import type { LiveVoiceMode } from '../live-voice/live-voice-state'
+import type { WakeWordFailureReason } from './wake-word-protocol'
 
 export type WakeWordProviderId = 'none' | 'picovoice'
 
@@ -118,7 +119,19 @@ export function resolveWakeWordEngineConfig(
   }
 }
 
-function admitKeyword(value: unknown): WakeWordKeyword | null {
+/** A leading ~ means the user's home, as in a shell; the renderer cannot know where that is. */
+export function expandHomePath(path: string, homeDir: string | null): string {
+  if (!homeDir || !path.startsWith('~/')) {
+    return path
+  }
+  return homeDir.replace(/[\\/]+$/, '') + path.slice(1)
+}
+
+export type WakeWordConfigAdmission =
+  | { ok: true; config: WakeWordEngineConfig }
+  | { ok: false; reason: WakeWordFailureReason; message: string }
+
+function admitKeyword(value: unknown, homeDir: string | null): WakeWordKeyword | string | null {
   if (typeof value !== 'object' || value === null || !('kind' in value)) {
     return null
   }
@@ -126,32 +139,57 @@ function admitKeyword(value: unknown): WakeWordKeyword | null {
     return { kind: 'builtin', name: value.name }
   }
   if (value.kind === 'file' && 'path' in value && typeof value.path === 'string') {
-    return isKeywordFilePath(value.path) ? { kind: 'file', path: value.path } : null
+    const path = expandHomePath(value.path, homeDir)
+    return isKeywordFilePath(path) ? { kind: 'file', path } : value.path
   }
   return null
 }
 
-/** Validates a config crossing IPC from the renderer; null for anything malformed. */
-export function admitWakeWordEngineConfig(value: unknown): WakeWordEngineConfig | null {
+/**
+ * Validates a config crossing IPC from the renderer, expanding ~ in its paths. A bad path says
+ * which file is wrong, so the user is not sent to pick a provider they already picked.
+ */
+export function admitWakeWordEngineConfig(
+  value: unknown,
+  homeDir: string | null = null
+): WakeWordConfigAdmission {
+  const malformed = { ok: false, reason: 'failed', message: 'Invalid wake-word settings' } as const
   if (typeof value !== 'object' || value === null) {
-    return null
+    return malformed
   }
   const record: Record<string, unknown> = Object.fromEntries(Object.entries(value))
-  const keyword = admitKeyword(record.keyword)
-  const modelPath = typeof record.modelPath === 'string' ? record.modelPath : null
-  if (
-    record.provider !== 'picovoice' ||
-    keyword === null ||
-    modelPath === null ||
-    (modelPath !== '' && !isModelFilePath(modelPath)) ||
-    typeof record.sensitivity !== 'number'
-  ) {
-    return null
+  if (record.provider !== 'picovoice') {
+    return { ok: false, reason: 'not-configured', message: 'Choose a wake-word provider' }
+  }
+  const keyword = admitKeyword(record.keyword, homeDir)
+  if (typeof keyword === 'string') {
+    return {
+      ok: false,
+      reason: 'keyword-file',
+      message: `The keyword file must be a full path to a .ppn file: ${keyword.slice(0, 300)}`
+    }
+  }
+  if (keyword === null || typeof record.modelPath !== 'string') {
+    return malformed
+  }
+  const modelPath = expandHomePath(record.modelPath, homeDir)
+  if (modelPath !== '' && !isModelFilePath(modelPath)) {
+    return {
+      ok: false,
+      reason: 'model-file',
+      message: `The language model must be a full path to a .pv file: ${record.modelPath.slice(0, 300)}`
+    }
+  }
+  if (typeof record.sensitivity !== 'number') {
+    return malformed
   }
   return {
-    provider: 'picovoice',
-    keyword,
-    modelPath,
-    sensitivity: clampWakeWordSensitivity(record.sensitivity)
+    ok: true,
+    config: {
+      provider: 'picovoice',
+      keyword,
+      modelPath,
+      sensitivity: clampWakeWordSensitivity(record.sensitivity)
+    }
   }
 }

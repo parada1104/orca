@@ -22,7 +22,10 @@ const capture = vi.hoisted(() => ({
   start: vi.fn<(options: { onFrame?: (samples: Float32Array) => void }) => Promise<void>>(),
   stop: vi.fn()
 }))
-vi.mock('@/components/dictation/use-audio-capture', () => ({ useAudioCapture: () => capture }))
+// A fresh wrapper per render around stable callbacks, as the real hook returns.
+vi.mock('@/components/dictation/use-audio-capture', () => ({
+  useAudioCapture: () => ({ start: capture.start, stop: capture.stop })
+}))
 vi.mock('@/components/dictation/dictation-control-events', () => ({
   dispatchDictationControl: vi.fn()
 }))
@@ -90,7 +93,7 @@ function micFrames(count: number): void {
   }
 }
 
-function setUp(engine: ReturnType<typeof fakeEngine> | undefined): void {
+function setUp(engine: ReturnType<typeof fakeEngine> | undefined): () => void {
   Object.assign(window, {
     api: {
       liveVoiceFloat: {
@@ -112,7 +115,8 @@ function setUp(engine: ReturnType<typeof fakeEngine> | undefined): void {
       }
     } as never
   })
-  render(<LiveVoiceSessionController />)
+  const view = render(<LiveVoiceSessionController />)
+  return () => view.rerender(<LiveVoiceSessionController />)
 }
 
 describe('wake-word live session', () => {
@@ -132,8 +136,12 @@ describe('wake-word live session', () => {
 
   it('runs standby → wake → beep → capture → beep → send → spoken reply → standby', async () => {
     const engine = fakeEngine({ ok: true, frameLength: FRAME, sampleRate: 16000 })
-    setUp(engine)
+    const rerender = setUp(engine)
     act(() => useChatVoiceStore.getState().startLiveVoice(owner, 'wake-word'))
+    await advance(0)
+    // Re-renders hand out a new capture wrapper; the engine must not restart (and revalidate its key).
+    rerender()
+    rerender()
     await advance(0)
 
     // Standby: only the wake-word engine hears the mic, with this bot's own keyword.
@@ -192,6 +200,10 @@ describe('wake-word live session', () => {
     expect(capture.start.mock.calls.length).toBe(capturesBeforeReply + 1)
     expect(actions()).toEqual(['start', 'stop'])
 
+    // One engine for the whole session, however often the controller re-rendered.
+    expect(engine.start).toHaveBeenCalledTimes(1)
+    expect(engine.stop).not.toHaveBeenCalled()
+
     // Leaving stops the engine and the capture.
     act(() => useChatVoiceStore.getState().stopLiveVoice())
     expect(engine.stop).toHaveBeenCalledWith('wake-s-irma')
@@ -210,6 +222,7 @@ describe('wake-word live session', () => {
     expect(phase()).toBe('standby')
     expect(sendMessageToAgent).not.toHaveBeenCalled()
     expect(actions()).toEqual(['start', 'cancel'])
+    expect(engine.start).toHaveBeenCalledTimes(1)
   })
 
   it('without an AccessKey it asks for one and never opens the dictation mic', async () => {

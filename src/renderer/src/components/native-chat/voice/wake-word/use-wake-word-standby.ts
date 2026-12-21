@@ -25,7 +25,8 @@ function sharedCuePlayer(): WakeWordCuePlayer {
 export function useWakeWordStandby(owner: LiveVoiceOwner | null): void {
   const mode = useChatVoiceStore((store) => store.liveVoice.mode)
   const voice = useAppStoreKey('settings', (settings) => settings?.voice)
-  const capture = useAudioCapture()
+  // The hook's wrapper object is new every render; only its callbacks are stable.
+  const { start: startAudioCapture, stop: stopAudioCapture } = useAudioCapture()
   const botId = owner?.botId ?? null
   // A settings change that alters the engine restarts it; anything else leaves standby alone.
   const configKey = useMemo(
@@ -46,14 +47,14 @@ export function useWakeWordStandby(owner: LiveVoiceOwner | null): void {
       capture: {
         start: (onFrame) => {
           const settings = useAppStore.getState().settings?.voice
-          return capture.start({
+          return startAudioCapture({
             feedsHost: false,
             microphoneDeviceId: settings?.microphoneDeviceId ?? null,
             microphoneDeviceLabel: settings?.microphoneDeviceLabel ?? null,
             onFrame
           })
         },
-        stop: () => capture.stop()
+        stop: () => stopAudioCapture()
       },
       cues: sharedCuePlayer(),
       getState: () => store.getState().liveVoice,
@@ -77,5 +78,5 @@ export function useWakeWordStandby(owner: LiveVoiceOwner | null): void {
       noSpeechTimeoutMs: NO_SPEECH_TIMEOUT_MS,
       rearmDelayMs: REARM_DELAY_MS
     })
-  }, [capture, configKey, mode, ownerSessionId])
+  }, [configKey, mode, ownerSessionId, startAudioCapture, stopAudioCapture])
 }

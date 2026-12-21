@@ -156,6 +156,30 @@ describe('runWakeWordSession', () => {
     expect(h.state().phase).toBe('standby')
   })
 
+  it('shows why the mic could not open instead of standing by deaf', async () => {
+    const h = harness()
+    h.capture.start.mockRejectedValueOnce(new Error('Permission denied'))
+    await vi.advanceTimersByTimeAsync(0)
+    expect(h.failures.at(-1)).toEqual({
+      reason: 'failed',
+      message: 'Could not open the microphone: Permission denied'
+    })
+  })
+
+  it('does not open a turn when the engine fails while the start beep plays', async () => {
+    let finishBeep: () => void = () => undefined
+    const h = harness()
+    h.cues.play.mockImplementationOnce(
+      () => new Promise<undefined>((resolve) => (finishBeep = () => resolve(undefined)))
+    )
+    await vi.advanceTimersByTimeAsync(0)
+    h.hear()
+    h.crash({ reason: 'failed', message: 'worker exited' })
+    finishBeep()
+    await vi.advanceTimersByTimeAsync(0)
+    expect(h.state().phase).toBe('standby')
+  })
+
   it('reports a provider that is not set up without touching the engine', () => {
     const h = harness({ config: null })
     expect(h.failures).toEqual([expect.objectContaining({ reason: 'not-configured' })])

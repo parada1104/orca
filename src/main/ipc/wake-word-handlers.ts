@@ -1,5 +1,6 @@
 import { ipcMain, type WebContents } from 'electron'
 import { access } from 'node:fs/promises'
+import { homedir } from 'node:os'
 import { admitWakeWordEngineConfig } from '../../shared/speech/wake-word/wake-word-config'
 import {
   WAKE_WORD_INVOKE_CHANNELS,
@@ -18,6 +19,7 @@ function sessionIdOf(value: unknown): string | null {
 export function registerLazyWakeWordHandlers(): void {
   let host: WakeWordSessionHost | null = null
   const watchedSenders = new WeakSet<WebContents>()
+  const owners = new Map<string, WebContents>()
 
   ipcMain.on(WAKE_WORD_IPC.feed, (_event, sessionId: unknown, bytes: unknown) => {
     const id = sessionIdOf(sessionId)
@@ -59,7 +61,26 @@ export function registerLazyWakeWordHandlers(): void {
       }
       await keys.savePicovoiceAccessKey(key)
     })
+    // A window that closes, navigates or crashes must not leave its engines listening.
+    const stopSender = (sender: WebContents): void => {
+      for (const [id, owner] of owners) {
+        if (owner === sender) {
+          owners.delete(id)
+          sessions.stop(id)
+        }
+      }
+    }
+    const watchSender = (sender: WebContents): void => {
+      if (watchedSenders.has(sender)) {
+        return
+      }
+      watchedSenders.add(sender)
+      sender.once('destroyed', () => stopSender(sender))
+      sender.on('did-navigate', () => stopSender(sender))
+      sender.on('render-process-gone', () => stopSender(sender))
+    }
     ipc.handle(WAKE_WORD_IPC.clearAccessKey, async () => {
+      owners.clear()
       sessions.stopAll()
       await keys.clearPicovoiceAccessKey()
     })
@@ -67,16 +88,19 @@ export function registerLazyWakeWordHandlers(): void {
       WAKE_WORD_IPC.start,
       async (event, sessionId: unknown, input: unknown): Promise<WakeWordStartResult> => {
         const id = sessionIdOf(sessionId)
-        const config = admitWakeWordEngineConfig(input)
-        if (!id || !config) {
-          return { ok: false, reason: 'not-configured', message: 'Invalid wake-word settings' }
+        if (!id) {
+          return { ok: false, reason: 'failed', message: 'Invalid wake-word session' }
         }
+        const admission = admitWakeWordEngineConfig(
+          input,
+          process.platform === 'win32' ? null : homedir()
+        )
+        if (!admission.ok) {
+          return admission
+        }
+        const { config } = admission
         const sender = event.sender
-        // A closed or reloaded window must not leave its engine listening.
-        if (!watchedSenders.has(sender)) {
-          watchedSenders.add(sender)
-          sender.once('destroyed', () => sessions.stopAll())
-        }
+        watchSender(sender)
         if (config.keyword.kind === 'file') {
           const exists = await access(config.keyword.path).then(
             () => true,
@@ -90,6 +114,7 @@ export function registerLazyWakeWordHandlers(): void {
             }
           }
         }
+        owners.set(id, sender)
         return sessions.start(id, config, {
           detected: (detected) => {
             if (!sender.isDestroyed()) {
@@ -107,6 +132,7 @@ export function registerLazyWakeWordHandlers(): void {
     ipc.handle(WAKE_WORD_IPC.stop, (_event, sessionId: unknown) => {
       const id = sessionIdOf(sessionId)
       if (id) {
+        owners.delete(id)
         sessions.stop(id)
       }
     })
