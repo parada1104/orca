@@ -15,6 +15,7 @@ import {
   Smile,
   Trash2,
   Users,
+  Volume2,
   Wrench
 } from 'lucide-react'
 import { Button } from '@/components/ui/button'
@@ -357,6 +358,17 @@ export function BotSettingsRoot({
           value={computer}
           page="computer"
           onOpen={() => open('computer')}
+        />
+        <SettingsInsetRow
+          icon={<Volume2 />}
+          title={t('bots.settingsView.voice.title', 'Voice (TTS override)')}
+          value={
+            bot.ttsOverride
+              ? t('bots.settingsView.voice.custom', 'Own voice')
+              : t('bots.settingsView.voice.global', 'Global settings')
+          }
+          page="voice"
+          onOpen={() => open('voice')}
         />
         <SettingsInsetRow
           icon={<Activity />}

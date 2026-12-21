@@ -29,6 +29,7 @@ import { useLiveVoiceEscStop } from './use-live-voice-esc-stop'
 import { useLiveVoiceSendingWatch } from './use-live-voice-sending-watch'
 import { useLiveVoiceBargeIn } from './use-live-voice-barge-in'
 import { followLiveVoiceOwnerTab } from './live-voice-owner-tab'
+import { liveVoiceOwnerTtsOverride } from './live-voice-owner'
 import { liveVoiceAckPhrases } from './live-voice-ack-phrases'
 import { liveVoiceLatency } from './live-voice-latency-ledger'
 import { setSpokenReplyVolume, speakReply, stopSpeaking, useSpokenReplyStore } from './spoken-reply'
@@ -342,12 +343,13 @@ export function LiveVoiceSessionController(): React.JSX.Element | null {
         const phrase = ackPhrases[ackIndexRef.current]
         // A progress clip, so the bot's own reply still cuts it and it never cuts a reply.
         void speakReply(`${LIVE_ACK_ID_PREFIX}${ackIndexRef.current}`, phrase, {
-          kind: 'progress'
+          kind: 'progress',
+          ttsOverride: owner ? liveVoiceOwnerTtsOverride(owner) : undefined
         }).catch(() => undefined)
       }
     })
     return stopTicking
-  }, [config.ack, config.ackDelayMs, isWorking, phase, t])
+  }, [config.ack, config.ackDelayMs, isWorking, owner, phase, t])
 
   // A reply that never becomes audible must not hang the conversation.
   useEffect(() => {

@@ -1,5 +1,6 @@
 import type { SecretAtRestProtection } from '../../../shared/secure-storage/secret-at-rest-protection'
 import type { DictationCleanupResult } from '../../../shared/speech/dictation/dictation-cleanup'
+import type { BotTtsOverride } from '../../../shared/speech/bot-tts-override'
 import type {
   DictationContext,
   OpenAiCompatibleCatalogRequest,
@@ -48,8 +49,8 @@ export type SpeechApi = {
   previewOpenAiCompatibleVoice?: (
     request: OpenAiCompatibleVoicePreviewRequest
   ) => Promise<SpeechAudio>
-  /** Speaks a reply's text through the saved provider; absent in the paired web client. */
-  synthesizeSpeech?: (text: string) => Promise<SpeechAudio>
+  /** Speaks a reply's text through the saved provider, or a bot's own voice over it; absent in the paired web client. */
+  synthesizeSpeech?: (text: string, botTtsOverride?: BotTtsOverride) => Promise<SpeechAudio>
   downloadModel: (modelId: string) => Promise<void>
   cancelDownload: (modelId: string) => Promise<void>
   deleteModel: (modelId: string) => Promise<void>

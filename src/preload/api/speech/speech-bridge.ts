@@ -2,6 +2,7 @@ import type { SecretAtRestProtection } from '../../../shared/secure-storage/secr
 import type { DictationCleanupResult } from '../../../shared/speech/dictation/dictation-cleanup'
 import { ipcRenderer } from 'electron'
 import { subscribeToIpc } from '../subscribe-to-ipc'
+import type { BotTtsOverride } from '../../../shared/speech/bot-tts-override'
 import type {
   DictationContext,
   OpenAiCompatibleCatalogRequest,
@@ -57,8 +58,8 @@ export const speechApi = {
   previewOpenAiCompatibleVoice: (
     request: OpenAiCompatibleVoicePreviewRequest
   ): Promise<SpeechAudio> => ipcRenderer.invoke('speech:previewOpenAiCompatibleVoice', request),
-  synthesizeSpeech: (text: string): Promise<SpeechAudio> =>
-    ipcRenderer.invoke('speech:synthesize', text),
+  synthesizeSpeech: (text: string, botTtsOverride?: BotTtsOverride): Promise<SpeechAudio> =>
+    ipcRenderer.invoke('speech:synthesize', text, botTtsOverride),
   downloadModel: (modelId: string): Promise<void> =>
     ipcRenderer.invoke('speech:downloadModel', modelId),
   cancelDownload: (modelId: string): Promise<void> =>

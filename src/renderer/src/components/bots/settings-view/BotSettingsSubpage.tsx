@@ -17,6 +17,7 @@ import { BotMemoryTopicFiles } from './BotMemoryTopicFiles'
 import type { BotSettingsPlace } from './bot-settings-place'
 import { BotSharingPage } from './BotSharingPage'
 import { BotWhoCanAskPage } from './BotWhoCanAskPage'
+import { BotVoiceOverridePage } from './BotVoiceOverridePage'
 
 type Update = (updates: BotUpdateParams['updates']) => Promise<Bot | null>
 
@@ -88,5 +89,7 @@ export function BotSettingsSubpage({
     case 'sharing':
       // Keyed, so an update or picks in flight for one agent never land on the next.
       return <BotSharingPage key={bot.id} bot={bot} />
+    case 'voice':
+      return <BotVoiceOverridePage key={bot.id} bot={bot} update={update} />
   }
 }

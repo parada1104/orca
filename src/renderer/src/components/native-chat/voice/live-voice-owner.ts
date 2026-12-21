@@ -4,6 +4,7 @@ import { structuredAgentSessionTargetForTab } from '@/runtime/native-chat/sessio
 import { readBots } from '@/lib/bot-catalog'
 import { findBotByWorkspace } from '@/components/bots/bot-workspace'
 import type { LiveVoiceOwner } from './live-voice-turns'
+import type { BotTtsOverride } from '../../../../../shared/speech/bot-tts-override'
 
 /** The chat tab of a structured session, named by the bot behind it when there is one. */
 export function resolveLiveVoiceOwner(sessionId: string): LiveVoiceOwner | null {
@@ -34,4 +35,16 @@ export function liveVoiceOwnerTarget(
     (candidate) => candidate.id === owner.tabId
   )
   return tab ? structuredAgentSessionTargetForTab(state, tab) : null
+}
+
+/** The voice of the bot behind the owner's chat, read now so a change in its settings speaks next. */
+export function liveVoiceOwnerTtsOverride(
+  owner: Pick<LiveVoiceOwner, 'worktreeId' | 'tabId'>
+): BotTtsOverride | undefined {
+  const tab = (useAppStore.getState().unifiedTabsByWorktree[owner.worktreeId] ?? []).find(
+    (candidate) => candidate.id === owner.tabId
+  )
+  return tab
+    ? findBotByWorkspace(readBots(), tab.worktreeId, tab.executionHostId)?.ttsOverride
+    : undefined
 }

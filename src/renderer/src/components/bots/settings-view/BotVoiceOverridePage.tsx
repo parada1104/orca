@@ -1,0 +1,333 @@
+// Bot settings › Voice: this bot's own spoken-replies provider, model and voice over Settings › Voice.
+import { useEffect, useRef, useState } from 'react'
+import { Loader2, Play, RotateCcw } from 'lucide-react'
+import { toast } from 'sonner'
+import { Button } from '@/components/ui/button'
+import { Input } from '@/components/ui/input'
+import {
+  Select,
+  SelectContent,
+  SelectItem,
+  SelectTrigger,
+  SelectValue
+} from '@/components/ui/select'
+import { useTranslate } from '@/i18n/use-translate'
+import type { Bot } from '../../../../../shared/bot-types'
+import type { BotUpdateParams } from '../../../../../shared/rpc-contract/bots-params'
+import { FISH_AUDIO_MODELS } from '../../../../../shared/speech/fish-audio'
+import {
+  normalizeBotTtsOverride,
+  resolveEffectiveTtsConfig,
+  type BotTtsOverride
+} from '../../../../../shared/speech/bot-tts-override'
+import type { SpokenRepliesVendor } from '../../../../../shared/speech/speech-types'
+import { playSample } from '../../settings/voice/voice-sample-playback'
+import { SettingsInsetGroup, SettingsInsetRow } from './BotSettingsRows'
+import { useGlobalTtsView } from './use-global-tts-view'
+
+const GLOBAL = 'global'
+const SAMPLE_TEXT = 'This is how your bot will sound in live mode.'
+
+type Update = (updates: BotUpdateParams['updates']) => Promise<Bot | null>
+
+function isVendor(value: string): value is SpokenRepliesVendor {
+  return value === 'openai-compatible' || value === 'fish-audio'
+}
+
+/** A typed value saved on blur or Enter; blank goes back to the global one. */
+function OverrideText({
+  value,
+  placeholder,
+  label,
+  onCommit
+}: {
+  value: string
+  placeholder: string
+  label: string
+  onCommit: (value: string) => void
+}): React.JSX.Element {
+  const [draft, setDraft] = useState(value)
+  const commit = (): void => {
+    if (draft.trim() !== value) {
+      onCommit(draft.trim())
+    }
+  }
+  return (
+    <Input
+      density="compact"
+      className="w-48 max-w-full"
+      aria-label={label}
+      value={draft}
+      placeholder={placeholder}
+      spellCheck={false}
+      onChange={(event) => setDraft(event.target.value)}
+      onBlur={commit}
+      onKeyDown={(event) => {
+        if (event.key === 'Enter') {
+          commit()
+        }
+      }}
+    />
+  )
+}
+
+function OverrideSelect({
+  value,
+  label,
+  globalLabel,
+  choices,
+  onChange
+}: {
+  value: string | undefined
+  label: string
+  globalLabel: string
+  choices: readonly { value: string; label: string; disabled?: boolean }[]
+  onChange: (value: string | undefined) => void
+}): React.JSX.Element {
+  return (
+    <Select
+      value={value ?? GLOBAL}
+      onValueChange={(next) => onChange(next === GLOBAL ? undefined : next)}
+    >
+      <SelectTrigger size="xs" aria-label={label}>
+        <SelectValue />
+      </SelectTrigger>
+      <SelectContent position="popper" align="end">
+        <SelectItem value={GLOBAL}>{globalLabel}</SelectItem>
+        {choices.map((choice) => (
+          <SelectItem key={choice.value} value={choice.value} disabled={choice.disabled}>
+            {choice.label}
+          </SelectItem>
+        ))}
+      </SelectContent>
+    </Select>
+  )
+}
+
+export function BotVoiceOverridePage({
+  bot,
+  update
+}: {
+  bot: Bot
+  update: Update
+}): React.JSX.Element {
+  const t = useTranslate()
+  const global = useGlobalTtsView()
+  const saved = normalizeBotTtsOverride(bot.ttsOverride)
+  const [voices, setVoices] = useState<string[]>([])
+  const [testing, setTesting] = useState(false)
+  const audioRef = useRef<HTMLAudioElement | null>(null)
+  const view = global.status === 'ready' ? global.view : null
+  const editVendor = saved?.provider ?? view?.vendor ?? 'openai-compatible'
+  const effective = view ? resolveEffectiveTtsConfig(view, saved) : null
+  const openAiBaseUrl = global.status === 'ready' ? global.openAiBaseUrl : ''
+  const listModel = editVendor === 'openai-compatible' ? (effective?.model ?? '') : ''
+
+  useEffect(() => () => audioRef.current?.pause(), [])
+  useEffect(() => {
+    if (editVendor !== 'openai-compatible' || !openAiBaseUrl) {
+      setVoices([])
+      return
+    }
+    let cancelled = false
+    void Promise.resolve(
+      window.api.speech.listOpenAiCompatibleVoices?.({
+        baseUrl: openAiBaseUrl,
+        // Blank reuses the key saved for this endpoint; it never reaches the renderer.
+        apiKey: '',
+        variant: 'spoken-replies',
+        model: listModel
+      })
+    )
+      .catch(() => null)
+      .then((list) => {
+        if (!cancelled) {
+          setVoices(list ?? [])
+        }
+      })
+    return () => {
+      cancelled = true
+    }
+  }, [editVendor, listModel, openAiBaseUrl])
+
+  if (!view || !effective) {
+    return (
+      <p className="px-1 text-xs leading-5 text-muted-foreground">
+        {global.status === 'unavailable'
+          ? t('bots.settingsView.voice.unavailable', 'Spoken replies need the desktop app.')
+          : t('bots.settingsView.voice.loading', 'Loading voice settings…')}
+      </p>
+    )
+  }
+
+  const vendorName = (vendor: SpokenRepliesVendor): string =>
+    vendor === 'fish-audio'
+      ? t('components.settings.voice.fishAudio.title', 'Fish Audio')
+      : t('components.settings.voice.openAiCompatible.service', 'OpenAI-compatible')
+  const save = (next: BotTtsOverride | undefined): void => {
+    void update({ ttsOverride: normalizeBotTtsOverride(next) ?? null })
+  }
+  const setField = (field: 'model' | 'voice', value: string | undefined): void =>
+    save({ ...saved, [field]: value, chosenFor: editVendor })
+  const base = editVendor === 'fish-audio' ? view.fish : view.openAi
+  const globalValueLabel = (value: string): string =>
+    t('bots.settingsView.voice.useGlobalValue', 'Use global ({{value}})', {
+      value: value || t('bots.settingsView.voice.providerDefault', 'provider default')
+    })
+  const providerLabel = t('bots.settingsView.voice.provider', 'Provider')
+  const modelLabel = t('bots.settingsView.voice.model', 'Model')
+  const voiceLabel = t('bots.settingsView.voice.voice', 'Voice')
+  const missing = (['openai-compatible', 'fish-audio'] as const).filter((vendor) =>
+    vendor === 'fish-audio' ? !view.fish.configured : !view.openAi.configured
+  )
+
+  const test = async (): Promise<void> => {
+    setTesting(true)
+    const failure = await playSample(
+      () => window.api.speech.synthesizeSpeech?.(SAMPLE_TEXT, saved),
+      t('bots.settingsView.voice.unavailable', 'Spoken replies need the desktop app.'),
+      audioRef
+    )
+    setTesting(false)
+    if (failure) {
+      toast.error(failure)
+    }
+  }
+
+  return (
+    <SettingsInsetGroup
+      title={t('bots.settingsView.voice.title', 'Voice (TTS override)')}
+      foot={t(
+        'bots.settingsView.voice.description',
+        'Only this bot speaks with these choices. Keys and endpoints stay in Settings › Voice, which this page never changes.'
+      )}
+      overflowVisible
+    >
+      <SettingsInsetRow
+        title={providerLabel}
+        detail={
+          missing.length > 0
+            ? t(
+                'bots.settingsView.voice.notSetUp',
+                '{{provider}} is not set up in Settings › Voice.',
+                {
+                  provider: missing.map(vendorName).join(', ')
+                }
+              )
+            : undefined
+        }
+        wrapDetail
+        wrapEnd="select"
+        end={
+          <OverrideSelect
+            value={saved?.provider}
+            label={providerLabel}
+            globalLabel={t(
+              'bots.settingsView.voice.useGlobalProvider',
+              'Use global ({{provider}})',
+              {
+                provider: vendorName(view.vendor)
+              }
+            )}
+            choices={(['openai-compatible', 'fish-audio'] as const).map((vendor) => ({
+              value: vendor,
+              label: vendorName(vendor),
+              disabled: missing.includes(vendor)
+            }))}
+            // Model and voice belong to one provider, so switching starts them over.
+            onChange={(next) => save(next && isVendor(next) ? { provider: next } : undefined)}
+          />
+        }
+      />
+      <SettingsInsetRow
+        title={modelLabel}
+        wrapEnd="select"
+        end={
+          editVendor === 'fish-audio' ? (
+            <OverrideSelect
+              value={saved?.model}
+              label={modelLabel}
+              globalLabel={globalValueLabel(base.model)}
+              choices={FISH_AUDIO_MODELS.map((id) => ({ value: id, label: id }))}
+              onChange={(next) => setField('model', next)}
+            />
+          ) : (
+            <OverrideText
+              key={`model:${saved?.model ?? ''}`}
+              value={saved?.model ?? ''}
+              label={modelLabel}
+              placeholder={globalValueLabel(base.model)}
+              onCommit={(next) => setField('model', next || undefined)}
+            />
+          )
+        }
+      />
+      <SettingsInsetRow
+        title={voiceLabel}
+        wrapEnd="select"
+        end={
+          editVendor === 'openai-compatible' && voices.length > 0 ? (
+            <OverrideSelect
+              value={saved?.voice}
+              label={voiceLabel}
+              globalLabel={globalValueLabel(base.voice)}
+              choices={[...new Set([...(saved?.voice ? [saved.voice] : []), ...voices])].map(
+                (id) => ({ value: id, label: id })
+              )}
+              onChange={(next) => setField('voice', next)}
+            />
+          ) : (
+            <OverrideText
+              key={`voice:${saved?.voice ?? ''}`}
+              value={saved?.voice ?? ''}
+              label={voiceLabel}
+              placeholder={globalValueLabel(base.voice)}
+              onCommit={(next) => setField('voice', next || undefined)}
+            />
+          )
+        }
+      />
+      <SettingsInsetRow
+        title={t('bots.settingsView.voice.speaksWith', 'Speaks with')}
+        detail={[
+          vendorName(effective.vendor),
+          effective.model,
+          effective.voice || t('bots.settingsView.voice.providerDefault', 'provider default')
+        ]
+          .filter(Boolean)
+          .join(' · ')}
+        wrapDetail
+        end={
+          <>
+            <Button variant="ghost" size="sm" disabled={testing} onClick={() => void test()}>
+              {testing ? <Loader2 className="animate-spin" /> : <Play />}
+              {t('components.settings.voice.spokenReplies.test', 'Test voice')}
+            </Button>
+            <Button variant="ghost" size="sm" disabled={!saved} onClick={() => save(undefined)}>
+              <RotateCcw />
+              {t('bots.settingsView.voice.reset', 'Use global settings')}
+            </Button>
+          </>
+        }
+      />
+      {effective.fallback ? (
+        <p role="status" className="px-3 py-2 text-xs leading-[17px] text-muted-foreground">
+          {effective.fallback === 'provider-unavailable'
+            ? t(
+                'bots.settingsView.voice.fallbackProvider',
+                '{{provider}} is not set up, so this bot speaks with the global provider.',
+                { provider: saved?.provider ? vendorName(saved.provider) : '' }
+              )
+            : t(
+                'bots.settingsView.voice.fallbackVoice',
+                'The voice was picked for {{provider}}, but Settings › Voice now speaks with {{current}}. Pick a voice again or use global settings.',
+                {
+                  provider: saved?.chosenFor ? vendorName(saved.chosenFor) : '',
+                  current: vendorName(effective.vendor)
+                }
+              )}
+        </p>
+      ) : null}
+    </SettingsInsetGroup>
+  )
+}

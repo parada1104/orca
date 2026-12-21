@@ -34048,7 +34048,26 @@
       "sharingOn": "On",
       "project": "Project",
       "standaloneBot": "None (standalone)",
-      "secretGrantDetail": "Allow this bot to use this project secret during owner-approved runs."
+      "secretGrantDetail": "Allow this bot to use this project secret during owner-approved runs.",
+      "voice": {
+        "title": "Voice (TTS override)",
+        "custom": "Own voice",
+        "global": "Global settings",
+        "unavailable": "Spoken replies need the desktop app.",
+        "loading": "Loading voice settings…",
+        "useGlobalValue": "Use global ({{value}})",
+        "providerDefault": "provider default",
+        "provider": "Provider",
+        "model": "Model",
+        "voice": "Voice",
+        "description": "Only this bot speaks with these choices. Keys and endpoints stay in Settings › Voice, which this page never changes.",
+        "notSetUp": "{{provider}} is not set up in Settings › Voice.",
+        "useGlobalProvider": "Use global ({{provider}})",
+        "speaksWith": "Speaks with",
+        "reset": "Use global settings",
+        "fallbackProvider": "{{provider}} is not set up, so this bot speaks with the global provider.",
+        "fallbackVoice": "The voice was picked for {{provider}}, but Settings › Voice now speaks with {{current}}. Pick a voice again or use global settings."
+      }
     },
     "items": {
       "activity": {
