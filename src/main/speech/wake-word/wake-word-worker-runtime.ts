@@ -5,63 +5,97 @@ import {
 } from './wake-word-provider'
 import type { WakeWordWorkerReply, WakeWordWorkerRequest } from './wake-word-worker-protocol'
 
+type Run = {
+  accessKey: string
+  detector: WakeWordDetector | null
+  stopped: boolean
+  starting: Promise<unknown> | null
+}
+
 /** The worker's message loop, apart from its port so it runs without a thread. */
 export function createWakeWordWorkerRuntime(
   provider: WakeWordProvider,
   post: (reply: WakeWordWorkerReply) => void
 ): { handle: (request: WakeWordWorkerRequest) => Promise<void> } {
-  let detector: WakeWordDetector | null = null
-  let accessKey = ''
-  let stopped = false
-  let starting: Promise<unknown> | null = null
+  const runs = new Map<number, Run>()
 
-  const release = (): void => {
-    detector?.release()
-    detector = null
+  const start = async (
+    request: Extract<WakeWordWorkerRequest, { type: 'start' }>
+  ): Promise<void> => {
+    if (runs.has(request.runId)) {
+      return
+    }
+    const run: Run = {
+      accessKey: request.accessKey,
+      detector: null,
+      stopped: false,
+      starting: null
+    }
+    runs.set(request.runId, run)
+    try {
+      const creating = provider.create(request.config, request.accessKey)
+      run.starting = creating.catch(() => undefined)
+      const created = await creating
+      // A stop that landed while the engine started wins over it.
+      if (run.stopped) {
+        created.release()
+        return
+      }
+      run.detector = created
+      post({
+        type: 'ready',
+        runId: request.runId,
+        frameLength: created.frameLength,
+        sampleRate: created.sampleRate
+      })
+    } catch (error) {
+      // Nothing was allocated; the worker stays up so a fixed setting can retry in this thread.
+      runs.delete(request.runId)
+      if (!run.stopped) {
+        post({ type: 'error', runId: request.runId, ...wakeWordFailureOf(error, run.accessKey) })
+      }
+    }
+  }
+
+  const stop = async (runId: number): Promise<void> => {
+    const run = runs.get(runId)
+    if (run) {
+      run.stopped = true
+      // An engine still starting is released by its own start once it lands.
+      await run.starting
+      run.detector?.release()
+      run.detector = null
+      runs.delete(runId)
+    }
+    post({ type: 'stopped', runId })
+  }
+
+  const frame = (request: Extract<WakeWordWorkerRequest, { type: 'frame' }>): void => {
+    const run = runs.get(request.runId)
+    const detector = run?.detector
+    if (!run || !detector || request.frame.length !== detector.frameLength) {
+      return
+    }
+    try {
+      const keywordIndex = detector.process(request.frame)
+      if (keywordIndex >= 0) {
+        post({ type: 'detected', runId: request.runId, keywordIndex })
+      }
+    } catch (error) {
+      detector.release()
+      runs.delete(request.runId)
+      post({ type: 'error', runId: request.runId, ...wakeWordFailureOf(error, run.accessKey) })
+    }
   }
 
   return {
     handle: async (request) => {
       if (request.type === 'start') {
-        if (detector || stopped) {
-          return
-        }
-        accessKey = request.accessKey
-        try {
-          const creating = provider.create(request.config, request.accessKey)
-          starting = creating.catch(() => undefined)
-          const created = await creating
-          // A stop that landed while the engine started wins over it.
-          if (stopped) {
-            created.release()
-            return
-          }
-          detector = created
-          post({ type: 'ready', frameLength: created.frameLength, sampleRate: created.sampleRate })
-        } catch (error) {
-          post({ type: 'failed', ...wakeWordFailureOf(error, accessKey) })
-        }
-        return
-      }
-      if (request.type === 'stop') {
-        stopped = true
-        // An engine still starting is released by its own start once it lands.
-        await starting
-        release()
-        post({ type: 'stopped' })
-        return
-      }
-      if (!detector || request.frame.length !== detector.frameLength) {
-        return
-      }
-      try {
-        const keywordIndex = detector.process(request.frame)
-        if (keywordIndex >= 0) {
-          post({ type: 'detected', keywordIndex })
-        }
-      } catch (error) {
-        release()
-        post({ type: 'failed', ...wakeWordFailureOf(error, accessKey) })
+        await start(request)
+      } else if (request.type === 'stop') {
+        await stop(request.runId)
+      } else {
+        frame(request)
       }
     }
   }

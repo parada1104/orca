@@ -1,5 +1,5 @@
 import { EventEmitter } from 'node:events'
-import { describe, expect, it, vi } from 'vitest'
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import type { WakeWordEngineConfig } from '../../../shared/speech/wake-word/wake-word-config'
 import {
   WakeWordStartError,
@@ -8,7 +8,8 @@ import {
 } from './wake-word-provider'
 import { createWakeWordWorkerRuntime } from './wake-word-worker-runtime'
 import {
-  createWorkerWakeWordEngineStarter,
+  createSharedWakeWordWorkerEngine,
+  type WakeWordEngineEvents,
   type WakeWordWorkerPort
 } from './wake-word-worker-engine'
 import type { WakeWordWorkerReply, WakeWordWorkerRequest } from './wake-word-worker-protocol'
@@ -21,7 +22,7 @@ const CONFIG: WakeWordEngineConfig = {
   sensitivity: 0.5
 }
 
-function fakeDetector(results: number[]) {
+function fakeDetector(results: number[] = []) {
   return {
     frameLength: 4,
     sampleRate: 16000,
@@ -30,66 +31,95 @@ function fakeDetector(results: number[]) {
   } satisfies WakeWordDetector
 }
 
+function runtimeWith(create: WakeWordProvider['create']) {
+  const replies: WakeWordWorkerReply[] = []
+  const runtime = createWakeWordWorkerRuntime({ id: 'picovoice', create }, (reply) =>
+    replies.push(reply)
+  )
+  return { runtime, replies }
+}
+
+const start = (runId: number) =>
+  ({ type: 'start', runId, config: CONFIG, accessKey: ACCESS_KEY }) as const
+const frame = (runId: number, length = 4) =>
+  ({ type: 'frame', runId, frame: new Int16Array(length) }) as const
+
 describe('wake-word worker runtime', () => {
-  it('starts, reports detections, ignores malformed frames and releases on stop', async () => {
-    const detector = fakeDetector([-1, 0])
-    const replies: WakeWordWorkerReply[] = []
-    const runtime = createWakeWordWorkerRuntime(
-      { id: 'picovoice', create: async () => detector },
-      (reply) => replies.push(reply)
-    )
-    await runtime.handle({ type: 'start', config: CONFIG, accessKey: ACCESS_KEY })
-    await runtime.handle({ type: 'frame', frame: new Int16Array(3) })
-    await runtime.handle({ type: 'frame', frame: new Int16Array(4) })
-    await runtime.handle({ type: 'frame', frame: new Int16Array(4) })
-    await runtime.handle({ type: 'stop' })
-    await runtime.handle({ type: 'frame', frame: new Int16Array(4) })
+  it('serves run after run in one thread, releasing each on stop', async () => {
+    const first = fakeDetector([-1, 0])
+    const second = fakeDetector([0])
+    const detectors = [first, second]
+    const { runtime, replies } = runtimeWith(async () => detectors.shift() ?? fakeDetector())
+    await runtime.handle(start(1))
+    await runtime.handle(frame(1, 3))
+    await runtime.handle(frame(1))
+    await runtime.handle(frame(1))
+    await runtime.handle({ type: 'stop', runId: 1 })
+    await runtime.handle(frame(1))
+    await runtime.handle(start(2))
+    await runtime.handle(frame(2))
+    await runtime.handle({ type: 'stop', runId: 2 })
     expect(replies).toEqual([
-      { type: 'ready', frameLength: 4, sampleRate: 16000 },
-      { type: 'detected', keywordIndex: 0 },
-      { type: 'stopped' }
+      { type: 'ready', runId: 1, frameLength: 4, sampleRate: 16000 },
+      { type: 'detected', runId: 1, keywordIndex: 0 },
+      { type: 'stopped', runId: 1 },
+      { type: 'ready', runId: 2, frameLength: 4, sampleRate: 16000 },
+      { type: 'detected', runId: 2, keywordIndex: 0 },
+      { type: 'stopped', runId: 2 }
     ])
-    expect(detector.release).toHaveBeenCalledTimes(1)
+    expect(first.release).toHaveBeenCalledTimes(1)
+    expect(second.release).toHaveBeenCalledTimes(1)
   })
 
-  it('posts a start failure without the AccessKey in it', async () => {
-    const replies: WakeWordWorkerReply[] = []
-    const provider: WakeWordProvider = {
-      id: 'picovoice',
-      create: async () => {
+  it('reports a failed start without the key and serves a retry in the same thread', async () => {
+    const detector = fakeDetector()
+    let attempts = 0
+    const { runtime, replies } = runtimeWith(async () => {
+      attempts += 1
+      if (attempts === 1) {
         throw new WakeWordStartError('invalid-access-key', `bad key ${ACCESS_KEY}`)
       }
-    }
-    const runtime = createWakeWordWorkerRuntime(provider, (reply) => replies.push(reply))
-    await runtime.handle({ type: 'start', config: CONFIG, accessKey: ACCESS_KEY })
+      return detector
+    })
+    await runtime.handle(start(1))
+    await runtime.handle({ type: 'stop', runId: 1 })
+    await runtime.handle(start(2))
     expect(replies).toEqual([
-      { type: 'failed', reason: 'invalid-access-key', message: 'bad key [redacted]' }
+      { type: 'error', runId: 1, reason: 'invalid-access-key', message: 'bad key [redacted]' },
+      { type: 'stopped', runId: 1 },
+      { type: 'ready', runId: 2, frameLength: 4, sampleRate: 16000 }
     ])
+    expect(JSON.stringify(replies)).not.toContain(ACCESS_KEY)
   })
 
-  it('releases an engine whose start finished after a stop', async () => {
-    const detector = fakeDetector([])
+  it('ignores frames of a run that is not the one listening', async () => {
+    const detector = fakeDetector([0, 0])
+    const { runtime, replies } = runtimeWith(async () => detector)
+    await runtime.handle(start(2))
+    await runtime.handle(frame(1))
+    await runtime.handle(frame(3))
+    expect(replies.map((reply) => reply.type)).toEqual(['ready'])
+  })
+
+  it('acks a stop only after an engine still starting is released', async () => {
+    const detector = fakeDetector()
     let finish: (value: WakeWordDetector) => void = () => undefined
-    const replies: WakeWordWorkerReply[] = []
-    const runtime = createWakeWordWorkerRuntime(
-      { id: 'picovoice', create: () => new Promise((resolve) => (finish = resolve)) },
-      (reply) => replies.push(reply)
-    )
-    const starting = runtime.handle({ type: 'start', config: CONFIG, accessKey: ACCESS_KEY })
-    const stopping = runtime.handle({ type: 'stop' })
-    // The ack waits for the in-flight start, so main never kills a thread mid-init.
+    const { runtime, replies } = runtimeWith(() => new Promise((resolve) => (finish = resolve)))
+    const starting = runtime.handle(start(1))
+    const stopping = runtime.handle({ type: 'stop', runId: 1 })
     await Promise.resolve()
     expect(replies).toEqual([])
     finish(detector)
     await Promise.all([starting, stopping])
     expect(detector.release).toHaveBeenCalledTimes(1)
-    expect(replies).toEqual([{ type: 'stopped' }])
+    expect(replies).toEqual([{ type: 'stopped', runId: 1 }])
   })
 })
 
 class FakeWorker extends EventEmitter {
   readonly sent: WakeWordWorkerRequest[] = []
   terminated = false
+  unref = vi.fn()
   postMessage(message: WakeWordWorkerRequest): void {
     this.sent.push(message)
   }
@@ -100,111 +130,169 @@ class FakeWorker extends EventEmitter {
   reply(message: WakeWordWorkerReply): void {
     this.emit('message', message)
   }
+  lastRunId(): number {
+    const last = this.sent.findLast((message) => message.type === 'start')
+    if (!last) {
+      throw new Error('no run was started')
+    }
+    return last.runId
+  }
+  ready(runId = this.lastRunId()): void {
+    this.reply({ type: 'ready', runId, frameLength: 512, sampleRate: 16000 })
+  }
 }
 
-describe('worker-backed wake-word engine', () => {
-  function starter(worker: FakeWorker, timeoutMs = 1000) {
-    return createWorkerWakeWordEngineStarter(
-      // oxlint-disable-next-line typescript/consistent-type-assertions -- SAFETY: FakeWorker implements the postMessage/on/terminate subset the starter calls.
-      () => worker as unknown as WakeWordWorkerPort,
-      timeoutMs
-    )
+describe('shared wake-word worker engine', () => {
+  let workers: FakeWorker[] = []
+  const events = () => ({
+    onDetected: vi.fn<WakeWordEngineEvents['onDetected']>(),
+    onFailed: vi.fn<WakeWordEngineEvents['onFailed']>()
+  })
+
+  function shared() {
+    return createSharedWakeWordWorkerEngine(() => {
+      const worker = new FakeWorker()
+      workers.push(worker)
+      // oxlint-disable-next-line typescript/consistent-type-assertions -- SAFETY: FakeWorker implements the postMessage/on/terminate/unref subset the engine calls.
+      return worker as unknown as WakeWordWorkerPort
+    })
   }
 
-  it('resolves once ready, forwards frames and detections, and stops the thread', async () => {
-    const worker = new FakeWorker()
-    const onDetected = vi.fn()
-    const starting = starter(worker)(CONFIG, ACCESS_KEY, { onDetected, onFailed: vi.fn() })
-    expect(worker.sent[0]).toEqual({ type: 'start', config: CONFIG, accessKey: ACCESS_KEY })
-    worker.reply({ type: 'ready', frameLength: 512, sampleRate: 16000 })
-    const engine = await starting
-    engine.feed(new Int16Array(512))
-    worker.reply({ type: 'detected', keywordIndex: 0 })
-    expect(onDetected).toHaveBeenCalledWith(0)
-    engine.stop()
-    expect(worker.sent.map((message) => message.type)).toEqual(['start', 'frame', 'stop'])
-    // Porcupine is released in the worker before the thread goes.
+  async function started(engine: ReturnType<typeof shared>, handlers = events()) {
+    const starting = engine.start(CONFIG, ACCESS_KEY, handlers)
+    await vi.advanceTimersByTimeAsync(0)
+    workers.at(-1)?.ready()
+    return { run: await starting, handlers }
+  }
+
+  beforeEach(() => {
+    vi.useFakeTimers()
+    workers = []
+  })
+  afterEach(() => vi.useRealTimers())
+
+  it("runs consecutive sessions in one worker and drops a stale run's events", async () => {
+    const engine = shared()
+    const first = await started(engine)
+    const worker = workers[0]
+    expect(worker.unref).toHaveBeenCalled()
+    first.run.feed(new Int16Array(512))
+    expect(worker.sent.map(({ type }) => type)).toEqual(['start', 'frame'])
+    expect(worker.sent[1]).toMatchObject({ runId: 1 })
+    first.run.stop()
+    worker.reply({ type: 'stopped', runId: 1 })
+
+    const second = await started(engine)
+    // A detection the old run sent before its stop landed is not the new session's.
+    worker.reply({ type: 'detected', runId: 1, keywordIndex: 0 })
+    worker.reply({ type: 'detected', runId: 2, keywordIndex: 0 })
+    expect(first.handlers.onDetected).not.toHaveBeenCalled()
+    expect(second.handlers.onDetected).toHaveBeenCalledTimes(1)
+    second.run.stop()
+    worker.reply({ type: 'stopped', runId: 2 })
+    await started(engine)
+
+    expect(workers).toHaveLength(1)
     expect(worker.terminated).toBe(false)
-    worker.reply({ type: 'detected', keywordIndex: 0 })
-    expect(onDetected).toHaveBeenCalledTimes(1)
-    worker.reply({ type: 'stopped' })
-    expect(worker.terminated).toBe(true)
+    expect(worker.sent.filter(({ type }) => type === 'start').map((m) => m.runId)).toEqual([
+      1, 2, 3
+    ])
   })
 
-  it('kills a worker that never acks its stop, and only after the grace', async () => {
-    vi.useFakeTimers()
-    try {
-      const worker = new FakeWorker()
-      const starting = starter(worker)(CONFIG, ACCESS_KEY, {
-        onDetected: vi.fn(),
-        onFailed: vi.fn()
-      })
-      worker.reply({ type: 'ready', frameLength: 512, sampleRate: 16000 })
-      const engine = await starting
-      engine.stop()
-      await vi.advanceTimersByTimeAsync(999)
-      expect(worker.terminated).toBe(false)
-      await vi.advanceTimersByTimeAsync(1)
-      expect(worker.terminated).toBe(true)
-    } finally {
-      vi.useRealTimers()
-    }
+  it('keeps the worker after a failed start, so a retry starts in the same thread', async () => {
+    const engine = shared()
+    const failing = engine.start(CONFIG, ACCESS_KEY, events())
+    await vi.advanceTimersByTimeAsync(0)
+    const worker = workers[0]
+    worker.reply({ type: 'error', runId: 1, reason: 'invalid-access-key', message: 'nope' })
+    await expect(failing).rejects.toMatchObject({ reason: 'invalid-access-key' })
+    expect(worker.sent.at(-1)).toEqual({ type: 'stop', runId: 1 })
+    worker.reply({ type: 'stopped', runId: 1 })
+
+    await started(engine)
+    expect(workers).toHaveLength(1)
+    expect(worker.terminated).toBe(false)
   })
 
-  it('does not kill a worker that exited on its own after the stop', async () => {
-    vi.useFakeTimers()
-    try {
-      const worker = new FakeWorker()
-      const onFailed = vi.fn()
-      const starting = starter(worker)(CONFIG, ACCESS_KEY, { onDetected: vi.fn(), onFailed })
-      worker.reply({ type: 'ready', frameLength: 512, sampleRate: 16000 })
-      const engine = await starting
-      engine.stop()
-      worker.emit('exit', 0)
-      await vi.advanceTimersByTimeAsync(2000)
-      expect(worker.terminated).toBe(false)
-      expect(onFailed).not.toHaveBeenCalled()
-    } finally {
-      vi.useRealTimers()
-    }
+  it('starts a new run only after the previous run acked its stop, or its grace ran out', async () => {
+    const engine = shared()
+    const first = await started(engine)
+    const worker = workers[0]
+    first.run.stop()
+    const acked = engine.start(CONFIG, ACCESS_KEY, events())
+    await vi.advanceTimersByTimeAsync(10)
+    expect(worker.sent.filter(({ type }) => type === 'start')).toHaveLength(1)
+    worker.reply({ type: 'stopped', runId: 1 })
+    await vi.advanceTimersByTimeAsync(0)
+    expect(worker.lastRunId()).toBe(2)
+    worker.ready()
+    const second = await acked
+
+    // A worker that never acks holds the next run back for the grace only.
+    second.stop()
+    void engine.start(CONFIG, ACCESS_KEY, events())
+    await vi.advanceTimersByTimeAsync(999)
+    expect(worker.lastRunId()).toBe(2)
+    await vi.advanceTimersByTimeAsync(1)
+    expect(worker.lastRunId()).toBe(3)
+    expect(worker.terminated).toBe(false)
   })
 
-  it('rejects with the worker failure reason', async () => {
-    const worker = new FakeWorker()
-    const starting = starter(worker)(CONFIG, ACCESS_KEY, { onDetected: vi.fn(), onFailed: vi.fn() })
-    worker.reply({ type: 'failed', reason: 'invalid-access-key', message: 'nope' })
-    await expect(starting).rejects.toMatchObject({ reason: 'invalid-access-key' })
-    expect(worker.sent.at(-1)).toEqual({ type: 'stop' })
-    worker.reply({ type: 'stopped' })
-    expect(worker.terminated).toBe(true)
+  it('times out a start that never answers but keeps the worker', async () => {
+    const engine = createSharedWakeWordWorkerEngine(
+      () => {
+        const worker = new FakeWorker()
+        workers.push(worker)
+        // oxlint-disable-next-line typescript/consistent-type-assertions -- SAFETY: FakeWorker implements the subset the engine calls.
+        return worker as unknown as WakeWordWorkerPort
+      },
+      { startTimeoutMs: 50 }
+    )
+    const outcome = engine.start(CONFIG, ACCESS_KEY, events()).catch((error: unknown) => error)
+    await vi.advanceTimersByTimeAsync(60)
+    expect(await outcome).toMatchObject({ reason: 'failed' })
+    expect(workers[0].sent.at(-1)).toEqual({ type: 'stop', runId: 1 })
+    expect(workers[0].terminated).toBe(false)
   })
 
-  it('times out a start that never answers', async () => {
-    vi.useFakeTimers()
-    try {
-      const worker = new FakeWorker()
-      const starting = starter(worker, 50)(CONFIG, ACCESS_KEY, {
-        onDetected: vi.fn(),
-        onFailed: vi.fn()
-      })
-      const outcome = starting.catch((error: unknown) => error)
-      await vi.advanceTimersByTimeAsync(60)
-      expect(await outcome).toMatchObject({ reason: 'failed' })
-      // A worker stuck in Porcupine's init cannot ack, so the grace ends it.
-      await vi.advanceTimersByTimeAsync(1000)
-      expect(worker.terminated).toBe(true)
-    } finally {
-      vi.useRealTimers()
-    }
+  it('on an unexpected exit fails every run, leaves no timers and respawns on the next start', async () => {
+    const engine = shared()
+    const live = await started(engine)
+    const pending = engine.start(CONFIG, ACCESS_KEY, events()).catch((error: unknown) => error)
+    await vi.advanceTimersByTimeAsync(0)
+    live.run.stop()
+    workers[0].emit('exit', 1)
+    expect(await pending).toMatchObject({ reason: 'failed' })
+    expect(vi.getTimerCount()).toBe(0)
+
+    await started(engine)
+    expect(workers).toHaveLength(2)
+    expect(live.handlers.onFailed).not.toHaveBeenCalled()
   })
 
-  it('reports a crash after start through onFailed', async () => {
-    const worker = new FakeWorker()
-    const onFailed = vi.fn()
-    const starting = starter(worker)(CONFIG, ACCESS_KEY, { onDetected: vi.fn(), onFailed })
-    worker.reply({ type: 'ready', frameLength: 512, sampleRate: 16000 })
-    await starting
-    worker.emit('exit', 1)
-    expect(onFailed).toHaveBeenCalledWith(expect.objectContaining({ reason: 'failed' }))
+  it('reports a crash to a listening run', async () => {
+    const engine = shared()
+    const live = await started(engine)
+    workers[0].emit('exit', 1)
+    expect(live.handlers.onFailed).toHaveBeenCalledWith(
+      expect.objectContaining({ reason: 'failed' })
+    )
+    expect(vi.getTimerCount()).toBe(0)
+  })
+
+  it('dispose ends every run and the thread, and refuses later starts', async () => {
+    const engine = shared()
+    const live = await started(engine)
+    const pending = engine.start(CONFIG, ACCESS_KEY, events()).catch((error: unknown) => error)
+    await vi.advanceTimersByTimeAsync(0)
+    await engine.dispose()
+    expect(workers[0].terminated).toBe(true)
+    expect(await pending).toMatchObject({ reason: 'failed' })
+    expect(live.handlers.onFailed).toHaveBeenCalledTimes(1)
+    expect(vi.getTimerCount()).toBe(0)
+    await expect(engine.start(CONFIG, ACCESS_KEY, events())).rejects.toMatchObject({
+      reason: 'engine-unavailable'
+    })
+    expect(workers).toHaveLength(1)
   })
 })

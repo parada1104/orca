@@ -1,4 +1,4 @@
-import { ipcMain, type WebContents } from 'electron'
+import { app, ipcMain, type WebContents } from 'electron'
 import { access } from 'node:fs/promises'
 import { homedir } from 'node:os'
 import { admitWakeWordEngineConfig } from '../../shared/speech/wake-word/wake-word-config'
@@ -29,7 +29,7 @@ export function registerLazyWakeWordHandlers(): void {
   })
 
   registerLazyIpcHandleGroup(WAKE_WORD_INVOKE_CHANNELS, async (ipc) => {
-    const [keys, { createWakeWordSessionHost }, { createWorkerWakeWordEngineStarter }, picovoice] =
+    const [keys, { createWakeWordSessionHost }, { createSharedWakeWordWorkerEngine }, picovoice] =
       await Promise.all([
         import('../speech/wake-word/picovoice-access-key-store'),
         import('../speech/wake-word/wake-word-session-host'),
@@ -38,10 +38,13 @@ export function registerLazyWakeWordHandlers(): void {
       ])
     const available = (): boolean =>
       picovoice.picovoiceSupportsPlatform(process.platform, process.arch)
+    const engine = createSharedWakeWordWorkerEngine()
+    // The shared worker thread must not outlive the app or hold up its quit.
+    app.once('will-quit', () => void engine.dispose())
     const sessions = createWakeWordSessionHost({
       available,
       readAccessKey: keys.readPicovoiceAccessKey,
-      startEngine: createWorkerWakeWordEngineStarter()
+      startEngine: engine.start
     })
     host = sessions
 
