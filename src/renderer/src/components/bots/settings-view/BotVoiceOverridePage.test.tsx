@@ -102,3 +102,19 @@ it('drops an OpenAI-compatible model and voice once Settings › Voice switched 
     ttsOverride: { voice: 'english-coach', chosenFor: 'fish-audio' }
   })
 })
+
+it('Test voice speaks a just-typed voice, not the one saved before, and saves it', async () => {
+  const update = vi.fn(async (): Promise<Bot | null> => null)
+  const saved = { voice: 'ef_dora_old', chosenFor: 'openai-compatible' as const }
+  render(<BotVoiceOverridePage bot={makeTestBot({ ttsOverride: saved })} update={update} />)
+  await screen.findByText('Use global (OpenAI-compatible)')
+  // Typed, no blur or Enter yet.
+  fireEvent.change(screen.getByRole('textbox', { name: 'Voice' }), {
+    target: { value: 'af_heart' }
+  })
+  fireEvent.change(screen.getByRole('textbox', { name: 'Model' }), { target: { value: 'tts-1' } })
+  fireEvent.click(screen.getByRole('button', { name: /Test voice/ }))
+  const typed = { model: 'tts-1', voice: 'af_heart', chosenFor: 'openai-compatible' }
+  expect(speech.synthesizeSpeech).toHaveBeenCalledWith(expect.any(String), typed)
+  expect(update).toHaveBeenLastCalledWith({ ttsOverride: typed })
+})

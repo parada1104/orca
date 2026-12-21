@@ -1,5 +1,5 @@
 // A bot's own spoken-replies voice: only which provider, model and voice it uses, never a key or a URL.
-import { z } from 'zod'
+import * as z from 'zod'
 import { lazyZodSchema } from '../schema/lazy-zod-schema'
 import type { SpokenRepliesVendor } from './speech-types'
 

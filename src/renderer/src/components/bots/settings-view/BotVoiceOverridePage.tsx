@@ -35,16 +35,42 @@ function isVendor(value: string): value is SpokenRepliesVendor {
   return value === 'openai-compatible' || value === 'fish-audio'
 }
 
+type OverrideField = 'model' | 'voice'
+
+/** Its model and voice, unless they were picked for another provider than `vendor`, which speaks now. */
+function liveFields(
+  override: BotTtsOverride | undefined,
+  vendor: SpokenRepliesVendor
+): BotTtsOverride | undefined {
+  const stale = !override?.provider && override?.chosenFor && override.chosenFor !== vendor
+  return stale ? undefined : override
+}
+
+function withField(
+  override: BotTtsOverride | undefined,
+  vendor: SpokenRepliesVendor,
+  field: OverrideField,
+  value: string | undefined
+): BotTtsOverride | undefined {
+  return normalizeBotTtsOverride({
+    ...liveFields(override, vendor),
+    [field]: value,
+    chosenFor: vendor
+  })
+}
+
 /** A typed value saved on blur or Enter; blank goes back to the global one. */
 function OverrideText({
   value,
   placeholder,
   label,
+  onDraft,
   onCommit
 }: {
   value: string
   placeholder: string
   label: string
+  onDraft: (value: string) => void
   onCommit: (value: string) => void
 }): React.JSX.Element {
   const [draft, setDraft] = useState(value)
@@ -62,7 +88,10 @@ function OverrideText({
       maxLength={BOT_TTS_TEXT_MAX}
       placeholder={placeholder}
       spellCheck={false}
-      onChange={(event) => setDraft(event.target.value)}
+      onChange={(event) => {
+        setDraft(event.target.value)
+        onDraft(event.target.value)
+      }}
       onBlur={commit}
       onKeyDown={(event) => {
         if (event.key === 'Enter') {
@@ -119,6 +148,13 @@ export function BotVoiceOverridePage({
   const [voices, setVoices] = useState<string[]>([])
   const [testing, setTesting] = useState(false)
   const audioRef = useRef<HTMLAudioElement | null>(null)
+  // The override as last saved here, ahead of `bot` while its update is still on the way.
+  const latest = useRef(saved)
+  // Typed but not saved yet: Test voice must hear it even before blur or Enter.
+  const drafts = useRef<Partial<Record<OverrideField, string>>>({})
+  useEffect(() => {
+    latest.current = normalizeBotTtsOverride(bot.ttsOverride)
+  }, [bot.ttsOverride])
   const view = global.status === 'ready' ? global.view : null
   const editVendor = saved?.provider ?? view?.vendor ?? 'openai-compatible'
   const effective = view ? resolveEffectiveTtsConfig(view, saved) : null
@@ -169,13 +205,15 @@ export function BotVoiceOverridePage({
       ? t('components.settings.voice.fishAudio.title', 'Fish Audio')
       : t('components.settings.voice.openAiCompatible.service', 'OpenAI-compatible')
   const save = (next: BotTtsOverride | undefined): void => {
-    void update({ ttsOverride: normalizeBotTtsOverride(next) ?? null })
+    latest.current = normalizeBotTtsOverride(next)
+    void update({ ttsOverride: latest.current ?? null })
   }
   // Model and voice picked for the provider Settings › Voice used before belong to neither field now.
-  const mismatch = Boolean(!saved?.provider && saved?.chosenFor && saved.chosenFor !== editVendor)
-  const current = mismatch ? undefined : saved
-  const setField = (field: 'model' | 'voice', value: string | undefined): void =>
-    save({ ...current, [field]: value, chosenFor: editVendor })
+  const current = liveFields(saved, editVendor)
+  const setField = (field: OverrideField, value: string | undefined): void => {
+    delete drafts.current[field]
+    save(withField(latest.current, editVendor, field, value))
+  }
   const base = editVendor === 'fish-audio' ? view.fish : view.openAi
   const globalValueLabel = (value: string): string =>
     t('bots.settingsView.voice.useGlobalValue', 'Use global ({{value}})', {
@@ -189,9 +227,20 @@ export function BotVoiceOverridePage({
   )
 
   const test = async (): Promise<void> => {
+    // A value typed and not yet blurred is saved first, so the sample speaks what the fields show.
+    for (const field of ['model', 'voice'] as const) {
+      const typed = drafts.current[field]?.trim()
+      if (
+        typed !== undefined &&
+        typed !== (liveFields(latest.current, editVendor)?.[field] ?? '')
+      ) {
+        setField(field, typed || undefined)
+      }
+    }
+    const override = latest.current
     setTesting(true)
     const failure = await playSample(
-      () => window.api.speech.synthesizeSpeech?.(SAMPLE_TEXT, saved),
+      () => window.api.speech.synthesizeSpeech?.(SAMPLE_TEXT, override),
       t('bots.settingsView.voice.unavailable', 'Spoken replies need the desktop app.'),
       audioRef
     )
@@ -242,7 +291,10 @@ export function BotVoiceOverridePage({
               disabled: missing.includes(vendor)
             }))}
             // Model and voice belong to one provider, so switching starts them over.
-            onChange={(next) => save(next && isVendor(next) ? { provider: next } : undefined)}
+            onChange={(next) => {
+              drafts.current = {}
+              save(next && isVendor(next) ? { provider: next } : undefined)
+            }}
           />
         }
       />
@@ -264,6 +316,7 @@ export function BotVoiceOverridePage({
               value={current?.model ?? ''}
               label={modelLabel}
               placeholder={globalValueLabel(base.model)}
+              onDraft={(next) => (drafts.current.model = next)}
               onCommit={(next) => setField('model', next || undefined)}
             />
           )
@@ -289,6 +342,7 @@ export function BotVoiceOverridePage({
               value={current?.voice ?? ''}
               label={voiceLabel}
               placeholder={globalValueLabel(base.voice)}
+              onDraft={(next) => (drafts.current.voice = next)}
               onCommit={(next) => setField('voice', next || undefined)}
             />
           )
@@ -310,7 +364,15 @@ export function BotVoiceOverridePage({
               {testing ? <Loader2 className="animate-spin" /> : <Play />}
               {t('components.settings.voice.spokenReplies.test', 'Test voice')}
             </Button>
-            <Button variant="ghost" size="sm" disabled={!saved} onClick={() => save(undefined)}>
+            <Button
+              variant="ghost"
+              size="sm"
+              disabled={!saved}
+              onClick={() => {
+                drafts.current = {}
+                save(undefined)
+              }}
+            >
               <RotateCcw />
               {t('bots.settingsView.voice.reset', 'Use global settings')}
             </Button>
