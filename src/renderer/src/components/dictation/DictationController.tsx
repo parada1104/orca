@@ -4,6 +4,7 @@ import { useAppStoreKey } from '@/store/use-app-store-keys'
 import { useAudioCapture } from '@/components/dictation/use-audio-capture'
 import { DictationIndicator } from './DictationIndicator'
 import { captureInsertionTarget } from './dictation-insertion-target'
+import { claimDictationSink } from './dictation-sink'
 import { takeDictationStartPreroll, takeDictationStartSink } from './dictation-control-events'
 import { captureDictationContext } from './dictation-context'
 import { dictationPillAnchorFor, type DictationPillAnchor } from './dictation-pill-anchor'
@@ -244,7 +245,7 @@ export function DictationController() {
       return
     }
     const isCurrent = (): boolean => sessionRef.current.run === run
-    const insertionTarget = sink ? captureInsertionTarget(sink) : focusedTarget
+    const insertionTarget = sink ? claimDictationSink(sink) : focusedTarget
     const deliver = createDictationTranscriptDelivery(shouldHoldForCleanup())
     const kept = createDictationKeptRecording(insertionTarget, deliver, context, preroll)
     deliverRef.current = (text) => deliver(text, kept.target)

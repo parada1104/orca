@@ -15,6 +15,7 @@ import { DICTATION_METER_WINDOW_MS } from '../../../../shared/speech/dictation/d
 import { START_DICTATION_TIMEOUT_MS } from '../../../../shared/speech/dictation/dictation-finish-deadlines'
 import { useAudioCaptureMeter, type DictationMeterPublisher } from './use-audio-capture-meter'
 import { useAudioCaptureStopTail, type StopCaptureOptions } from './use-audio-capture-stop-tail'
+import { getUserMediaWithGain, keepCaptureContextRunning } from './audio-capture-voice-options'
 
 type BufferedAudioChunk = {
   samples: Float32Array
@@ -59,7 +60,6 @@ export function useAudioCapture(publishMeter?: DictationMeterPublisher) {
   const isCapturingRef = useRef(false)
   const startRequestRef = useRef(0)
   const bufferAudioRef = useRef(false)
-  const feedsHostRef = useRef(true)
   const bufferedAudioGenerationRef = useRef(0)
   const bufferedAudioRef = useRef<BufferedAudioChunk[]>([])
   const bufferedAudioBytesRef = useRef(0)
@@ -124,9 +124,6 @@ export function useAudioCapture(publishMeter?: DictationMeterPublisher) {
   // The one place a 16 kHz frame leaves capture: the startup buffer or the speech host.
   const deliverFrame = useCallback(
     (samples: Float32Array, onAudioLimitReached?: () => void) => {
-      if (!feedsHostRef.current) {
-        return
-      }
       if (bufferAudioRef.current) {
         appendBufferedAudioChunk({ samples, sessionId: sessionIdRef.current })
         return
@@ -149,7 +146,6 @@ export function useAudioCapture(publishMeter?: DictationMeterPublisher) {
       cleanupCaptureResources()
       sessionIdRef.current = options.sessionId ?? 'desktop'
       bufferAudioRef.current = options.bufferAudio ?? false
-      feedsHostRef.current = options.feedsHost ?? true
       resetBufferedAudio()
       capturedChunkCountRef.current = 0
       resetMeter()
@@ -158,12 +154,7 @@ export function useAudioCapture(publishMeter?: DictationMeterPublisher) {
         await openMicrophoneCaptureStream({
           preferredDeviceId: options.microphoneDeviceId,
           preferredDeviceLabel: options.microphoneDeviceLabel,
-          getUserMedia: (constraints) =>
-            navigator.mediaDevices.getUserMedia(
-              options.autoGainControl === false && typeof constraints.audio === 'object'
-                ? { ...constraints, audio: { ...constraints.audio, autoGainControl: false } }
-                : constraints
-            ),
+          getUserMedia: getUserMediaWithGain(options.autoGainControl),
           enumerateDevices: navigator.mediaDevices?.enumerateDevices
             ? () => navigator.mediaDevices.enumerateDevices()
             : undefined
@@ -181,12 +172,8 @@ export function useAudioCapture(publishMeter?: DictationMeterPublisher) {
         // Run at the hardware rate and resample in the worklet; forcing 16kHz can produce macOS microphone silence.
         const capturing = (context = new AudioContext())
         contextRef.current = capturing
-        // A hidden window can get its context suspended under the live session.
-        capturing.onstatechange = () => {
-          if (capturing.state === 'suspended' && contextRef.current === capturing) {
-            capturing.resume().catch(() => undefined)
-          }
-        }
+        keepCaptureContextRunning(capturing, () => contextRef.current === capturing)
+
         // Explicitly resume AudioContext because Chromium may suspend it pending a user gesture.
         await Promise.all([
           context.state === 'suspended' ? context.resume() : undefined,
@@ -227,7 +214,9 @@ export function useAudioCapture(publishMeter?: DictationMeterPublisher) {
           }
           capturedChunkCountRef.current += 1
           options.onFrame?.(data.samples)
-          deliverFrame(data.samples, options.onAudioLimitReached)
+          if (options.feedsHost !== false) {
+            deliverFrame(data.samples, options.onAudioLimitReached)
+          }
         }
 
         source.connect(processor)
