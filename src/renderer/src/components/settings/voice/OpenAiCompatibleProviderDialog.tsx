@@ -260,6 +260,7 @@ export function OpenAiCompatibleProviderDialog({
                 </div>
                 <EditableCombobox
                   id="openai-compatible-model"
+                  {...modelError.props}
                   value={model}
                   // The list is withheld while it reloads, so a pick never races a late response.
                   options={catalogLoading ? [] : models}

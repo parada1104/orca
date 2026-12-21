@@ -15,6 +15,8 @@ type EditableComboboxProps = {
   disabled?: boolean
   /** Accessible name of the button that shows every option. */
   showAllLabel: string
+  'aria-invalid'?: boolean
+  'aria-describedby'?: string
 }
 
 /** A text field that also suggests options, filtered by what is typed, and never forces a pick. */
@@ -25,7 +27,9 @@ export function EditableCombobox({
   options,
   placeholder,
   disabled,
-  showAllLabel
+  showAllLabel,
+  'aria-invalid': ariaInvalid,
+  'aria-describedby': ariaDescribedBy
 }: EditableComboboxProps): React.JSX.Element {
   const [open, setOpen] = useState(false)
   // Opening shows every option; only typing narrows the list.
@@ -56,6 +60,8 @@ export function EditableCombobox({
               role="combobox"
               aria-expanded={listOpen}
               aria-autocomplete="list"
+              aria-invalid={ariaInvalid}
+              aria-describedby={ariaDescribedBy}
               autoComplete="off"
               spellCheck={false}
               adornment={options.length > 0 ? 'trailing' : 'none'}
