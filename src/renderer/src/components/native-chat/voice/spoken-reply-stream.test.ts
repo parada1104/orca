@@ -1,9 +1,10 @@
 // @vitest-environment happy-dom
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
-import { speakLiveReply, stopSpeaking, useSpokenReplyStore } from './spoken-reply'
+import { speakLiveReply, speakReplyOnce, stopSpeaking, useSpokenReplyStore } from './spoken-reply'
 
 const CLOSING = 'The rest is on screen.'
 const synthesized: string[] = []
+const voices: unknown[] = []
 
 class FakeAudio extends EventTarget {
   volume = 1
@@ -32,6 +33,7 @@ const settle = (id: string) =>
 
 beforeEach(() => {
   synthesized.length = 0
+  voices.length = 0
   useSpokenReplyStore.setState({
     playingMessageId: null,
     loadingMessageId: null,
@@ -45,8 +47,9 @@ beforeEach(() => {
     ...window,
     api: {
       speech: {
-        synthesizeSpeech: async (text: string) => {
+        synthesizeSpeech: async (text: string, ttsOverride?: unknown) => {
           synthesized.push(text)
+          voices.push(ttsOverride)
           return { data: new Uint8Array([1]), mimeType: 'audio/mpeg' }
         }
       }
@@ -89,5 +92,17 @@ describe('speaking a reply while it streams', () => {
     await settle('m1')
     expect(synthesized.filter((text) => text === 'Alpha one.')).toHaveLength(1)
     expect(synthesized).toContain('Delta three.')
+  })
+})
+
+describe("a bot's own voice", () => {
+  it('reaches every sentence of a live reply and a read-aloud reply', async () => {
+    const coach = { provider: 'fish-audio' as const, voice: 'english-coach' }
+    speakLiveReply('m1', 'One. Two', { final: false, closing: CLOSING, ttsOverride: coach })
+    speakLiveReply('m1', 'One. Two.', { final: true, closing: CLOSING, ttsOverride: coach })
+    await settle('m1')
+    await speakReplyOnce('m2', 'Read me.', { ttsOverride: coach })
+    expect(synthesized).toEqual(['One.', 'Two.', 'Read me.'])
+    expect(voices).toEqual([coach, coach, coach])
   })
 })

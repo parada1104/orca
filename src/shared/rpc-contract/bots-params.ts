@@ -16,6 +16,7 @@ import { botLookAround, patchLookAround } from '../bots/bot-look-around'
 import { withBotOfferAnswer } from '../bots/bot-offer-answers'
 import { type BotCancelledWait, withBotCancelledWait } from '../bots/bot-cancelled-waits'
 import { withUnrecordedBotHomeAgents } from '../bots/bot-home-of'
+import { normalizeBotTtsOverride } from '../speech/bot-tts-override'
 import { OptionalBoolean, OptionalString, requiredString } from './rpc-param-primitives'
 import type { BotCreate, BotDelete, BotUpdate } from './bots-lifecycle-params'
 
@@ -226,6 +227,7 @@ export function applyBotUpdates(bot: Bot, updates: BotHostUpdates): Bot {
     cancelledWait,
     lookAtRevision,
     lookAtEpoch,
+    ttsOverride,
     ...rest
   } = updates
   const next: Bot = { ...bot, ...rest }
@@ -314,6 +316,14 @@ export function applyBotUpdates(bot: Bot, updates: BotHostUpdates): Bot {
         member.workspaceId === undefined ||
         appIds.has(member.workspaceId)
     )
+  }
+  if (ttsOverride !== undefined) {
+    const normalized = normalizeBotTtsOverride(ttsOverride)
+    if (normalized) {
+      next.ttsOverride = normalized
+    } else {
+      delete next.ttsOverride
+    }
   }
   if (permissionMode === null) {
     delete next.permissionMode

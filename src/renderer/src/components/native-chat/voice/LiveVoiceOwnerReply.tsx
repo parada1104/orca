@@ -13,7 +13,7 @@ import { projectStructuredAgentSessionMessages } from '../../../../../shared/age
 import type { NativeChatMessage } from '../../../../../shared/native-chat/native-chat-types'
 import { useChatVoiceStore } from './chat-voice-store'
 import type { LiveVoiceOwner } from './live-voice-turns'
-import { liveVoiceOwnerTarget } from './live-voice-owner'
+import { liveVoiceOwnerTarget, liveVoiceOwnerTtsOverride } from './live-voice-owner'
 import { liveVoiceSpeakable } from './live-voice-speakable'
 import { speakLiveReply } from './spoken-reply'
 import { useLiveVoiceTurnCancel } from './use-live-voice-turn-cancel'
@@ -100,8 +100,12 @@ function Reader({
   // The row's id is kept across its chunks, so each sentence is said once as the text grows.
   useEffect(() => {
     if (speakId && speakText) {
-      speakLiveReply(speakId, speakText, { final: speakFinal, closing: restOnScreen })
+      speakLiveReply(speakId, speakText, {
+        final: speakFinal,
+        closing: restOnScreen,
+        ttsOverride: liveVoiceOwnerTtsOverride(owner)
+      })
     }
-  }, [speakId, speakText, speakFinal, restOnScreen])
+  }, [owner, speakId, speakText, speakFinal, restOnScreen])
   return null
 }

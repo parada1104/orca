@@ -9,6 +9,7 @@ import {
 } from '../../../../../../shared/speech/live-voice/live-voice-state'
 import { speakReplyOnce } from '@/components/native-chat/voice/spoken-reply'
 import { useChatVoiceStore } from '@/components/native-chat/voice/chat-voice-store'
+import { useNativeChatBotTtsOverride } from '@/components/native-chat/voice/bot-tts-override-context'
 
 /** Reads each settled reply and each short progress note once while read aloud or live mode is on. */
 export function ReadAloudSpokenReply({
@@ -26,6 +27,7 @@ export function ReadAloudSpokenReply({
   progress?: boolean
 }): null {
   const t = useTranslate()
+  const ttsOverride = useNativeChatBotTtsOverride()
   const voiceSettings = useAppStoreKey('settings', (settings) => settings?.voice)
   const settings = voiceSettings ?? getDefaultVoiceSettings()
   const readAloudSetting = settings.readRepliesAloud === true
@@ -68,8 +70,8 @@ export function ReadAloudSpokenReply({
     if (!spoken) {
       return
     }
-    void speakReplyOnce(messageId, spoken)
-  }, [messageId, progress, readAloud, settled, t, text])
+    void speakReplyOnce(messageId, spoken, { ttsOverride })
+  }, [messageId, progress, readAloud, settled, t, text, ttsOverride])
 
   return null
 }

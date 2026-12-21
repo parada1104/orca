@@ -18,6 +18,13 @@ import {
   planLiveReplyStream,
   type LiveReplyStreamState
 } from '../../../../../shared/speech/live-voice/live-voice-reply-stream'
+import type { BotTtsOverride } from '../../../../../shared/speech/bot-tts-override'
+import {
+  synthesizeWithVoice as synthesize,
+  type LiveReplyOptions,
+  type SpeakOptions
+} from './spoken-reply-voice'
+import { playThroughEchoCanceller } from './spoken-reply-playback'
 
 type SpokenReplyState = {
   /** Message whose audio is loading or playing. */
@@ -32,31 +39,6 @@ export const useSpokenReplyStore = create<SpokenReplyState>(() => ({
   loadingMessageId: null,
   spokenMessageIds: new Set()
 }))
-
-let playbackContext: AudioContext | null = null
-
-/** Measured: a bare <audio> leaks past Chromium's echo canceller, the same clip through WebAudio does not. */
-function playThroughEchoCanceller(element: HTMLAudioElement): void {
-  try {
-    if (!playbackContext) {
-      const created = new AudioContext()
-      // A hidden window can get its context suspended mid-reply.
-      created.onstatechange = () => {
-        if (created.state === 'suspended') {
-          created.resume().catch(() => undefined)
-        }
-      }
-      playbackContext = created
-    }
-    playbackContext.resume().catch(() => undefined)
-    const source = playbackContext.createMediaElementSource(element)
-    source.connect(playbackContext.destination)
-    // A live session never closes itself, so finished or stopped clips must leave the graph.
-    element.addEventListener('pause', () => source.disconnect(), { once: true })
-  } catch {
-    // Without WebAudio the element still plays on its own.
-  }
-}
 
 /** One clip at a time: starting another reply stops whatever was playing. */
 let currentAudio: HTMLAudioElement | null = null
@@ -111,7 +93,7 @@ function markSpoken(messageId: string): void {
 export async function speakReply(
   messageId: string,
   text: string,
-  { kind = 'reply' }: { kind?: 'reply' | 'progress' } = {}
+  { kind = 'reply', ttsOverride }: SpeakOptions = {}
 ): Promise<void> {
   const { playingMessageId, loadingMessageId } = useSpokenReplyStore.getState()
   const wasActive = playingMessageId === messageId || loadingMessageId === messageId
@@ -129,7 +111,7 @@ export async function speakReply(
 
   useSpokenReplyStore.setState({ loadingMessageId: messageId })
   try {
-    const audio = await window.api.speech.synthesizeSpeech?.(text)
+    const audio = await synthesize(text, ttsOverride)
     if (!audio) {
       throw new Error(
         translate('auto.spokenReply.unavailable', 'Spoken replies need the desktop app')
@@ -179,15 +161,15 @@ export function reportSpokenReplyFailure(error: unknown): string {
 export async function speakReplyOnce(
   messageId: string,
   text: string,
-  { kind = 'reply' }: { kind?: 'reply' | 'progress' } = {}
+  { kind = 'reply', ttsOverride }: SpeakOptions = {}
 ): Promise<void> {
   if (useSpokenReplyStore.getState().spokenMessageIds.has(messageId)) {
     return
   }
-  lastSpokenText.set(messageId, text)
+  lastSpokenText.set(messageId, { text, ttsOverride })
   for (const attempt of [1, 2]) {
     try {
-      await speakReply(messageId, text, { kind })
+      await speakReply(messageId, text, { kind, ttsOverride })
       markSpoken(messageId)
       return
     } catch (error) {
@@ -206,16 +188,20 @@ function reportAutoSpeechFailure(messageId: string, error: unknown): void {
       label: translate('auto.spokenReply.retry', 'Retry'),
       onClick: () => {
         const stillFailed = !useSpokenReplyStore.getState().spokenMessageIds.has(messageId)
+        const last = lastSpokenText.get(messageId)
         if (stillFailed) {
-          void speakReplyOnce(messageId, lastSpokenText.get(messageId) ?? '', { kind: 'reply' })
+          void speakReplyOnce(messageId, last?.text ?? '', {
+            kind: 'reply',
+            ttsOverride: last?.ttsOverride
+          })
         }
       }
     }
   })
 }
 
-/** The text each message was last asked to say, so a retry can repeat it. */
-const lastSpokenText = new Map<string, string>()
+/** The text each message was last asked to say, and in which voice, so a retry can repeat it. */
+const lastSpokenText = new Map<string, { text: string; ttsOverride?: BotTtsOverride }>()
 
 async function playSentence(audio: Blob): Promise<void> {
   const url = URL.createObjectURL(audio)
@@ -240,6 +226,7 @@ type LiveStream = {
   plan: LiveReplyStreamState
   sentences: string[]
   queue: SentenceQueueEpisode<Blob | null>
+  ttsOverride?: BotTtsOverride
 }
 let liveStream: LiveStream | null = null
 
@@ -262,7 +249,7 @@ async function playLiveQueue(
     if (index === null) {
       return
     }
-    Promise.resolve(window.api.speech.synthesizeSpeech?.(stream.sentences[index]))
+    Promise.resolve(synthesize(stream.sentences[index], stream.ttsOverride))
       .then((audio) => {
         if (!audio) {
           throw new Error('No audio')
@@ -312,7 +299,7 @@ async function playLiveQueue(
 export function speakLiveReply(
   messageId: string,
   markdown: string,
-  { final, closing }: { final: boolean; closing: string }
+  { final, closing, ttsOverride }: LiveReplyOptions
 ): void {
   if (useSpokenReplyStore.getState().spokenMessageIds.has(messageId)) {
     return
@@ -328,6 +315,8 @@ export function speakLiveReply(
     openLiveQueue(liveStream)
   }
   const stream = liveStream
+  // Read on every chunk, so a voice changed mid-reply speaks the next sentence.
+  stream.ttsOverride = ttsOverride
   const step = planLiveReplyStream(stream.plan, markdown, { final, closing })
   stream.plan = step.state
   if (step.dropped) {

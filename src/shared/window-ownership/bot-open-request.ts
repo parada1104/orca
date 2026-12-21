@@ -15,7 +15,8 @@ export const BOT_OPEN_SETTINGS_PLACES = [
   'who-can-ask',
   'tools',
   'skills',
-  'sharing'
+  'sharing',
+  'voice'
 ] as const
 
 export type BotOpenSettingsPlace = (typeof BOT_OPEN_SETTINGS_PLACES)[number]

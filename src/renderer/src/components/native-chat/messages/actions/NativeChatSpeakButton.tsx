@@ -8,6 +8,7 @@ import {
   stopSpeaking,
   useSpokenReplyStore
 } from '@/components/native-chat/voice/spoken-reply'
+import { useNativeChatBotTtsOverride } from '@/components/native-chat/voice/bot-tts-override-context'
 
 /** Plays one reply aloud through the saved speech provider; the same button stops it. */
 export function NativeChatSpeakButton({
@@ -21,6 +22,7 @@ export function NativeChatSpeakButton({
   className?: string
 }): React.JSX.Element {
   const t = useTranslate()
+  const ttsOverride = useNativeChatBotTtsOverride()
   const playing = useSpokenReplyStore((s) => s.playingMessageId === messageId)
   const loading = useSpokenReplyStore((s) => s.loadingMessageId === messageId)
 
@@ -30,7 +32,7 @@ export function NativeChatSpeakButton({
       return
     }
     try {
-      await speakReply(messageId, text)
+      await speakReply(messageId, text, { ttsOverride })
     } catch (error) {
       // A toast, not inline text: the row's controls are hover-revealed chrome.
       toast.error(
@@ -39,7 +41,7 @@ export function NativeChatSpeakButton({
           : t('components.native-chat.speakReply.failed', 'The reply could not be spoken')
       )
     }
-  }, [loading, messageId, playing, t, text])
+  }, [loading, messageId, playing, t, text, ttsOverride])
 
   const label = playing
     ? t('components.native-chat.speakReply.stop', 'Stop reading aloud')
