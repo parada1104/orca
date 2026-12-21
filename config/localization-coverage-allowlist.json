@@ -482,5 +482,12 @@
     "text": "Wake word needs the Orca desktop app",
     "dynamic": false,
     "count": 1
+  },
+  {
+    "filePath": "src/renderer/src/components/native-chat/voice/wake-word/wake-word-session.ts",
+    "kind": "object-property:message",
+    "text": "Could not open the microphone:",
+    "dynamic": true,
+    "count": 1
   }
 ]
