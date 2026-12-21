@@ -38,7 +38,7 @@ export function liveVoicePrerollMs(frames: Float32Array[] | undefined): number {
 
 /** A dictation that starts from idle while a snapshot waits is not the live turn's, which takes it first. */
 export function dropLiveVoicePrerollOnForeignDictation(): () => void {
-  return useAppStore.subscribe((state, previous) => {
+  return useAppStore.subscribeKeys(['dictationState'], (state, previous) => {
     if (previous.dictationState === 'idle' && state.dictationState !== 'idle') {
       clearLiveVoicePreroll()
     }

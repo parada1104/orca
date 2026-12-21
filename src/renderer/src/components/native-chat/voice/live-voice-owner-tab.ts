@@ -28,7 +28,7 @@ export function liveVoiceOwnerTabChange(
 
 /** Keeps a running session on its chat as tabs change; returns the unsubscribe. */
 export function followLiveVoiceOwnerTab(owner: LiveVoiceOwner): () => void {
-  return useAppStore.subscribe((state, previous) => {
+  return useAppStore.subscribeKeys(['unifiedTabsByWorktree'], (state, previous) => {
     if (state.unifiedTabsByWorktree === previous.unifiedTabsByWorktree) {
       return
     }

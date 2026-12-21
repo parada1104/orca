@@ -28,7 +28,7 @@ import { NativeChatLiveVoiceButton } from './NativeChatLiveVoiceButton'
 import { structuredAgentSessionIdOfDraftScope } from '../../drafts/native-chat-draft-scope'
 import { NativeChatReadAloudButton } from './NativeChatReadAloudButton'
 import { composerVoiceControls } from '../../../../../../shared/speech/live-voice/composer-voice-controls'
-import { useAppStore } from '@/store/index'
+import { useAppStoreKey } from '@/store/use-app-store-keys'
 import { NativeChatContextUsageRing } from '../../usage/NativeChatContextUsageRing'
 import type { NativeChatContextUsageSummary } from '../../../../../../shared/native-chat/native-chat-context-usage-summary'
 import type { NativeChatOptionPickerRequest } from '../../session/options/controls/native-chat-option-picker-request'
@@ -124,7 +124,7 @@ export const NativeChatComposerActions = memo(function NativeChatComposerActions
   useUiLanguageRevision()
   const saveReason =
     editSession && sendDisabled && saveReasonId ? editSession.saveBlockedReason : undefined
-  const voiceSettings = useAppStore((store) => store.settings?.voice)
+  const voiceSettings = useAppStoreKey('settings', (settings) => settings?.voice)
   const voiceControls = composerVoiceControls(voiceSettings)
   const roomReplies = useContext(NativeChatRoomContext)?.replies
   const mode = useNativeChatPlanMode({

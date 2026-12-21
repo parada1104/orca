@@ -1,5 +1,6 @@
 import { useCallback, useEffect, useRef } from 'react'
 import { useAppStore } from '@/store/index'
+import { useAppStoreKey } from '@/store/use-app-store-keys'
 import { dispatchDictationControl } from '@/components/dictation/dictation-control-events'
 import { canStartDictation } from '@/components/dictation/dictation-session-machine'
 import {
@@ -47,7 +48,7 @@ export function LiveVoiceSessionController(): React.JSX.Element | null {
   const phase = useChatVoiceStore((store) => store.liveVoice.phase)
   const muted = useChatVoiceStore((store) => store.liveVoice.muted)
   const dispatchLiveVoice = useChatVoiceStore((store) => store.dispatchLiveVoice)
-  const voiceSettings = useAppStore((store) => store.settings?.voice)
+  const voiceSettings = useAppStoreKey('settings', (settings) => settings?.voice)
   const config = liveVoiceConfig(voiceSettings, voiceSettings?.microphoneDeviceId ?? null)
   const t = useTranslate()
   const isWorking = useChatVoiceStore((store) => store.liveVoiceWorking)
@@ -254,7 +255,7 @@ export function LiveVoiceSessionController(): React.JSX.Element | null {
 
   // The run's finals are in the turn buffer once dictation goes idle: send them and hand the turn over.
   useEffect(() => {
-    return useAppStore.subscribe((state, previous) => {
+    return useAppStore.subscribeKeys(['dictationState'], (state, previous) => {
       if (state.dictationState !== 'idle' || previous.dictationState === 'idle') {
         return
       }

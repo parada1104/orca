@@ -1,5 +1,5 @@
 import { useEffect, useState } from 'react'
-import { useAppStore } from '@/store/index'
+import { useAppStoreKey } from '@/store/use-app-store-keys'
 import { useTranslate } from '@/i18n/use-translate'
 import { getDefaultVoiceSettings } from '../../../../../../shared/orca-profiles/constants'
 import { replySpeechText, spokenProgressText } from '../../../../../../shared/speech/spoken-block'
@@ -26,7 +26,7 @@ export function ReadAloudSpokenReply({
   progress?: boolean
 }): null {
   const t = useTranslate()
-  const voiceSettings = useAppStore((s) => s.settings?.voice)
+  const voiceSettings = useAppStoreKey('settings', (settings) => settings?.voice)
   const settings = voiceSettings ?? getDefaultVoiceSettings()
   const readAloudSetting = settings.readRepliesAloud === true
   const readLastOnOpen = settings.readLastReplyOnOpen === true

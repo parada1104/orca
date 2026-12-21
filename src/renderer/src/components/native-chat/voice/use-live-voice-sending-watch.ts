@@ -1,5 +1,5 @@
 import { useEffect } from 'react'
-import { useAppStore } from '@/store/index'
+import { useAppStoreKey } from '@/store/use-app-store-keys'
 import { liveVoiceSendingStalled } from '../../../../../shared/speech/live-voice/live-voice-sending-watch'
 import type { LiveVoicePhase } from '../../../../../shared/speech/live-voice/live-voice-state'
 import { useChatVoiceStore } from './chat-voice-store'
@@ -9,7 +9,7 @@ const SENDING_RECOVERY_GRACE_MS = 2000
 
 /** A closed turn whose dictation is not running and never hands it over gives the mic back. */
 export function useLiveVoiceSendingWatch(phase: LiveVoicePhase, keepOpenTurn: () => void): void {
-  const dictationState = useAppStore((store) => store.dictationState)
+  const dictationState = useAppStoreKey('dictationState')
   const stalled = liveVoiceSendingStalled({ phase, dictationState })
   useEffect(() => {
     if (!stalled) {

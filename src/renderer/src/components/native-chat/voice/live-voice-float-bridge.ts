@@ -51,7 +51,7 @@ export function installLiveVoiceFloatBridge(): () => void {
 
   sync()
   const offVoice = useChatVoiceStore.subscribe(sync)
-  const offSettings = useAppStore.subscribe((state, previous) => {
+  const offSettings = useAppStore.subscribeKeys(['settings'], (state, previous) => {
     if (state.settings?.voice?.liveVoiceFloat !== previous.settings?.voice?.liveVoiceFloat) {
       sync()
     }
