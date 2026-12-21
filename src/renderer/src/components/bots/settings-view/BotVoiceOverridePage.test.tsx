@@ -118,3 +118,30 @@ it('Test voice speaks a just-typed voice, not the one saved before, and saves it
   expect(speech.synthesizeSpeech).toHaveBeenCalledWith(expect.any(String), typed)
   expect(update).toHaveBeenLastCalledWith({ ttsOverride: typed })
 })
+
+it('keeps the actions off the summary row, so narrow panels never squeeze its text', async () => {
+  render(<BotVoiceOverridePage bot={makeTestBot()} update={vi.fn(async () => null)} />)
+  const summary = (await screen.findByText('Speaks with')).closest('[data-inset-row]')
+  const actions = screen.getByRole('button', { name: /Test voice/ }).closest('[data-inset-row]')
+  expect(summary?.querySelector('button')).toBeNull()
+  expect(actions).not.toBe(summary)
+  expect(actions?.className).toContain('flex-wrap')
+})
+
+it('Test voice keeps focus in a typed field on mousedown and still speaks the draft', async () => {
+  const update = vi.fn(async (): Promise<Bot | null> => null)
+  render(<BotVoiceOverridePage bot={makeTestBot()} update={update} />)
+  await screen.findByText('Use global (OpenAI-compatible)')
+  const voice = screen.getByRole('textbox', { name: 'Voice' })
+  voice.focus()
+  fireEvent.change(voice, { target: { value: 'ef_dora_es' } })
+  const button = screen.getByRole('button', { name: /Test voice/ })
+  // false: default prevented, so the field is not blurred and the row cannot reflow under the click.
+  expect(fireEvent.mouseDown(button)).toBe(false)
+  expect(document.activeElement).toBe(voice)
+  fireEvent.click(button)
+  const typed = { voice: 'ef_dora_es', chosenFor: 'openai-compatible' }
+  expect(update).toHaveBeenCalledTimes(1)
+  expect(update).toHaveBeenLastCalledWith({ ttsOverride: typed })
+  expect(speech.synthesizeSpeech).toHaveBeenLastCalledWith(expect.any(String), typed)
+})

@@ -1,5 +1,5 @@
 // Bot settings › Voice: this bot's own spoken-replies provider, model and voice over Settings › Voice.
-import { useEffect, useRef, useState } from 'react'
+import { useContext, useEffect, useRef, useState } from 'react'
 import { Loader2, Play, RotateCcw } from 'lucide-react'
 import { toast } from 'sonner'
 import { Button } from '@/components/ui/button'
@@ -23,7 +23,7 @@ import {
 } from '../../../../../shared/speech/bot-tts-override'
 import type { SpokenRepliesVendor } from '../../../../../shared/speech/speech-types'
 import { playSample } from '../../settings/voice/voice-sample-playback'
-import { SettingsInsetGroup, SettingsInsetRow } from './BotSettingsRows'
+import { SettingsControlsOffContext, SettingsInsetGroup, SettingsInsetRow } from './BotSettingsRows'
 import { useGlobalTtsView } from './use-global-tts-view'
 
 const GLOBAL = 'global'
@@ -147,6 +147,9 @@ export function BotVoiceOverridePage({
   const saved = normalizeBotTtsOverride(bot.ttsOverride)
   const [voices, setVoices] = useState<string[]>([])
   const [testing, setTesting] = useState(false)
+  // Bumped by reset so typed fields drop a draft their saved value no longer matches.
+  const [generation, setGeneration] = useState(0)
+  const controlsOff = useContext(SettingsControlsOffContext)
   const audioRef = useRef<HTMLAudioElement | null>(null)
   // The override as last saved here, ahead of `bot` while its update is still on the way.
   const latest = useRef(saved)
@@ -312,7 +315,7 @@ export function BotVoiceOverridePage({
             />
           ) : (
             <OverrideText
-              key={`model:${current?.model ?? ''}`}
+              key={`model:${generation}:${current?.model ?? ''}`}
               value={current?.model ?? ''}
               label={modelLabel}
               placeholder={globalValueLabel(base.model)}
@@ -338,7 +341,7 @@ export function BotVoiceOverridePage({
             />
           ) : (
             <OverrideText
-              key={`voice:${current?.voice ?? ''}`}
+              key={`voice:${generation}:${current?.voice ?? ''}`}
               value={current?.voice ?? ''}
               label={voiceLabel}
               placeholder={globalValueLabel(base.voice)}
@@ -358,27 +361,39 @@ export function BotVoiceOverridePage({
           .filter(Boolean)
           .join(' · ')}
         wrapDetail
-        end={
-          <>
-            <Button variant="ghost" size="sm" disabled={testing} onClick={() => void test()}>
-              {testing ? <Loader2 className="animate-spin" /> : <Play />}
-              {t('components.settings.voice.spokenReplies.test', 'Test voice')}
-            </Button>
-            <Button
-              variant="ghost"
-              size="sm"
-              disabled={!saved}
-              onClick={() => {
-                drafts.current = {}
-                save(undefined)
-              }}
-            >
-              <RotateCcw />
-              {t('bots.settingsView.voice.reset', 'Use global settings')}
-            </Button>
-          </>
-        }
       />
+      {/* Own row so the summary above keeps full width and its changes never move these buttons. */}
+      <fieldset
+        data-inset-row=""
+        disabled={controlsOff}
+        className="flex min-w-0 flex-wrap items-center gap-1 py-1.5 pr-2.5 pl-1.5"
+      >
+        <Button
+          variant="ghost"
+          size="sm"
+          disabled={testing}
+          // Keeps focus in a typed field: its blur would save and reflow before the click lands.
+          onMouseDown={(event) => event.preventDefault()}
+          onClick={() => void test()}
+        >
+          {testing ? <Loader2 className="animate-spin" /> : <Play />}
+          {t('components.settings.voice.spokenReplies.test', 'Test voice')}
+        </Button>
+        <Button
+          variant="ghost"
+          size="sm"
+          disabled={!saved}
+          onMouseDown={(event) => event.preventDefault()}
+          onClick={() => {
+            drafts.current = {}
+            setGeneration((value) => value + 1)
+            save(undefined)
+          }}
+        >
+          <RotateCcw />
+          {t('bots.settingsView.voice.reset', 'Use global settings')}
+        </Button>
+      </fieldset>
       {effective.fallback ? (
         <p role="status" className="px-3 py-2 text-xs leading-[17px] text-muted-foreground">
           {effective.fallback === 'provider-unavailable'
