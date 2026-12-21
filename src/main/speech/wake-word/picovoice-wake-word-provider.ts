@@ -50,7 +50,12 @@ function errorClassName(error: unknown): string {
 function porcupineStartError(error: unknown, accessKey: string): WakeWordStartError {
   const name = errorClassName(error)
   const message = redactSecret(error instanceof Error ? error.message : String(error), accessKey)
-  if (name.startsWith('PorcupineActivation') || name === 'PorcupineKeyError') {
+  // v4 rejects a malformed key as PorcupineInvalidArgumentError, naming only the AccessKey.
+  if (
+    name.startsWith('PorcupineActivation') ||
+    name === 'PorcupineKeyError' ||
+    /access\s*key/i.test(message)
+  ) {
     return new WakeWordStartError(
       'invalid-access-key',
       `Picovoice did not accept the AccessKey: ${message}`
@@ -59,7 +64,8 @@ function porcupineStartError(error: unknown, accessKey: string): WakeWordStartEr
   if (/keyword/i.test(message)) {
     return new WakeWordStartError('keyword-file', message)
   }
-  if (/model/i.test(message)) {
+  // A corrupt .pv fails as PorcupineIOError "Loading parameters failed", never naming the model.
+  if (/model|loading parameters/i.test(message)) {
     return new WakeWordStartError('model-file', message)
   }
   return new WakeWordStartError('failed', message)

@@ -11,6 +11,7 @@ const ACCESS_KEY = 'pv-secret-AccessKey=='
 
 class PorcupineActivationError extends Error {}
 class PorcupineInvalidArgumentError extends Error {}
+class PorcupineIOError extends Error {}
 
 type Constructed = {
   accessKey: string
@@ -132,6 +133,29 @@ describe('Picovoice wake-word provider', () => {
     expect(error.reason).toBe('invalid-access-key')
     expect(error.message).not.toContain(ACCESS_KEY)
     expect(error.message).toContain('[redacted]')
+  })
+
+  it('maps porcupine-node 4.0.2 rejecting a mis-pasted AccessKey as invalid-access-key', async () => {
+    // The exact shapes 4.0.2 throws for a non-base64, short or wrong-length key.
+    for (const thrown of [
+      new PorcupineInvalidArgumentError('AccessKey is invalid.'),
+      new PorcupineInvalidArgumentError(`Failed to parse AccessKey \`${ACCESS_KEY}\``)
+    ]) {
+      const fake = fakePorcupine({ throwOnCreate: thrown })
+      const error = await startError(provider(fake.module).create(config(), ACCESS_KEY))
+      expect(error.reason).toBe('invalid-access-key')
+      expect(error.message).not.toContain(ACCESS_KEY)
+    }
+  })
+
+  it('maps porcupine-node 4.0.2 failing to load a corrupt .pv as model-file', async () => {
+    const fake = fakePorcupine({
+      throwOnCreate: new PorcupineIOError('Loading parameters failed with `IO_ERROR`.')
+    })
+    const error = await startError(
+      provider(fake.module, ['/m/es.pv']).create(config({ modelPath: '/m/es.pv' }), ACCESS_KEY)
+    )
+    expect(error.reason).toBe('model-file')
   })
 
   it('maps a keyword the engine cannot read and a missing engine', async () => {
