@@ -110,7 +110,12 @@ export async function openLiveVoiceFloatWindow(): Promise<void> {
   floatWindow = window
   window.setAlwaysOnTop(true, 'floating')
   if (process.platform === 'darwin') {
-    window.setVisibleOnAllWorkspaces(true, { visibleOnFullScreen: true })
+    // Without skipTransformProcessType, visibleOnFullScreen runs dock.hide(): Orca turns into an accessory
+    // app, leaves the Dock and Cmd+Tab, and its main window drops behind the app the user switches to.
+    window.setVisibleOnAllWorkspaces(true, {
+      visibleOnFullScreen: true,
+      skipTransformProcessType: true
+    })
   }
   installPrivilegedWindowNavigationPolicy(window.webContents)
   // The pill never records; the isolated session also needs its own deny-by-default permissions.
