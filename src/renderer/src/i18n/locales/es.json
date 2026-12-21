@@ -25484,7 +25484,9 @@
           "perBotTitle": "Palabra de activación por bot",
           "perBotDescription": "Da a cada bot su propio archivo de palabra, como \"oye Irma\". Un bot sin archivo usa la palabra de arriba.",
           "perBotPlaceholder": "Palabra compartida",
-          "perBotAria": "Archivo de palabra para {{name}}"
+          "perBotAria": "Archivo de palabra para {{name}}",
+          "providerPicovoice": "Picovoice Porcupine",
+          "keywordFilePlaceholder": "/Users/yo/oye-irma_es_mac.ppn"
         }
       },
       "advanced": {

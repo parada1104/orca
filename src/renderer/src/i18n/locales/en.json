@@ -26314,7 +26314,9 @@
           "perBotTitle": "Wake word per bot",
           "perBotDescription": "Give each bot its own keyword file, such as \"oye Irma\". A bot left empty uses the keyword above.",
           "perBotPlaceholder": "Shared keyword",
-          "perBotAria": "Keyword file for {{name}}"
+          "perBotAria": "Keyword file for {{name}}",
+          "providerPicovoice": "Picovoice Porcupine",
+          "keywordFilePlaceholder": "/Users/me/oye-irma_es_mac.ppn"
         }
       },
       "advanced": {

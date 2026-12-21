@@ -134,7 +134,9 @@ export function VoiceWakeWordSettings({
               <SelectItem value="none">
                 {t('components.settings.voice.wakeWord.providerNone', 'None')}
               </SelectItem>
-              <SelectItem value="picovoice">Picovoice Porcupine</SelectItem>
+              <SelectItem value="picovoice">
+                {t('components.settings.voice.wakeWord.providerPicovoice', 'Picovoice Porcupine')}
+              </SelectItem>
             </SelectContent>
           </Select>
         }
@@ -195,7 +197,10 @@ export function VoiceWakeWordSettings({
               control={
                 <WakeWordPathInput
                   value={voiceSettings.wakeWordKeywordPath ?? ''}
-                  placeholder="/Users/me/oye-irma_es_mac_v4_0_0.ppn"
+                  placeholder={t(
+                    'components.settings.voice.wakeWord.keywordFilePlaceholder',
+                    '/Users/me/oye-irma_es_mac.ppn'
+                  )}
                   ariaLabel={t(
                     'components.settings.voice.wakeWord.keywordFile',
                     'Keyword file (.ppn)'
