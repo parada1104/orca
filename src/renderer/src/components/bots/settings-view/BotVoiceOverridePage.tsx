@@ -16,6 +16,7 @@ import type { Bot } from '../../../../../shared/bot-types'
 import type { BotUpdateParams } from '../../../../../shared/rpc-contract/bots-params'
 import { FISH_AUDIO_MODELS } from '../../../../../shared/speech/fish-audio'
 import {
+  BOT_TTS_TEXT_MAX,
   normalizeBotTtsOverride,
   resolveEffectiveTtsConfig,
   type BotTtsOverride
@@ -58,6 +59,7 @@ function OverrideText({
       className="w-48 max-w-full"
       aria-label={label}
       value={draft}
+      maxLength={BOT_TTS_TEXT_MAX}
       placeholder={placeholder}
       spellCheck={false}
       onChange={(event) => setDraft(event.target.value)}
@@ -120,7 +122,9 @@ export function BotVoiceOverridePage({
   const view = global.status === 'ready' ? global.view : null
   const editVendor = saved?.provider ?? view?.vendor ?? 'openai-compatible'
   const effective = view ? resolveEffectiveTtsConfig(view, saved) : null
-  const openAiBaseUrl = global.status === 'ready' ? global.openAiBaseUrl : ''
+  const openAiEndpoint = global.status === 'ready' ? global.openAi : null
+  const openAiBaseUrl = openAiEndpoint?.baseUrl ?? ''
+  const openAiRecord = openAiEndpoint?.record ?? 'spoken-replies'
   const listModel = editVendor === 'openai-compatible' ? (effective?.model ?? '') : ''
 
   useEffect(() => () => audioRef.current?.pause(), [])
@@ -133,9 +137,9 @@ export function BotVoiceOverridePage({
     void Promise.resolve(
       window.api.speech.listOpenAiCompatibleVoices?.({
         baseUrl: openAiBaseUrl,
-        // Blank reuses the key saved for this endpoint; it never reaches the renderer.
+        // Blank reuses the key of the record this endpoint came from; it never reaches the renderer.
         apiKey: '',
-        variant: 'spoken-replies',
+        variant: openAiRecord,
         model: listModel
       })
     )
@@ -148,7 +152,7 @@ export function BotVoiceOverridePage({
     return () => {
       cancelled = true
     }
-  }, [editVendor, listModel, openAiBaseUrl])
+  }, [editVendor, listModel, openAiBaseUrl, openAiRecord])
 
   if (!view || !effective) {
     return (
@@ -167,8 +171,11 @@ export function BotVoiceOverridePage({
   const save = (next: BotTtsOverride | undefined): void => {
     void update({ ttsOverride: normalizeBotTtsOverride(next) ?? null })
   }
+  // Model and voice picked for the provider Settings › Voice used before belong to neither field now.
+  const mismatch = Boolean(!saved?.provider && saved?.chosenFor && saved.chosenFor !== editVendor)
+  const current = mismatch ? undefined : saved
   const setField = (field: 'model' | 'voice', value: string | undefined): void =>
-    save({ ...saved, [field]: value, chosenFor: editVendor })
+    save({ ...current, [field]: value, chosenFor: editVendor })
   const base = editVendor === 'fish-audio' ? view.fish : view.openAi
   const globalValueLabel = (value: string): string =>
     t('bots.settingsView.voice.useGlobalValue', 'Use global ({{value}})', {
@@ -245,7 +252,7 @@ export function BotVoiceOverridePage({
         end={
           editVendor === 'fish-audio' ? (
             <OverrideSelect
-              value={saved?.model}
+              value={current?.model}
               label={modelLabel}
               globalLabel={globalValueLabel(base.model)}
               choices={FISH_AUDIO_MODELS.map((id) => ({ value: id, label: id }))}
@@ -253,8 +260,8 @@ export function BotVoiceOverridePage({
             />
           ) : (
             <OverrideText
-              key={`model:${saved?.model ?? ''}`}
-              value={saved?.model ?? ''}
+              key={`model:${current?.model ?? ''}`}
+              value={current?.model ?? ''}
               label={modelLabel}
               placeholder={globalValueLabel(base.model)}
               onCommit={(next) => setField('model', next || undefined)}
@@ -268,18 +275,18 @@ export function BotVoiceOverridePage({
         end={
           editVendor === 'openai-compatible' && voices.length > 0 ? (
             <OverrideSelect
-              value={saved?.voice}
+              value={current?.voice}
               label={voiceLabel}
               globalLabel={globalValueLabel(base.voice)}
-              choices={[...new Set([...(saved?.voice ? [saved.voice] : []), ...voices])].map(
+              choices={[...new Set([...(current?.voice ? [current.voice] : []), ...voices])].map(
                 (id) => ({ value: id, label: id })
               )}
               onChange={(next) => setField('voice', next)}
             />
           ) : (
             <OverrideText
-              key={`voice:${saved?.voice ?? ''}`}
-              value={saved?.voice ?? ''}
+              key={`voice:${current?.voice ?? ''}`}
+              value={current?.voice ?? ''}
               label={voiceLabel}
               placeholder={globalValueLabel(base.voice)}
               onCommit={(next) => setField('voice', next || undefined)}

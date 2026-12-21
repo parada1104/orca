@@ -33,7 +33,16 @@ export async function synthesizeSpokenReply(
 ): Promise<SpeechAudio> {
   const own = await readOpenAiCompatibleTtsProvider()
   // Its own record first; the shared one is the fallback existing setups already saved.
-  const openAi = own?.baseUrl ? own : await readOpenAiCompatibleSpeechProvider().catch(() => null)
+  // A missing record already reads as null; an unreadable one is logged and spoken around.
+  const openAi = own?.baseUrl
+    ? own
+    : await readOpenAiCompatibleSpeechProvider().catch((error: unknown) => {
+        console.warn(
+          '[speech] could not read the speech-to-text provider for spoken replies',
+          error
+        )
+        return null
+      })
   const override = parseBotTtsOverride(botTtsOverride)
   // No override never reads the Fish key store, so it resolves exactly as before.
   const fishHasKey = override?.provider === 'fish-audio' ? await hasFishAudioApiKey() : false

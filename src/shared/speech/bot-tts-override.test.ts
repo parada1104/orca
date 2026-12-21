@@ -2,7 +2,14 @@ import { describe, expect, it } from 'vitest'
 import { BotSchema } from '../bots/bot-record-schemas'
 import { makeTestBot } from '../bots/bot.test-fixture'
 import { applyBotUpdates, BotUpdate } from '../rpc-contract/bots-params'
-import { globalTtsView, resolveEffectiveTtsConfig, type GlobalTtsView } from './bot-tts-override'
+import {
+  BOT_TTS_TEXT_MAX,
+  BotTtsOverrideSchema,
+  BotTtsOverrideUpdateSchema,
+  globalTtsView,
+  resolveEffectiveTtsConfig,
+  type GlobalTtsView
+} from './bot-tts-override'
 
 const OPENAI_GLOBAL: GlobalTtsView = globalTtsView(
   { fish: { model: 's2-pro', voice: 'fish-es' } },
@@ -100,4 +107,23 @@ describe('the stored override', () => {
     expect(applyBotUpdates(set, { ttsOverride: { voice: '  ' } }).ttsOverride).toBeUndefined()
     expect(applyBotUpdates(set, { name: 'Coach' }).ttsOverride).toEqual(set.ttsOverride)
   })
+})
+
+it('rejects a malformed update instead of parsing it to nothing, while a stored one stays lenient', () => {
+  const tooLong = 'x'.repeat(BOT_TTS_TEXT_MAX + 1)
+  for (const bad of [
+    { provider: 'otro' },
+    { voice: 123 },
+    { model: tooLong },
+    { voice: tooLong }
+  ]) {
+    expect(BotTtsOverrideUpdateSchema.safeParse(bad).success).toBe(false)
+    // The whole bots.update fails, so the saved override is never wiped by it.
+    expect(BotUpdate.safeParse({ botId: 'bot-1', updates: { ttsOverride: bad } }).success).toBe(
+      false
+    )
+    expect(BotTtsOverrideSchema.parse({ ...bad, chosenFor: 'fish-audio' })).toEqual({
+      chosenFor: 'fish-audio'
+    })
+  }
 })

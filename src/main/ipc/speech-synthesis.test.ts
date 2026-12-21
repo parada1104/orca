@@ -16,7 +16,12 @@ vi.mock('../speech/openai-compatible-tts-provider-store', () => ({
   readOpenAiCompatibleTtsProvider: async () => state.ttsRecord
 }))
 vi.mock('../speech/openai-compatible-speech-provider-store', () => ({
-  readOpenAiCompatibleSpeechProvider: async () => state.sttProvider
+  readOpenAiCompatibleSpeechProvider: async () => {
+    if (state.sttProvider instanceof Error) {
+      throw state.sttProvider
+    }
+    return state.sttProvider
+  }
 }))
 vi.mock('../speech/fish-audio-api-key-store', () => ({
   hasFishAudioApiKey: async () => state.fishHasKey,
@@ -81,4 +86,24 @@ it('falls back to the global provider when the bot asks for one without a key', 
   await synthesizeSpokenReply('Hello', { provider: 'fish-audio', voice: 'english-coach' })
   expect(mocks.fish).not.toHaveBeenCalled()
   expect(mocks.openAi).toHaveBeenCalledWith(expect.objectContaining({ voice: 'ef_dora' }), 'Hello')
+})
+
+it('logs an unreadable speech-to-text record and still speaks through Fish', async () => {
+  const warn = vi.spyOn(console, 'warn').mockImplementation(() => undefined)
+  state.ttsRecord = {
+    baseUrl: '',
+    model: '',
+    apiKey: '',
+    voice: '',
+    fish: { model: 's2-pro', voice: '' }
+  }
+  state.sttProvider = new Error('corrupt envelope')
+  await synthesizeSpokenReply('Hello', { provider: 'fish-audio', voice: 'english-coach' })
+  expect(mocks.fish).toHaveBeenCalledWith(
+    { apiKey: 'fish-key', model: 's2-pro', voice: 'english-coach' },
+    'Hello'
+  )
+  expect(warn).toHaveBeenCalledWith(expect.stringContaining('[speech]'), state.sttProvider)
+  await expect(synthesizeSpokenReply('Hello')).rejects.toThrow('Settings → Voice')
+  warn.mockRestore()
 })

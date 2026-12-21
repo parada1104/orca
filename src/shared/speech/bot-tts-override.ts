@@ -8,24 +8,38 @@ export const SPOKEN_REPLIES_VENDORS = [
   'fish-audio'
 ] as const satisfies readonly SpokenRepliesVendor[]
 
-const BOT_TTS_TEXT_MAX = 256
+export const BOT_TTS_TEXT_MAX = 256
 
-const overrideFields = () => ({
-  /** Absent speaks through the provider active in Settings › Voice. */
-  provider: z.enum(SPOKEN_REPLIES_VENDORS).optional().catch(undefined),
-  /** Absent uses that provider's saved model. */
-  model: z.string().trim().max(BOT_TTS_TEXT_MAX).optional().catch(undefined),
-  /** Absent uses that provider's saved voice. */
-  voice: z.string().trim().max(BOT_TTS_TEXT_MAX).optional().catch(undefined),
-  /** The provider model and voice were picked for, so they never reach another provider. */
-  chosenFor: z.enum(SPOKEN_REPLIES_VENDORS).optional().catch(undefined)
-})
+const vendorField = () => z.enum(SPOKEN_REPLIES_VENDORS)
+const textField = () => z.string().trim().max(BOT_TTS_TEXT_MAX)
 
-/** As stored on the bot: unknown keys are dropped, so a key or URL can never be persisted with it. */
-export const BotTtsOverrideSchema = lazyZodSchema(() => z.object(overrideFields()))
+/** As stored on the bot: unknown keys are dropped, so a key or URL can never be persisted with it,
+ *  and a malformed field reads as unset rather than losing the bot. */
+export const BotTtsOverrideSchema = lazyZodSchema(() =>
+  z.object({
+    /** Absent speaks through the provider active in Settings › Voice. */
+    provider: vendorField().optional().catch(undefined),
+    /** Absent uses that provider's saved model. */
+    model: textField().optional().catch(undefined),
+    /** Absent uses that provider's saved voice. */
+    voice: textField().optional().catch(undefined),
+    /** The provider model and voice were picked for, so they never reach another provider. */
+    chosenFor: vendorField().optional().catch(undefined)
+  })
+)
 
-/** As sent in bots.update: an unknown key (an apiKey, a baseUrl) fails the update instead of being dropped. */
-export const BotTtsOverrideUpdateSchema = lazyZodSchema(() => z.object(overrideFields()).strict())
+/** As sent in bots.update: an unknown key (an apiKey, a baseUrl) or a malformed field fails the
+ *  update, instead of parsing to nothing and clearing the saved override. */
+export const BotTtsOverrideUpdateSchema = lazyZodSchema(() =>
+  z
+    .object({
+      provider: vendorField().optional(),
+      model: textField().optional(),
+      voice: textField().optional(),
+      chosenFor: vendorField().optional()
+    })
+    .strict()
+)
 
 export type BotTtsOverride = z.infer<typeof BotTtsOverrideSchema>
 
