@@ -8,14 +8,17 @@ import {
 /** A Web Audio stand-in that records what would have played; nothing reaches a speaker. */
 function fakeAudioContext() {
   const tones: { frequencyHz: number; startS: number; stopS: number }[] = []
+  const initialState = (): AudioContextState => 'suspended'
   const context = {
     currentTime: 10,
-    state: 'suspended' as AudioContextState,
+    state: initialState(),
+    // oxlint-disable-next-line typescript/consistent-type-assertions -- SAFETY: the player only passes destination to connect(), which the fakes ignore.
     destination: {} as AudioDestinationNode,
     resume: vi.fn(async () => {
       context.state = 'running'
     }),
     createGain: () =>
+      // oxlint-disable-next-line typescript/consistent-type-assertions -- SAFETY: stand-in for the gain methods and connect() the player calls.
       ({
         gain: { setValueAtTime: vi.fn(), linearRampToValueAtTime: vi.fn() },
         connect: vi.fn()
@@ -23,6 +26,7 @@ function fakeAudioContext() {
     createOscillator: () => {
       const tone = { frequencyHz: 0, startS: 0, stopS: 0 }
       tones.push(tone)
+      // oxlint-disable-next-line typescript/consistent-type-assertions -- SAFETY: stand-in for the oscillator members the player calls.
       return {
         type: 'sine',
         frequency: { setValueAtTime: (value: number) => (tone.frequencyHz = value) },

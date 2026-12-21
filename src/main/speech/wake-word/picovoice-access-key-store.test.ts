@@ -4,6 +4,7 @@ import {
   _resetSecretStoreForTests,
   setSecretStore
 } from '../../../shared/secure-storage/secret-store'
+import { getDefaultVoiceSettings } from '../../../shared/orca-profiles/constants'
 import { resolveWakeWordEngineConfig } from '../../../shared/speech/wake-word/wake-word-config'
 
 import {
@@ -49,9 +50,9 @@ describe('Picovoice AccessKey storage', () => {
 
   it('keeps the key out of the settings the renderer sends to the engine', () => {
     const config = resolveWakeWordEngineConfig({
-      enabled: true,
+      ...getDefaultVoiceSettings(),
       wakeWordProvider: 'picovoice'
-    } as Parameters<typeof resolveWakeWordEngineConfig>[0])
+    })
     expect(JSON.stringify(config)).not.toMatch(/accessKey/i)
   })
 

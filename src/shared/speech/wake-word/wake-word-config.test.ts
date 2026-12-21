@@ -6,8 +6,9 @@ import {
   liveVoiceListenMode,
   resolveWakeWordEngineConfig
 } from './wake-word-config'
+import { getDefaultVoiceSettings } from '../../orca-profiles/constants'
 
-const base = { enabled: true } as VoiceSettings
+const base: VoiceSettings = { ...getDefaultVoiceSettings(), enabled: true }
 
 describe('resolveWakeWordEngineConfig', () => {
   it('is null until a provider is chosen', () => {

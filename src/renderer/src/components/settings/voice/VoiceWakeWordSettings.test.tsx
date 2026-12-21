@@ -4,6 +4,7 @@ import { useState } from 'react'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import { setRendererUiLanguage } from '@/i18n/i18n'
 import { TranslationScopeProvider } from '@/i18n/translation-scope-provider'
+import { getDefaultVoiceSettings } from '../../../../../shared/orca-profiles/constants'
 import type { VoiceSettings } from '../../../../../shared/speech/speech-types'
 import type { WakeWordStatus } from '../../../../../shared/speech/wake-word/wake-word-protocol'
 import { VoiceWakeWordSettings } from './VoiceWakeWordSettings'
@@ -42,10 +43,11 @@ function renderSection(initial: Partial<VoiceSettings>) {
   const updates: Partial<VoiceSettings>[] = []
   function Harness(): React.JSX.Element {
     const [voice, setVoice] = useState<VoiceSettings>({
+      ...getDefaultVoiceSettings(),
       enabled: true,
       liveVoiceMode: true,
       ...initial
-    } as VoiceSettings)
+    })
     return (
       <TranslationScopeProvider>
         <VoiceWakeWordSettings
@@ -97,7 +99,10 @@ describe('VoiceWakeWordSettings', () => {
     await settle()
     expect(screen.getByRole('alert')).toBeTruthy()
 
-    const input = screen.getByLabelText('Picovoice AccessKey') as HTMLInputElement
+    const input = screen.getByLabelText('Picovoice AccessKey')
+    if (!(input instanceof HTMLInputElement)) {
+      throw new Error('The AccessKey field is not an input')
+    }
     expect(input.type).toBe('password')
     fireEvent.change(input, { target: { value: ACCESS_KEY } })
     fireEvent.click(screen.getByRole('button', { name: 'Save' }))

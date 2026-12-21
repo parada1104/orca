@@ -65,8 +65,10 @@ async function startError(promise: Promise<unknown>): Promise<WakeWordStartError
     () => null,
     (caught: unknown) => caught
   )
-  expect(error).toBeInstanceOf(WakeWordStartError)
-  return error as WakeWordStartError
+  if (!(error instanceof WakeWordStartError)) {
+    throw new Error(`expected a WakeWordStartError, got ${String(error)}`)
+  }
+  return error
 }
 
 describe('Picovoice wake-word provider', () => {

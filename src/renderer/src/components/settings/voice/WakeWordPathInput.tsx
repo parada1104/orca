@@ -30,7 +30,8 @@ export function WakeWordPathInput({
   return (
     <Input
       id={id}
-      className="h-8 w-72 font-mono text-xs"
+      variant="code"
+      className="h-8 w-72"
       value={draft}
       placeholder={placeholder}
       aria-label={ariaLabel}

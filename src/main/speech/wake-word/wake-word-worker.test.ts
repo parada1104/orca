@@ -101,6 +101,7 @@ class FakeWorker extends EventEmitter {
 describe('worker-backed wake-word engine', () => {
   function starter(worker: FakeWorker, timeoutMs = 1000) {
     return createWorkerWakeWordEngineStarter(
+      // oxlint-disable-next-line typescript/consistent-type-assertions -- SAFETY: FakeWorker implements the postMessage/on/terminate subset the starter calls.
       () => worker as unknown as WakeWordWorkerPort,
       timeoutMs
     )

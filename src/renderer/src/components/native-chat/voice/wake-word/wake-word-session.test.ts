@@ -7,7 +7,11 @@ import {
 } from '../../../../../../shared/speech/live-voice/live-voice-state'
 import type { WakeWordEngineConfig } from '../../../../../../shared/speech/wake-word/wake-word-config'
 import type { WakeWordFailure } from '../../../../../../shared/speech/wake-word/wake-word-protocol'
-import { runWakeWordSession, type WakeWordSessionDeps } from './wake-word-session'
+import {
+  runWakeWordSession,
+  type WakeWordCapture,
+  type WakeWordSessionDeps
+} from './wake-word-session'
 
 const CONFIG: WakeWordEngineConfig = {
   provider: 'picovoice',
@@ -48,7 +52,7 @@ function harness(overrides: Partial<WakeWordSessionDeps> = {}) {
       return () => errors.delete(callback)
     }
   }
-  const capture = { start: vi.fn(), stop: vi.fn() }
+  const capture = { start: vi.fn<WakeWordCapture['start']>(), stop: vi.fn() }
   const cues = { play: vi.fn(async () => undefined) }
   const dispose = runWakeWordSession({
     sessionId: 'wake-1',
@@ -98,7 +102,7 @@ describe('runWakeWordSession', () => {
     expect(h.capture.start).toHaveBeenCalledTimes(1)
     expect(h.failures).toEqual([null])
     // Frames are cut to the engine's length and fed under the session's id.
-    const onFrame = h.capture.start.mock.calls[0][0] as (samples: Float32Array) => void
+    const onFrame = h.capture.start.mock.calls[0][0]
     onFrame(new Float32Array(10))
     expect(h.engine.feed).toHaveBeenCalledTimes(2)
     expect(h.engine.feed.mock.calls[0][0]).toBe('wake-1')
@@ -153,15 +157,9 @@ describe('runWakeWordSession', () => {
   })
 
   it('reports a provider that is not set up without touching the engine', () => {
-    const engine = { start: vi.fn() }
-    const failures: (WakeWordFailure | null)[] = []
-    harness({
-      config: null,
-      engine: engine as never,
-      setFailure: (failure) => failures.push(failure)
-    })
-    expect(failures).toEqual([expect.objectContaining({ reason: 'not-configured' })])
-    expect(engine.start).not.toHaveBeenCalled()
+    const h = harness({ config: null })
+    expect(h.failures).toEqual([expect.objectContaining({ reason: 'not-configured' })])
+    expect(h.engine.start).not.toHaveBeenCalled()
   })
 
   it('reports a missing desktop engine', () => {
