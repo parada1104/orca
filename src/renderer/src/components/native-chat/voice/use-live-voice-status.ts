@@ -25,6 +25,7 @@ export function useLiveVoiceStatus(
   const t = useTranslate()
   const labels = {
     muted: t('components.native-chat.liveVoice.muted', 'Microphone muted'),
+    standby: t('components.native-chat.liveVoice.standby', 'Waiting for the wake word'),
     sending: t('components.native-chat.liveVoice.sending', 'Sending…'),
     thinking: t('components.native-chat.liveVoice.thinking', 'Thinking…'),
     speaking: t('components.native-chat.liveVoice.speaking', 'Speaking'),

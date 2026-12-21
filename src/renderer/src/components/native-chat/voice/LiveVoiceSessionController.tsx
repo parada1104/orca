@@ -28,6 +28,7 @@ import { liveVoiceTurns as turns } from './live-voice-session-turns'
 import { useLiveVoiceEscStop } from './use-live-voice-esc-stop'
 import { useLiveVoiceSendingWatch } from './use-live-voice-sending-watch'
 import { useLiveVoiceBargeIn } from './use-live-voice-barge-in'
+import { useWakeWordStandby } from './wake-word/use-wake-word-standby'
 import { followLiveVoiceOwnerTab } from './live-voice-owner-tab'
 import { liveVoiceOwnerTtsOverride } from './live-voice-owner'
 import { liveVoiceAckPhrases } from './live-voice-ack-phrases'
@@ -49,6 +50,7 @@ export function LiveVoiceSessionController(): React.JSX.Element | null {
   const owner = useChatVoiceStore((store) => store.liveVoiceOwner)
   const phase = useChatVoiceStore((store) => store.liveVoice.phase)
   const muted = useChatVoiceStore((store) => store.liveVoice.muted)
+  const mode = useChatVoiceStore((store) => store.liveVoice.mode)
   const dispatchLiveVoice = useChatVoiceStore((store) => store.dispatchLiveVoice)
   const voiceSettings = useAppStoreKey('settings', (settings) => settings?.voice)
   const config = liveVoiceConfig(voiceSettings, voiceSettings?.microphoneDeviceId ?? null)
@@ -61,7 +63,7 @@ export function LiveVoiceSessionController(): React.JSX.Element | null {
   const spokeThisTurnRef = useRef(false)
   const lastAudibleIdRef = useRef<string | null>(null)
   const listening = shouldListen({ phase, muted })
-  const monitorBargeIn = shouldMonitorBargeIn({ phase, muted })
+  const monitorBargeIn = shouldMonitorBargeIn({ phase, muted, mode })
   const captureStartedAtRef = useRef(0)
   const dictationEndedAtRef = useRef(0)
   const listenWhenIdleRef = useRef(false)
@@ -368,6 +370,7 @@ export function LiveVoiceSessionController(): React.JSX.Element | null {
   }, [dispatchLiveVoice, isWorking, phase])
 
   useLiveVoiceBargeIn(monitorBargeIn, config)
+  useWakeWordStandby(owner)
   useLiveVoiceEscStop(owner, phase)
   useLiveVoiceSendingWatch(phase, turns.keepOpenTurn)
 

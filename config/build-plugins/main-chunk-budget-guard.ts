@@ -121,7 +121,9 @@ const SESSION_SCANNER_CLOSURE_BUDGETS: Readonly<
   'wsl-transcript-fs-process-entry': 1024 * 1024,
   // Own packed-worker-stt bucket (~38 KB closure); keep it off the shared zod-free bucket.
   'stt-worker': 128 * 1024,
-  'warp-theme-parser-worker': 512 * 1024
+  'warp-theme-parser-worker': 512 * 1024,
+  // Own packed-worker-wake-word bucket; Porcupine itself loads lazily from node_modules.
+  'wake-word-worker-entry': 128 * 1024
 }
 
 const ZOD_ISOLATED_CLOSURE_BUDGETS: Readonly<

@@ -1,11 +1,20 @@
 import type { LiveVoiceState } from './live-voice-state'
 
-export type LiveVoiceStatusKind = 'muted' | 'sending' | 'thinking' | 'speaking' | 'listening'
+export type LiveVoiceStatusKind =
+  | 'muted'
+  | 'standby'
+  | 'sending'
+  | 'thinking'
+  | 'speaking'
+  | 'listening'
 
 /** What every live-mode surface says for a state; the first match wins. */
 export function liveVoiceStatusKind({ phase, muted }: LiveVoiceState): LiveVoiceStatusKind {
   if (muted) {
     return 'muted'
+  }
+  if (phase === 'standby') {
+    return 'standby'
   }
   return phase === 'sending' || phase === 'thinking' || phase === 'speaking' ? phase : 'listening'
 }

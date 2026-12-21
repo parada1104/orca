@@ -28,6 +28,7 @@ export type MainChunkGraphSets = {
   lightweightWorkerIds: Set<string>
   watchdogWorkerIds: Set<string>
   sttWorkerIds: Set<string>
+  wakeWordWorkerIds: Set<string>
   sessionScannerIds: Set<string>
   zodFreeWorkerIds: Set<string>
   zodLightWorkerIds: Set<string>
@@ -217,6 +218,9 @@ export function classifyMainBuildModule(
   }
   if (sets.sttWorkerIds.has(id)) {
     return 'packed-worker-stt'
+  }
+  if (sets.wakeWordWorkerIds.has(id)) {
+    return 'packed-worker-wake-word'
   }
   if (sets.zodFreeWorkerIds.has(id)) {
     return 'packed-worker-zodfree'

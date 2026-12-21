@@ -3,8 +3,10 @@ import {
   initialLiveVoiceState,
   transitionLiveVoice,
   type LiveVoiceEvent,
+  type LiveVoiceMode,
   type LiveVoiceState
 } from '../../../../../shared/speech/live-voice/live-voice-state'
+import type { WakeWordFailure } from '../../../../../shared/speech/wake-word/wake-word-protocol'
 import type { LiveVoiceOwner } from './live-voice-turns'
 
 type ChatVoiceState = {
@@ -21,14 +23,17 @@ type ChatVoiceState = {
   chatVisible: boolean
   /** performance.now() of the last assistant text that arrived live; 0 before any. */
   agentWroteAt: number
+  /** Why wake-word standby cannot listen (no AccessKey, a missing keyword file…); null while it can. */
+  wakeWordFailure: WakeWordFailure | null
   dispatchLiveVoice: (event: LiveVoiceEvent) => void
   /** One session at a time: starting for another conversation replaces the running one. */
-  startLiveVoice: (owner: LiveVoiceOwner) => void
+  startLiveVoice: (owner: LiveVoiceOwner, mode?: LiveVoiceMode) => void
   stopLiveVoice: () => void
   setLiveVoiceWorking: (working: boolean) => void
   setChatReadAloud: (on: boolean) => void
   setChatVisible: (visible: boolean) => void
   markAgentWrote: () => void
+  setWakeWordFailure: (failure: WakeWordFailure | null) => void
 }
 
 /** The composer controls and the live-mode hook meet here; the machine itself stays pure. */
@@ -40,12 +45,13 @@ export const useChatVoiceStore = create<ChatVoiceState>((set) => ({
   chatReadAloud: true,
   chatVisible: false,
   agentWroteAt: 0,
+  wakeWordFailure: null,
   dispatchLiveVoice: (event) =>
     set((store) => {
       const liveVoice = transitionLiveVoice(store.liveVoice, event)
       return liveVoice === store.liveVoice ? store : { liveVoice }
     }),
-  startLiveVoice: (owner) =>
+  startLiveVoice: (owner, mode) =>
     set((store) =>
       store.liveVoiceOwner?.sessionId === owner.sessionId
         ? store
@@ -53,8 +59,10 @@ export const useChatVoiceStore = create<ChatVoiceState>((set) => ({
             liveVoiceOwner: owner,
             liveVoiceStartedAt: Date.now(),
             liveVoiceWorking: false,
+            wakeWordFailure: null,
             liveVoice: transitionLiveVoice(transitionLiveVoice(store.liveVoice, { type: 'stop' }), {
-              type: 'start'
+              type: 'start',
+              mode
             })
           }
     ),
@@ -63,6 +71,7 @@ export const useChatVoiceStore = create<ChatVoiceState>((set) => ({
       liveVoiceOwner: null,
       liveVoiceStartedAt: 0,
       liveVoiceWorking: false,
+      wakeWordFailure: null,
       liveVoice: transitionLiveVoice(store.liveVoice, { type: 'stop' })
     })),
   setLiveVoiceWorking: (working) =>
@@ -80,6 +89,7 @@ export const useChatVoiceStore = create<ChatVoiceState>((set) => ({
     }),
   setChatReadAloud: (on) => set({ chatReadAloud: on }),
   markAgentWrote: () => set({ agentWroteAt: performance.now() }),
+  setWakeWordFailure: (failure) => set({ wakeWordFailure: failure }),
   setChatVisible: (visible) =>
     set((store) => (store.chatVisible === visible ? store : { chatVisible: visible }))
 }))

@@ -23655,7 +23655,8 @@
         "stopLiveVoice": "Leave live mode",
         "startLiveVoice": "Start live mode",
         "muteReadAloud": "Stop reading replies aloud",
-        "unmuteReadAloud": "Read replies aloud"
+        "unmuteReadAloud": "Read replies aloud",
+        "startWakeWordVoice": "Start live mode (wake word)"
       },
       "tool": {
         "exitCode": "exit {{value0}}",
@@ -25543,7 +25544,18 @@
         "ack5": "Hmm, let me look.",
         "ack6": "Give me a moment.",
         "ack7": "On it.",
-        "ack8": "Checking now."
+        "ack8": "Checking now.",
+        "standby": "Waiting for the wake word",
+        "wakeWord": {
+          "notConfigured": "Wake word mode needs a provider. Choose Picovoice in Settings → Voice.",
+          "noAccessKey": "Add your Picovoice AccessKey in Settings → Voice to use wake word mode.",
+          "invalidAccessKey": "Picovoice did not accept the AccessKey. Check it in Settings → Voice.",
+          "keywordFile": "The wake word keyword file could not be used. Check its path in Settings → Voice.",
+          "modelFile": "The wake word language model could not be used. Check its path in Settings → Voice.",
+          "engineUnavailable": "The wake word engine is not available on this computer.",
+          "failed": "The wake word engine stopped. Leave live mode and start it again.",
+          "openSettings": "Voice settings"
+        }
       }
     },
     "live-voice-float": {
@@ -26269,6 +26281,42 @@
           "voiceHelpSentence": "Leave it empty to use Fish's default voice, or paste the ID of any voice from its page.",
           "voiceLibraryLink": "Browse the Fish voice library",
           "keyScriptHintTerminal": "Scripts can also save it from a terminal:"
+        },
+        "wakeWord": {
+          "title": "Wake word",
+          "description": "Live mode can wait for a wake word before each turn instead of listening all the time, so TV, chatter and headphone noise never start a message. It beeps when it hears the wake word and again when your turn is sent.",
+          "listenMode": "Live mode listens",
+          "modeContinuous": "All the time",
+          "modeWakeWord": "After the wake word",
+          "unconfigured": "Wake word mode needs Picovoice and your AccessKey below. Until then, live mode waits without listening; continuous live mode, dictation and read aloud keep working.",
+          "provider": "Wake word engine",
+          "providerNone": "None",
+          "unavailable": "Porcupine does not run on this computer (it supports macOS, Windows and 64-bit Intel Linux).",
+          "keyword": "Wake word",
+          "customKeyword": "Custom keyword file",
+          "keywordFile": "Keyword file (.ppn)",
+          "keywordFileHelp": "In the Picovoice Console open Porcupine, type your phrase (for example \"oye Irma\"), choose its language and this computer's platform (macOS, Windows or Linux), train it and download the .ppn. Paste the file's full path here.",
+          "consoleLink": "Open the Picovoice Console",
+          "modelFile": "Language model (.pv)",
+          "modelFileHelp": "Only for keywords in a language other than English: download that language's model, such as porcupine_params_es.pv for Spanish, and paste its full path. Leave it empty for English.",
+          "modelsLink": "Porcupine language models",
+          "modelPlaceholder": "English (built in)",
+          "sensitivity": "Wake word sensitivity",
+          "sensitivityDescription": "Higher catches the wake word more often but wakes by mistake more too.",
+          "keySaveFailed": "Could not save the AccessKey",
+          "accessKey": "Picovoice AccessKey",
+          "accessKeySaved": "Saved and encrypted on this computer. Paste a new one to replace it.",
+          "accessKeyHelp": "Sign up for free at the Picovoice Console and copy the AccessKey from its home page. It is encrypted on this computer and never shown again.",
+          "keyKept": "Saved key kept",
+          "keyPlaceholder": "Paste your AccessKey",
+          "saveKey": "Save",
+          "removeKey": "Remove",
+          "perBotTitle": "Wake word per bot",
+          "perBotDescription": "Give each bot its own keyword file, such as \"oye Irma\". A bot left empty uses the keyword above.",
+          "perBotPlaceholder": "Shared keyword",
+          "perBotAria": "Keyword file for {{name}}",
+          "providerPicovoice": "Picovoice Porcupine",
+          "keywordFilePlaceholder": "/Users/me/oye-irma_es_mac.ppn"
         }
       },
       "advanced": {

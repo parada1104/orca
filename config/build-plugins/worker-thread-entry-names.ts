@@ -2,6 +2,7 @@
 export const WORKER_THREAD_ENTRY_NAMES = [
   'runtime-environment-store-worker-entry',
   'warp-theme-parser-worker',
+  'wake-word-worker-entry',
   'foreign-sqlite-reader-entry',
   'agent-identity-worker-entry',
   'imessage-worker-entry',

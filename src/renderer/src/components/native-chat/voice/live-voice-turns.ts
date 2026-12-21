@@ -15,6 +15,8 @@ export type LiveVoiceOwner = {
   sessionId: string
   /** The bot or agent name shown by the session's indicators. */
   label: string
+  /** The bot behind the chat, when there is one; it picks that bot's own wake word. */
+  botId?: string
 }
 
 export type LiveVoiceTurnsDeps = {

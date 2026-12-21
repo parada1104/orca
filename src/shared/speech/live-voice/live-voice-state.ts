@@ -1,15 +1,24 @@
 /** Hands-free voice chat with the bot: it listens, sends, speaks the reply and listens again. */
-export type LiveVoicePhase = 'off' | 'listening' | 'sending' | 'thinking' | 'speaking'
+export type LiveVoicePhase = 'off' | 'standby' | 'listening' | 'sending' | 'thinking' | 'speaking'
+
+/** 'continuous' listens after every reply; 'wake-word' waits in standby for the wake word first. */
+export type LiveVoiceMode = 'continuous' | 'wake-word'
 
 export type LiveVoiceState = {
   phase: LiveVoicePhase
   /** The mic is off while the mode stays on, so the user can keep the conversation open. */
   muted: boolean
+  /** Absent = 'continuous'. */
+  mode?: LiveVoiceMode
 }
 
 export type LiveVoiceEvent =
   /** The composer button or the shortcut turns the mode on. */
-  | { type: 'start' }
+  | { type: 'start'; mode?: LiveVoiceMode }
+  /** Wake-word mode: the wake word was heard in standby, so the mic opens for one turn. */
+  | { type: 'wake' }
+  /** Wake-word mode: a capture that heard nobody goes back to waiting for the wake word. */
+  | { type: 'stand-by' }
   /** The mode's own button, its Leave control, or Esc. */
   | { type: 'stop' }
   | { type: 'mute' }
@@ -39,6 +48,20 @@ export function isLiveVoiceActive(state: LiveVoiceState): boolean {
   return state.phase !== 'off'
 }
 
+export function isWakeWordMode(state: LiveVoiceState): boolean {
+  return state.mode === 'wake-word'
+}
+
+/** Where the conversation rests between turns: the open mic, or standby for the wake word. */
+function restingPhase(state: LiveVoiceState): LiveVoicePhase {
+  return isWakeWordMode(state) ? 'standby' : 'listening'
+}
+
+/** Only standby hears the wake word, so the bot's own reply can never wake it. */
+export function shouldListenForWakeWord(state: LiveVoiceState): boolean {
+  return isWakeWordMode(state) && state.phase === 'standby' && !state.muted
+}
+
 /** The mic runs only while the conversation waits for the user. */
 export function shouldListen(state: LiveVoiceState): boolean {
   return state.phase === 'listening' && !state.muted
@@ -54,6 +77,10 @@ export function speaksReplies(state: LiveVoiceState, readAloud: boolean): boolea
  * monitor hears an interruption in the others. A muted mic stays closed, so nothing can cut the reply.
  */
 export function shouldMonitorBargeIn(state: LiveVoiceState): boolean {
+  // Wake-word mode exists to ignore the room, so nothing but the wake word or a press takes the turn.
+  if (isWakeWordMode(state)) {
+    return false
+  }
   return state.phase !== 'off' && state.phase !== 'listening' && !state.muted
 }
 
@@ -61,7 +88,18 @@ export function shouldMonitorBargeIn(state: LiveVoiceState): boolean {
 export function transitionLiveVoice(state: LiveVoiceState, event: LiveVoiceEvent): LiveVoiceState {
   switch (event.type) {
     case 'start':
-      return state.phase === 'off' ? { phase: 'listening', muted: false } : state
+      if (state.phase !== 'off') {
+        return state
+      }
+      return event.mode === 'wake-word'
+        ? { phase: 'standby', muted: false, mode: 'wake-word' }
+        : { phase: 'listening', muted: false }
+    case 'wake':
+      return state.phase === 'standby' && !state.muted ? { ...state, phase: 'listening' } : state
+    case 'stand-by':
+      return isWakeWordMode(state) && state.phase === 'listening'
+        ? { ...state, phase: 'standby' }
+        : state
     case 'stop':
       return state.phase === 'off' ? state : initialLiveVoiceState
     case 'mute':
@@ -71,7 +109,7 @@ export function transitionLiveVoice(state: LiveVoiceState, event: LiveVoiceEvent
     case 'turn-closed':
       return state.phase === 'listening' ? { ...state, phase: 'sending' } : state
     case 'turn-empty':
-      return state.phase === 'sending' ? { ...state, phase: 'listening' } : state
+      return state.phase === 'sending' ? { ...state, phase: restingPhase(state) } : state
     // Muting closes the open turn and sends it, so a muted session still hands the turn over.
     case 'turn-sent':
       return state.phase === 'listening' || state.phase === 'sending'
@@ -79,17 +117,19 @@ export function transitionLiveVoice(state: LiveVoiceState, event: LiveVoiceEvent
         : state
     // A muted mic stays out of the conversation, whatever the agent does.
     case 'working':
-      return state.phase === 'listening' && !state.muted ? { ...state, phase: 'thinking' } : state
+      return (state.phase === 'listening' || state.phase === 'standby') && !state.muted
+        ? { ...state, phase: 'thinking' }
+        : state
     case 'reply-idle':
-      return state.phase === 'thinking' ? { ...state, phase: 'listening' } : state
+      return state.phase === 'thinking' ? { ...state, phase: restingPhase(state) } : state
     case 'speech-start':
       return state.phase === 'speaking' || state.phase === 'off'
         ? state
         : { ...state, phase: 'speaking' }
     case 'speech-end':
-      return state.phase === 'speaking' ? { ...state, phase: 'listening' } : state
+      return state.phase === 'speaking' ? { ...state, phase: restingPhase(state) } : state
     case 'barge':
-      return state.phase === 'thinking' || state.phase === 'speaking'
+      return !isWakeWordMode(state) && (state.phase === 'thinking' || state.phase === 'speaking')
         ? { ...state, phase: 'listening' }
         : state
     case 'ack-end':
