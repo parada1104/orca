@@ -11,10 +11,14 @@ export function isWakeWordFilePath(path: string, extension: string): boolean {
   )
 }
 
-/** A leading ~ means the user's home, as in a shell; the renderer cannot know where that is. */
+/** A leading ~/ means the user's home, as in a shell; with a Windows home, ~\ does too. */
 export function expandHomePath(path: string, homeDir: string | null): string {
-  if (!homeDir || !path.startsWith('~/')) {
+  if (!homeDir) {
     return path
   }
-  return homeDir.replace(/[\\/]+$/, '') + path.slice(1)
+  const home = homeDir.replace(/[\\/]+$/, '')
+  if (!homeDir.startsWith('/')) {
+    return /^~[\\/]/.test(path) ? home + path.slice(1).replaceAll('/', '\\') : path
+  }
+  return path.startsWith('~/') ? home + path.slice(1) : path
 }

@@ -1,4 +1,6 @@
 import { useEffect, useState } from 'react'
+import { toast } from 'sonner'
+import { readIpcErrorMessage } from '@/runtime/errors/ipc-error'
 import { Button } from '../../ui/button'
 import { Input } from '../../ui/input'
 
@@ -63,11 +65,16 @@ export function WakeWordPathInput({
         disabled={disabled}
         aria-label={picker.ariaLabel}
         onClick={() => {
-          void picker.pick().then((path) => {
-            if (path) {
-              onCommit(path)
-            }
-          })
+          picker
+            .pick()
+            .then((path) => {
+              if (path) {
+                onCommit(path)
+              }
+            })
+            .catch((error: unknown) => {
+              toast.error(readIpcErrorMessage(error) ?? String(error))
+            })
         }}
       >
         {picker.label}

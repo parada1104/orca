@@ -15,6 +15,8 @@ export type WakeWordWorkerRequest =
 export type WakeWordWorkerReply =
   | { type: 'ready'; runId: number; frameLength: number; sampleRate: number }
   | { type: 'detected'; runId: number; keywordIndex: number }
+  /** A frame was dealt with, so main knows how far behind the worker is. */
+  | { type: 'heard'; runId: number }
   | ({ type: 'error'; runId: number } & WakeWordFailure)
   /** The run's engine is released; the worker stays up for the next run. */
   | { type: 'stopped'; runId: number }

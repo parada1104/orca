@@ -131,10 +131,7 @@ export function registerLazyWakeWordHandlers(settings: WakeWordSettingsStore): v
         if (!id) {
           return { ok: false, reason: 'failed', message: 'Invalid wake-word session' }
         }
-        const admission = admitWakeWordEngineConfig(
-          input,
-          process.platform === 'win32' ? null : homedir()
-        )
+        const admission = admitWakeWordEngineConfig(input, homedir())
         if (!admission.ok) {
           return admission
         }

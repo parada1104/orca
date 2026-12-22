@@ -80,6 +80,18 @@ describe('openWakeWord model store', () => {
     expect((await readdir(dir)).toSorted()).toEqual(['embedding.onnx', 'jarvis.onnx', 'mel.onnx'])
   })
 
+  it('calls a preset downloading only while its own files are on the way', async () => {
+    const { open } = server(GOOD)
+    const store = new OpenWakeWordModelStore(dir, open)
+    const base = store.ensure(null)
+    expect(await store.status(null)).toMatchObject({ state: 'downloading' })
+    // The base files are coming, but nobody asked for this preset.
+    const preset = await store.status('hey_jarvis')
+    await base
+    expect(preset).toMatchObject({ state: 'missing' })
+    expect(await store.status(null)).toEqual({ state: 'ready', downloadBytes: 0 })
+  })
+
   it("needs only the base models for the user's own file, which it leaves where it is", async () => {
     const { open, requests } = server(GOOD)
     const files = await new OpenWakeWordModelStore(dir, open).filesForModel({

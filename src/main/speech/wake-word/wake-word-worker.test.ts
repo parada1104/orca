@@ -33,8 +33,11 @@ function fakeDetector(results: number[] = []) {
 
 function runtimeWith(create: WakeWordProvider['create']) {
   const replies: WakeWordWorkerReply[] = []
-  const runtime = createWakeWordWorkerRuntime({ create }, (reply) => replies.push(reply))
-  return { runtime, replies }
+  const heard: number[] = []
+  const runtime = createWakeWordWorkerRuntime({ create }, (reply) =>
+    reply.type === 'heard' ? heard.push(reply.runId) : replies.push(reply)
+  )
+  return { runtime, replies, heard }
 }
 
 const start = (runId: number) =>
@@ -135,6 +138,22 @@ describe('wake-word worker runtime with an async engine', () => {
     expect(replies.map(({ type }) => type)).toEqual(['ready', 'stopped'])
   })
 
+  it('says a frame was heard only once it is scored, and also when it is dropped', async () => {
+    let score: (keywordIndex: number) => void = () => undefined
+    const { runtime, heard } = runtimeWith(async () => ({
+      ...fakeDetector(),
+      process: () => new Promise<number>((resolve) => (score = resolve))
+    }))
+    await runtime.handle(start(1))
+    const scoring = runtime.handle(frame(1))
+    await runtime.handle(frame(1, 3))
+    await runtime.handle(frame(9))
+    expect(heard).toEqual([1, 9])
+    score(-1)
+    await scoring
+    expect(heard).toEqual([1, 9, 1])
+  })
+
   it('reports one failure when several queued frames reject', async () => {
     const release = vi.fn<() => void>()
     const { runtime, replies } = runtimeWith(async () => ({
@@ -232,6 +251,27 @@ describe('shared wake-word worker engine', () => {
     expect(worker.sent.filter(({ type }) => type === 'start').map((m) => m.runId)).toEqual([
       1, 2, 3
     ])
+  })
+
+  it('drops frames while the worker is 64 behind, and sends again as it catches up', async () => {
+    const engine = shared()
+    const { run } = await started(engine)
+    const worker = workers[0]
+    const frames = () => worker.sent.filter(({ type }) => type === 'frame').length
+    for (let index = 0; index < 1000; index++) {
+      run.feed(new Int16Array(512))
+    }
+    expect(frames()).toBe(64)
+    worker.reply({ type: 'heard', runId: 1 })
+    run.feed(new Int16Array(512))
+    run.feed(new Int16Array(512))
+    expect(frames()).toBe(65)
+    // A worker that keeps up never loses any.
+    for (let index = 0; index < 1000; index++) {
+      worker.reply({ type: 'heard', runId: 1 })
+      run.feed(new Int16Array(512))
+    }
+    expect(frames()).toBe(1065)
   })
 
   it('keeps the worker after a failed start, so a retry starts in the same thread', async () => {

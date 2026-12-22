@@ -34,13 +34,16 @@ export class OpenWakeWordModelStore extends SpeechModelDownloadTransport {
   /** What Settings shows, by size alone; `ensure` does the hashing. */
   async status(preset: OpenWakeWordPreset | null): Promise<OpenWakeWordModelStatus> {
     const files = filesFor(preset)
+    // Read before the disk: a file that lands in between is then still downloading, not missing.
+    const running = new Set(this.pending.keys())
     const present = await Promise.all(files.map((file) => this.hasExpectedSize(file)))
     const missing = files.filter((_file, index) => !present[index])
     const downloadBytes = missing.reduce((total, file) => total + file.sizeBytes, 0)
     if (missing.length === 0) {
       return { state: 'ready', downloadBytes }
     }
-    const downloading = missing.some((file) => this.pending.has(file.name))
+    // Another preset's download shares the base files, but does not bring this preset.
+    const downloading = missing.every((file) => running.has(file.name))
     return { state: downloading ? 'downloading' : 'missing', downloadBytes }
   }
 

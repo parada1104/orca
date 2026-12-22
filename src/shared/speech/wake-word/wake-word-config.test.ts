@@ -130,13 +130,24 @@ describe('admitWakeWordEngineConfig', () => {
         modelPath: '/Users/robert/m/es.pv'
       }
     })
-    // Without a home (Windows) ~ stays literal, and is then not a full path.
+    // Without a known home ~ stays literal, and is then not a full path.
     expect(admitWakeWordEngineConfig(home, null)).toMatchObject({
       ok: false,
       reason: 'keyword-file'
     })
     expect(expandHomePath('/abs/~/x.ppn', '/home/me')).toBe('/abs/~/x.ppn')
     expect(expandHomePath('~other/x.ppn', '/home/me')).toBe('~other/x.ppn')
+  })
+
+  it('expands ~ with either separator for a Windows home, and only ~/ for a POSIX one', () => {
+    const windows = 'C:\\Users\\me\\'
+    expect(expandHomePath('~/w/oye.onnx', windows)).toBe('C:\\Users\\me\\w\\oye.onnx')
+    expect(expandHomePath('~\\w\\oye.onnx', windows)).toBe('C:\\Users\\me\\w\\oye.onnx')
+    expect(expandHomePath('~/w/oye.onnx', '\\\\nas\\me')).toBe('\\\\nas\\me\\w\\oye.onnx')
+    expect(expandHomePath('D:/w/oye.onnx', windows)).toBe('D:/w/oye.onnx')
+    expect(expandHomePath('~other\\oye.onnx', windows)).toBe('~other\\oye.onnx')
+    // A backslash is part of a file name there.
+    expect(expandHomePath('~\\w\\oye.onnx', '/home/me')).toBe('~\\w\\oye.onnx')
   })
 
   it('names the bad file instead of calling a chosen provider unconfigured', () => {
@@ -202,6 +213,19 @@ describe('admitWakeWordEngineConfig for openWakeWord', () => {
         threshold: 0.1
       }
     })
+  })
+
+  it('believes the kind of a model, not whichever fields came along', () => {
+    const path = '/k/oye.onnx'
+    expect(
+      admitWakeWordEngineConfig({ ...own(path), model: { kind: 'file', name: 'alexa', path } })
+    ).toMatchObject({ ok: true, config: { model: { kind: 'file', path } } })
+    for (const model of [{ kind: 'preset', path }, { kind: 'other', path }, { path }]) {
+      expect(admitWakeWordEngineConfig({ ...own(path), model })).toMatchObject({
+        ok: false,
+        reason: 'failed'
+      })
+    }
   })
 
   it('refuses paths that are not a full .onnx path, and malformed input', () => {

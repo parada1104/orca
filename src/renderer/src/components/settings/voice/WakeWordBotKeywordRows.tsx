@@ -8,6 +8,8 @@ type WakeWordBotKeywordRowsProps = {
   paths: Record<string, string> | undefined
   /** Offered where the desktop can open a file picker for this engine's files. */
   pickFile?: () => Promise<string | null>
+  /** An alert for a saved path the engine could not open, or null. */
+  pathProblem?: (path: string) => React.ReactNode
   onChange: (paths: Record<string, string>) => void
 }
 
@@ -15,6 +17,7 @@ type WakeWordBotKeywordRowsProps = {
 export function WakeWordBotKeywordRows({
   paths,
   pickFile,
+  pathProblem,
   onChange
 }: WakeWordBotKeywordRowsProps): React.JSX.Element | null {
   const t = useTranslate()
@@ -44,6 +47,7 @@ export function WakeWordBotKeywordRows({
         <SettingsRow
           key={bot.id}
           label={bot.name}
+          note={pathProblem?.(paths?.[bot.id] ?? '')}
           control={
             <WakeWordPathInput
               value={paths?.[bot.id] ?? ''}

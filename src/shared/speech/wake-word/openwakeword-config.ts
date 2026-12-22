@@ -78,7 +78,12 @@ export function admitOpenWakeWordEngineConfig(
 ): OpenWakeWordConfigAdmission {
   const malformed = { ok: false, reason: 'failed', message: 'Invalid wake-word settings' } as const
   const { model, threshold } = record
-  if (typeof threshold !== 'number' || typeof model !== 'object' || model === null) {
+  if (
+    typeof threshold !== 'number' ||
+    typeof model !== 'object' ||
+    model === null ||
+    !('kind' in model)
+  ) {
     return malformed
   }
   const admitted = (value: OpenWakeWordModel): OpenWakeWordConfigAdmission => ({
@@ -89,10 +94,10 @@ export function admitOpenWakeWordEngineConfig(
       threshold: clampOpenWakeWordThreshold(threshold)
     }
   })
-  if ('name' in model && isOpenWakeWordPreset(model.name)) {
+  if (model.kind === 'preset' && 'name' in model && isOpenWakeWordPreset(model.name)) {
     return admitted({ kind: 'preset', name: model.name })
   }
-  if (!('path' in model) || typeof model.path !== 'string') {
+  if (model.kind !== 'file' || !('path' in model) || typeof model.path !== 'string') {
     return malformed
   }
   const path = expandHomePath(model.path, homeDir)

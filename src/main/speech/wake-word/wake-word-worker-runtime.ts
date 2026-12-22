@@ -101,6 +101,7 @@ export function createWakeWordWorkerRuntime(
         await stop(request.runId)
       } else {
         await frame(request)
+        post({ type: 'heard', runId: request.runId })
       }
     }
   }

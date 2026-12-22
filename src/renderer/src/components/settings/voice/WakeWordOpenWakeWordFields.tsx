@@ -1,4 +1,5 @@
 import { useId } from 'react'
+import { isWindowsUserAgent } from '@/app-shell/platform/user-agent-platform'
 import { useTranslate } from '@/i18n/use-translate'
 import type { VoiceSettings } from '../../../../../shared/speech/speech-types'
 import {
@@ -30,9 +31,10 @@ type WakeWordOpenWakeWordFieldsProps = {
   onUpdateVoiceSettings: (updates: Partial<VoiceSettings>) => void
 }
 
-/** Main expands ~ to the real home; here any stand-in tells whether the rest is a usable path. */
+/** Main expands ~ to the real home; a stand-in of the same platform tells whether the rest is usable. */
 function isUsableModelPath(path: string): boolean {
-  return isWakeWordFilePath(expandHomePath(path, '/home'), OPENWAKEWORD_MODEL_EXTENSION)
+  const home = isWindowsUserAgent() ? 'C:\\Users\\me' : '/home/me'
+  return isWakeWordFilePath(expandHomePath(path, home), OPENWAKEWORD_MODEL_EXTENSION)
 }
 
 export function WakeWordOpenWakeWordFields({
@@ -50,6 +52,15 @@ export function WakeWordOpenWakeWordFields({
   const threshold = clampOpenWakeWordThreshold(voiceSettings.openWakeWordThreshold)
   const customPath = voiceSettings.openWakeWordModelPath?.trim() ?? ''
   const pickFile = window.api?.wakeWord?.pickModelFile
+  const pathProblem = (path: string): React.ReactNode =>
+    path === '' || isUsableModelPath(path) ? null : (
+      <p role="alert" className="text-xs text-destructive">
+        {t(
+          'components.settings.voice.wakeWord.onnxFileInvalid',
+          'Use the full path to a .onnx file, such as ~/wake-words/oye-irma.onnx.'
+        )}
+      </p>
+    )
 
   return (
     <>
@@ -98,16 +109,7 @@ export function WakeWordOpenWakeWordFields({
               </WakeWordDocLink>
             </>
           }
-          note={
-            customPath === '' || isUsableModelPath(customPath) ? null : (
-              <p role="alert" className="text-xs text-destructive">
-                {t(
-                  'components.settings.voice.wakeWord.onnxFileInvalid',
-                  'Use the full path to a .onnx file, such as ~/wake-words/oye-irma.onnx.'
-                )}
-              </p>
-            )
-          }
+          note={pathProblem(customPath)}
           control={
             <WakeWordPathInput
               value={voiceSettings.openWakeWordModelPath ?? ''}
@@ -160,6 +162,7 @@ export function WakeWordOpenWakeWordFields({
       <WakeWordBotKeywordRows
         paths={voiceSettings.openWakeWordModelPathByBot}
         pickFile={pickFile}
+        pathProblem={pathProblem}
         onChange={(paths) => onUpdateVoiceSettings({ openWakeWordModelPathByBot: paths })}
       />
     </>
