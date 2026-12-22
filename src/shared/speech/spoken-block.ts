@@ -1,3 +1,4 @@
+import { quietBotAnswer } from '../bot-quiet-result'
 import { speakableText } from './speakable-text'
 import { replySentences } from './speech-sentences'
 
@@ -28,16 +29,27 @@ function spokenBlockRange(markdown: string): { start: number; end: number; text:
 }
 const FENCE = /^\s*(?:```|~~~)/
 
+/** The transcript's own rule for a bot's NO_REPLY: never said, nor what may still become it mid-stream. */
+function withoutQuietMarker(markdown: string, streaming: boolean): string {
+  return quietBotAnswer(markdown, {
+    botAnswer: true,
+    streaming,
+    inAutomationTurn: false,
+    inActingTurn: false
+  }).words
+}
+
 /** The reply's own speech: the first `<!-- spoken: … -->` block, plain text, or null. */
 export function spokenBlockText(markdown: string): string | null {
   const range = spokenBlockRange(markdown)
-  return range ? speakableText(range.text) || null : null
+  return range ? speakableText(withoutQuietMarker(range.text, false)) || null : null
 }
 
 /** What live mode may say of a growing reply: its spoken block alone when it has one (even unclosed), else all its prose. */
-export function liveSpokenSource(markdown: string): string {
-  const range = spokenBlockRange(markdown)
-  return speakableText(range ? range.text : markdown)
+export function liveSpokenSource(markdown: string, streaming: boolean): string {
+  const words = withoutQuietMarker(markdown, streaming)
+  const range = spokenBlockRange(words)
+  return speakableText(range ? withoutQuietMarker(range.text, streaming) : words)
 }
 
 /** A spoken block is for the ear only, so the transcript never shows it. */
@@ -107,7 +119,7 @@ function sentencesWithinLimit(text: string, limit: number): string {
 
 /** What to say for a short pre-tool note: its prose, or null when it is long enough to be content. */
 export function spokenProgressText(markdown: string): string | null {
-  const text = speakableText(withoutSpokenBlock(markdown))
+  const text = speakableText(withoutSpokenBlock(withoutQuietMarker(markdown, false)))
   return text !== '' && text.length <= SPOKEN_PROGRESS_LIMIT ? text : null
 }
 
@@ -121,18 +133,20 @@ export function replySpeechText(
   closingSentence: string,
   maxChars: number = SPOKEN_REPLY_LIMIT
 ): string {
-  const block = spokenBlockText(markdown)
+  const words = withoutQuietMarker(markdown, false)
+  const block = spokenBlockText(words)
   if (block) {
     // A block is no licence to exceed the provider's input limit or the caller's patience.
     return block.length <= maxChars ? block : `${withinLimit(block, maxChars)} ${closingSentence}`
   }
-  const whole = speakableText(markdown)
+  const prose = withoutSpokenBlock(words)
+  const whole = speakableText(prose)
   if (whole.length <= maxChars) {
     return whole
   }
   if (maxChars > SPOKEN_REPLY_LIMIT) {
     return `${sentencesWithinLimit(whole, maxChars)} ${closingSentence}`
   }
-  const first = speakableParagraphs(markdown)[0] ?? whole
+  const first = speakableParagraphs(prose)[0] ?? whole
   return `${withinLimit(first, maxChars)} ${closingSentence}`
 }

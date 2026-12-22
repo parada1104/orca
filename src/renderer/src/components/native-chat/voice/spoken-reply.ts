@@ -350,3 +350,7 @@ export function speakLiveReply(
     stream.queue.open = false
   }
 }
+
+/** The reply still waiting for more text; until its final one arrives it holds the conversation in speaking. */
+export const openLiveReplyId = (): string | null =>
+  liveStream?.queue.open ? liveStream.messageId : null

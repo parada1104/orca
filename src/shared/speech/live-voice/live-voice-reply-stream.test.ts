@@ -147,4 +147,21 @@ describe('live voice reply stream', () => {
       planLiveReplyStream(step, 'One. Two. Three. Fo', { final: false, closing: CLOSING }).dropped
     ).toBe(false)
   })
+
+  it("never says a bot's quiet marker, nor cuts what is playing when one starts arriving", () => {
+    const reply = 'Uno. Dos. `NO_REPLY`'
+    let state = initialLiveReplyStream()
+    const said: string[] = []
+    for (let end = 1; end <= reply.length; end += 1) {
+      const step = planLiveReplyStream(state, reply.slice(0, end), {
+        final: end === reply.length,
+        closing: CLOSING
+      })
+      expect(step.dropped).toBe(false)
+      state = step.state
+      said.push(...step.say)
+    }
+    expect(said).toEqual(['Uno.', 'Dos.'])
+    expect(run(['NO_', 'NO_REPLY', 'NO_REPLY']).said).toEqual([])
+  })
 })

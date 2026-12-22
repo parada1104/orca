@@ -20,7 +20,7 @@ export function confirmLiveVoiceBarge(
   onsetAt: number,
   preroll: () => Float32Array[]
 ): (() => void) | undefined {
-  const { liveVoice, liveVoiceWorking, dispatchLiveVoice } = useChatVoiceStore.getState()
+  const { liveVoice, liveVoiceAgent, dispatchLiveVoice } = useChatVoiceStore.getState()
   if (liveVoice.phase === 'sending') {
     // Both utterances are kept: this one waits for the turn being sent, then queues behind it.
     const stopWaiting = useChatVoiceStore.subscribe((state) => {
@@ -49,7 +49,8 @@ export function confirmLiveVoiceBarge(
     return undefined
   }
   handOverLiveVoicePreroll(preroll())
-  if (liveVoiceWorking) {
+  // Words over an update's turn queue behind it: cancelling it would drop work for someone else.
+  if (liveVoiceAgent.working && liveVoiceAgent.asked) {
     // Whatever the agent already wrote stays in the thread; the cancel only ends the turn.
     stopSpeaking()
     void cancelLiveVoiceTurn().then((cancelled) =>

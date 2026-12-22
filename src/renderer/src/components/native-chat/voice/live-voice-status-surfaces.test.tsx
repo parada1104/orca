@@ -37,7 +37,7 @@ describe('live voice status surfaces', () => {
   const cases: [string, () => void, string][] = [
     ['listening', () => undefined, 'Listening'],
     ['sending', () => store().dispatchLiveVoice({ type: 'turn-closed' }), 'Sending…'],
-    ['thinking', () => store().setLiveVoiceWorking(true), 'Thinking…'],
+    ['thinking', () => store().dispatchLiveVoice({ type: 'turn-sent' }), 'Thinking…'],
     ['muted', () => store().dispatchLiveVoice({ type: 'mute' }), 'Microphone muted']
   ]
 

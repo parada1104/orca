@@ -17,7 +17,7 @@ import { LiveVoiceSessionController } from './LiveVoiceSessionController'
 import { liveVoiceLatency } from './live-voice-latency-ledger'
 import { takeLiveVoicePreroll, takeLiveVoiceQueueFlag } from './live-voice-preroll'
 import { registerLiveVoiceTurnCancel } from './live-voice-turn-cancel'
-import { stopSpeaking, useSpokenReplyStore } from './spoken-reply'
+import { speakReply, stopSpeaking, useSpokenReplyStore } from './spoken-reply'
 import type * as SpokenReply from './spoken-reply'
 
 vi.mock('@/lib/agent-session/messaging/agent-message-send', () => ({
@@ -57,6 +57,13 @@ const latestSink = (): DictationSink => {
   }
   return start[1].sink
 }
+
+/** The agent works on something the user said. */
+const workOnUserTurn = (): void =>
+  act(() => {
+    useChatVoiceStore.getState().markLiveVoiceAsked('asked', true)
+    useChatVoiceStore.getState().setLiveVoiceWorking(true)
+  })
 
 async function advance(ms: number): Promise<void> {
   await act(async () => {
@@ -322,6 +329,26 @@ describe('LiveVoiceSessionController: the sending phase', () => {
     expect(firstText()?.p50Ms).toBeLessThan(1000)
   })
 
+  it('an update the bot takes on alone keeps the mic open and gets no filler', async () => {
+    vi.mocked(speakReply).mockResolvedValue(undefined)
+    useChatVoiceStore.setState({ agentWroteAt: 0 })
+    const { setLiveVoiceWorking } = useChatVoiceStore.getState()
+    act(() => setLiveVoiceWorking(true, 'update'))
+    await advance(8000)
+    expect(phase()).toBe('listening')
+    expect(speakReply).not.toHaveBeenCalled()
+    act(() => setLiveVoiceWorking(false))
+
+    beginRun('hola irma')
+    await speakThenFallSilent()
+    dictation('idle')
+    await advance(10)
+    act(() => setLiveVoiceWorking(true, 'own'))
+    await advance(8000)
+    expect(phase()).toBe('thinking')
+    expect(speakReply).toHaveBeenCalledTimes(1)
+  })
+
   describe('with the grace to keep talking on', () => {
     const GRACE_MS = 1500
     // The meter store drops a repeated identical level, so each burst differs a little.
@@ -444,7 +471,9 @@ describe('LiveVoiceSessionController: the sending phase', () => {
       registerLiveVoiceTurnCancel(() => Promise.resolve(true))
     })
     async function talkOverTheReply(working: boolean): Promise<Float32Array[]> {
-      act(() => useChatVoiceStore.getState().setLiveVoiceWorking(working))
+      if (working) {
+        workOnUserTurn()
+      }
       act(() => useChatVoiceStore.getState().dispatchLiveVoice({ type: 'speech-start' }))
       await advance(0)
       const onFrame = monitorCapture.start.mock.calls.at(-1)?.[0].onFrame
@@ -576,7 +605,7 @@ describe('LiveVoiceSessionController: the sending phase', () => {
     }
 
     it('thinking with the agent working: cancels the turn once, then sends the correction after the cancel settles', async () => {
-      act(() => useChatVoiceStore.getState().setLiveVoiceWorking(true))
+      workOnUserTurn()
       expect(phase()).toBe('thinking')
 
       const heard = await talkUntil(() => phase() !== 'thinking')
@@ -599,6 +628,27 @@ describe('LiveVoiceSessionController: the sending phase', () => {
       expect(sent().mock.calls[0][0].prompt).toBe('mejor otra cosa.')
       expect(sent().mock.calls[0][0]).not.toHaveProperty('delivery')
       expect(cancelStage()?.samples).toBe(1)
+
+      const { setLiveVoiceWorking } = useChatVoiceStore.getState()
+      act(() => setLiveVoiceWorking(false))
+      act(() => setLiveVoiceWorking(true, 'correction'))
+      await advance(2000)
+      expect(phase()).toBe('thinking')
+    })
+
+    it('thinking behind an update: talking on never cancels its work, and queues too', async () => {
+      act(() => {
+        const store = useChatVoiceStore.getState()
+        store.setLiveVoiceWorking(true, 'update')
+        store.markLiveVoiceAsked('nextAsked', true)
+        store.dispatchLiveVoice({ type: 'turn-sent' })
+      })
+      await talkUntil(() => phase() !== 'thinking')
+      expect(phase()).toBe('listening')
+      await correct('y otra cosa.')
+
+      expect(cancel).not.toHaveBeenCalled()
+      expect(sent().mock.calls[0][0]).toHaveProperty('delivery', 'queue-if-active')
     })
 
     it('thinking with the agent idle: no cancel, the words go out as the next turn', async () => {
@@ -620,7 +670,7 @@ describe('LiveVoiceSessionController: the sending phase', () => {
     })
 
     it('a short voice in thinking does nothing', async () => {
-      act(() => useChatVoiceStore.getState().setLiveVoiceWorking(true))
+      workOnUserTurn()
       const feed = await monitorFeed()
       await feed(new Float32Array(1600))
       await feed(voiced())
@@ -636,7 +686,7 @@ describe('LiveVoiceSessionController: the sending phase', () => {
     })
 
     it('a failed cancel queues the correction behind the turn that kept running', async () => {
-      act(() => useChatVoiceStore.getState().setLiveVoiceWorking(true))
+      workOnUserTurn()
       await talkUntil(() => phase() !== 'thinking')
       await correct('mejor otra cosa.')
       failCancel()
@@ -699,7 +749,7 @@ describe('LiveVoiceSessionController: the sending phase', () => {
       })
 
       it('does not cancel the agent on an echo run that began over the ack, but cancels on a fresh one', async () => {
-        act(() => useChatVoiceStore.getState().setLiveVoiceWorking(true))
+        workOnUserTurn()
         speakAck(true)
         expect(phase()).toBe('speaking')
         const feed = await monitorFeed()

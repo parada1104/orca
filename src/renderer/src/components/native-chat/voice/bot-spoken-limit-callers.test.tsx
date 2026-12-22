@@ -128,27 +128,26 @@ it.each(LIMITS)("the speak button keeps to the bot's limit: %s", async (limit, t
   expectSpoken(limit)
 })
 
-it('live mode follows a limit changed while the reply is still being written', async () => {
-  const owner = { worktreeId: 'folder:w1', tabId: 'tab', sessionId: 's1', label: 'Coach' }
-  const setLimit = (maxSpokenChars?: number): void =>
-    publishBots([makeTestBot({ ttsOverride: { voice: 'af_heart', maxSpokenChars } })])
-  const write = (text: string, working: boolean): void => {
-    read.state = {
-      items: [
-        {
-          itemId: 'reply',
-          revision: 1,
-          sequence: 1,
-          observedAt: AFTER_SESSION_START,
-          body: { kind: 'message', role: 'assistant', blocks: [{ type: 'text', text }] }
-        }
-      ],
-      submissions: [],
-      latestTurn: null,
-      fence: null,
-      working
-    }
+const owner = { worktreeId: 'folder:w1', tabId: 'tab', sessionId: 's1', label: 'Coach' }
+
+/** The owner's session holds these assistant rows, in order. */
+function write(texts: string[], working: boolean): void {
+  read.state = {
+    items: texts.map((text, index) => ({
+      itemId: `reply-${index}`,
+      revision: 1,
+      sequence: index + 1,
+      observedAt: AFTER_SESSION_START,
+      body: { kind: 'message', role: 'assistant', blocks: [{ type: 'text', text }] }
+    })),
+    submissions: [],
+    latestTurn: null,
+    fence: null,
+    working
   }
+}
+
+function startOwnerSession(): void {
   useAppStore.setState({
     unifiedTabsByWorktree: {
       // oxlint-disable-next-line typescript/consistent-type-assertions -- SAFETY: the owner lookup reads only these tab fields
@@ -164,17 +163,52 @@ it('live mode follows a limit changed while the reply is still being written', a
     }
   })
   act(() => useChatVoiceStore.getState().startLiveVoice(owner))
+}
+
+it('live mode follows a limit changed while the reply is still being written', async () => {
+  const setLimit = (maxSpokenChars?: number): void =>
+    publishBots([makeTestBot({ ttsOverride: { voice: 'af_heart', maxSpokenChars } })])
+  startOwnerSession()
   setLimit()
   const sentence = (index: number): string => `This is sentence number ${index} of the reply.`
   const upTo = (count: number): string =>
     Array.from({ length: count }, (_, index) => sentence(index)).join(' ')
-  write(`${upTo(3)} Unfin`, true)
+  write([`${upTo(3)} Unfin`], true)
   const view = render(<LiveVoiceOwnerReply owner={owner} onWorking={() => undefined} />)
   await vi.waitFor(() => expect(synthesized).toContain(sentence(2)))
   setLimit(0)
-  write(upTo(60), false)
+  write([upTo(60)], false)
   view.rerender(<LiveVoiceOwnerReply owner={{ ...owner }} onWorking={() => undefined} />)
   await settled()
   expect(synthesized).toEqual(Array.from({ length: 60 }, (_, index) => sentence(index)))
   act(() => useChatVoiceStore.getState().stopLiveVoice())
+})
+
+it('live mode ends a turn that goes quiet after a note, saying the note and never the marker', async () => {
+  startOwnerSession()
+  write(['Checking the mail. Almost'], true)
+  const view = render(<LiveVoiceOwnerReply owner={owner} onWorking={() => undefined} />)
+  await vi.waitFor(() => expect(synthesized).toEqual(['Checking the mail.']))
+  // The marker lands with the end of the turn, so the note never got a last update of its own.
+  write(['Checking the mail. Almost there', 'NO_REPLY'], false)
+  view.rerender(<LiveVoiceOwnerReply owner={{ ...owner }} onWorking={() => undefined} />)
+  await settled()
+  expect(synthesized).toEqual(['Checking the mail.', 'Almost there'])
+  act(() => useChatVoiceStore.getState().stopLiveVoice())
+})
+
+it('a quiet reply is never read aloud and offers no speak button', () => {
+  render(
+    <TooltipProvider>
+      <ReadAloudSpokenReply messageId="m1" text="NO_REPLY" settled />
+      <NativeChatAgentControls
+        markdown="NO_REPLY"
+        spokenMessageId="m1"
+        timestamp={null}
+        onScrollToTop={() => undefined}
+      />
+    </TooltipProvider>
+  )
+  expect(synthesized).toEqual([])
+  expect(screen.queryByRole('button', { name: 'Read this reply aloud' })).toBeNull()
 })

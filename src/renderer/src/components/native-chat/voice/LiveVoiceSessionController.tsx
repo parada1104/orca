@@ -13,6 +13,7 @@ import {
   shouldListen,
   shouldMonitorBargeIn
 } from '../../../../../shared/speech/live-voice/live-voice-state'
+import { owesLiveVoiceAnswer } from '../../../../../shared/speech/live-voice/live-voice-agent-turn'
 import { liveVoiceConfig } from '../../../../../shared/speech/live-voice/live-voice-settings'
 import { liveVoiceTurnDecision } from '../../../../../shared/speech/live-voice/live-voice-turn-watch'
 import { LIVE_VOICE_OPEN_TURN_HOLD_MS } from '../../../../../shared/speech/live-voice/live-voice-open-transcript'
@@ -55,7 +56,8 @@ export function LiveVoiceSessionController(): React.JSX.Element | null {
   const voiceSettings = useAppStoreKey('settings', (settings) => settings?.voice)
   const config = liveVoiceConfig(voiceSettings, voiceSettings?.microphoneDeviceId ?? null)
   const t = useTranslate()
-  const isWorking = useChatVoiceStore((store) => store.liveVoiceWorking)
+  // An update's turn is not the user's wait: the mic stays open beside it.
+  const isWorking = useChatVoiceStore((store) => owesLiveVoiceAnswer(store.liveVoiceAgent))
   const setLiveVoiceWorking = useChatVoiceStore((store) => store.setLiveVoiceWorking)
   const turnSentAtRef = useRef(0)
   const ackedRef = useRef(false)
@@ -87,7 +89,7 @@ export function LiveVoiceSessionController(): React.JSX.Element | null {
     turns.openTurn()
   }, [])
 
-  // One acknowledgement per turn the bot takes on, sent by the user or started by the agent itself.
+  // Restarted for every turn the user waits on.
   const startTurnClock = useCallback((): void => {
     turnSentAtRef.current = performance.now()
     ackedRef.current = false
@@ -186,12 +188,24 @@ export function LiveVoiceSessionController(): React.JSX.Element | null {
     const turnStartedMs = performance.now()
     let spokenMs = 0
     let lastTickMs = performance.now()
+    const { setLiveVoiceHearing } = useChatVoiceStore.getState()
+    // Speech heard over an interrupted reply seeded this turn: the user is mid-sentence.
+    const takeSeeded = (): void => {
+      const seeded = turns.takeSeededMs()
+      if (seeded > 0) {
+        lastSpeechMs = performance.now()
+        spokenMs += seeded
+        setLiveVoiceHearing(true)
+      }
+    }
+    takeSeeded()
     const offMeter = subscribeDictationMeter((meter) => {
       const now = performance.now()
       // The level is already above the room's floor; sensitivity decides how far above counts.
       if (meter.isSpeaking || meter.level >= config.speechLevel) {
         lastSpeechMs = now
         spokenMs += now - lastTickMs
+        setLiveVoiceHearing(true)
       }
       lastTickMs = now
     })
@@ -200,12 +214,7 @@ export function LiveVoiceSessionController(): React.JSX.Element | null {
       intervalMs: TURN_END_TICK_MS,
       run: () => {
         const now = performance.now()
-        // Speech heard over an interrupted reply seeded this turn: the user is mid-sentence.
-        const seeded = turns.takeSeededMs()
-        if (seeded > 0) {
-          lastSpeechMs = now
-          spokenMs += seeded
-        }
+        takeSeeded()
         // A turn reopened after a connector that hears nothing new goes out as it was.
         if (
           lastSpeechMs === 0 &&
@@ -239,6 +248,7 @@ export function LiveVoiceSessionController(): React.JSX.Element | null {
           lastSpeechMs = 0
           spokenMs = 0
           if (noise) {
+            setLiveVoiceHearing(false)
             turns.discardTurn()
           } else {
             dispatchLiveVoice({ type: 'turn-closed' })
@@ -250,6 +260,7 @@ export function LiveVoiceSessionController(): React.JSX.Element | null {
     return () => {
       offMeter()
       stopTicking()
+      setLiveVoiceHearing(false)
     }
   }, [
     config.endOfTurnMs,

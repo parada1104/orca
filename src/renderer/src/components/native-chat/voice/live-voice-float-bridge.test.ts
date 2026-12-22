@@ -74,6 +74,7 @@ describe('live voice float bridge', () => {
 
   it('publishes the thinking the working edge causes', () => {
     store().startLiveVoice(owner)
+    store().markLiveVoiceAsked('asked', true)
     store().setLiveVoiceWorking(true)
     expect(published.at(-1)?.phase).toBe('thinking')
   })
