@@ -1,3 +1,4 @@
+import { replySentences } from '../speech-sentences'
 import { SPOKEN_REPLY_LIMIT, liveSpokenSource, withinLimit } from '../spoken-block'
 
 /** What a reply being spoken while it streams has already handed to the speaker. */
@@ -28,22 +29,19 @@ export const initialLiveReplyStream = (): LiveReplyStreamState => ({
   capped: false
 })
 
-/** Sentence ends a reply keeps speaking after; a single fragment stays whole. */
-export function replySentences(text: string): string[] {
-  return text
-    .split(/(?<=[.!?…])\s+|\n\s*/u)
-    .map((sentence) => sentence.trim())
-    .filter((sentence) => sentence.length > 0)
-}
-
 /**
  * The next sentences to speak from a reply that is still growing: each complete one as it
  * appears, the unfinished last one only when the reply is final. A rewrite voids the queue.
+ * An infinite `maxChars` never closes early.
  */
 export function planLiveReplyStream(
   state: LiveReplyStreamState,
   markdown: string,
-  { final, closing }: { final: boolean; closing: string }
+  {
+    final,
+    closing,
+    maxChars = SPOKEN_REPLY_LIMIT
+  }: { final: boolean; closing: string; maxChars?: number }
 ): LiveReplyStreamStep {
   if (state.capped) {
     return { state, say: [], dropped: false, done: true }
@@ -64,9 +62,9 @@ export function planLiveReplyStream(
       continue
     }
     const cost = sentence.length + (next.chars > 0 ? 1 : 0)
-    if (next.chars + cost > SPOKEN_REPLY_LIMIT) {
+    if (next.chars + cost > maxChars) {
       if (next.chars === 0) {
-        say.push(withinLimit(sentence))
+        say.push(withinLimit(sentence, maxChars))
       }
       say.push(closing)
       next.capped = true

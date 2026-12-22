@@ -1,25 +1,51 @@
 // @vitest-environment happy-dom
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
-import { speakLiveReply, speakReplyOnce, stopSpeaking, useSpokenReplyStore } from './spoken-reply'
+import { toast } from 'sonner'
+import {
+  speakLiveReply,
+  speakReply,
+  speakReplyOnce,
+  stopSpeaking,
+  useSpokenReplyStore
+} from './spoken-reply'
+
+vi.mock('sonner', () => ({ toast: { error: vi.fn() } }))
 
 const CLOSING = 'The rest is on screen.'
 const synthesized: string[] = []
 const voices: unknown[] = []
+/** Which requests fail, what they wait for, and whether clips end by themselves. */
+let failures: ((text: string) => boolean) | null = null
+let hold: Promise<void> | null = null
+let clipsEnd = true
+const clips: FakeAudio[] = []
 
 class FakeAudio extends EventTarget {
   volume = 1
   playbackRate = 1
+  constructor() {
+    super()
+    clips.push(this)
+  }
   pause(): void {
     this.dispatchEvent(new Event('pause'))
   }
   play(): Promise<void> {
-    setTimeout(() => this.dispatchEvent(new Event('ended')), 0)
+    if (clipsEnd) {
+      setTimeout(() => this.dispatchEvent(new Event('ended')), 0)
+    }
     return Promise.resolve()
   }
 }
 
 const feed = (id: string, text: string, final = false) =>
   speakLiveReply(id, text, { final, closing: CLOSING })
+/** Everything a finished request leads to has run: nothing in that chain waits on a timer. */
+const requestsSettled = async (): Promise<void> => {
+  for (let step = 0; step < 50; step += 1) {
+    await Promise.resolve()
+  }
+}
 /** The reply ended on its own: marked spoken and nothing loading or playing. */
 const settle = (id: string) =>
   vi.waitFor(() => {
@@ -34,6 +60,11 @@ const settle = (id: string) =>
 beforeEach(() => {
   synthesized.length = 0
   voices.length = 0
+  clips.length = 0
+  failures = null
+  hold = null
+  clipsEnd = true
+  vi.mocked(toast.error).mockClear()
   useSpokenReplyStore.setState({
     playingMessageId: null,
     loadingMessageId: null,
@@ -50,6 +81,10 @@ beforeEach(() => {
         synthesizeSpeech: async (text: string, ttsOverride?: unknown) => {
           synthesized.push(text)
           voices.push(ttsOverride)
+          await hold
+          if (failures?.(text)) {
+            throw new Error('Provider busy')
+          }
           return { data: new Uint8Array([1]), mimeType: 'audio/mpeg' }
         }
       }
@@ -104,5 +139,95 @@ describe("a bot's own voice", () => {
     await speakReplyOnce('m2', 'Read me.', { ttsOverride: coach })
     expect(synthesized).toEqual(['One.', 'Two.', 'Read me.'])
     expect(voices).toEqual([coach, coach, coach])
+  })
+})
+
+describe('a reply longer than one speech request', () => {
+  const reply = Array.from({ length: 300 }, (_, index) => `Long sentence number ${index}.`).join(
+    ' '
+  )
+  const idle = () =>
+    vi.waitFor(() => expect(useSpokenReplyStore.getState().playingMessageId).toBeNull())
+
+  it('is read whole, in order, in requests no speech client cuts', async () => {
+    expect(reply.length).toBeGreaterThan(4000)
+    await speakReply('m1', reply)
+    expect(useSpokenReplyStore.getState().playingMessageId).toBe('m1')
+    await idle()
+    expect(synthesized.length).toBeGreaterThan(1)
+    expect(synthesized.every((text) => text.length <= 3800)).toBe(true)
+    expect(synthesized.join(' ')).toBe(reply)
+    expect(clips).toHaveLength(synthesized.length)
+  })
+
+  it('asks for nothing more and plays nothing more once stopped', async () => {
+    clipsEnd = false
+    await speakReplyOnce('m1', reply)
+    // The first clip plays and the second is already on its way.
+    expect(synthesized).toHaveLength(2)
+    stopSpeaking()
+    clips[0].dispatchEvent(new Event('ended'))
+    await requestsSettled()
+    expect(synthesized).toHaveLength(2)
+    expect(clips).toHaveLength(1)
+    expect(useSpokenReplyStore.getState()).toMatchObject({
+      playingMessageId: null,
+      loadingMessageId: null
+    })
+  })
+
+  it('stopped between two clips, the one still being requested never plays', async () => {
+    let release = (): void => undefined
+    clipsEnd = false
+    await speakReply('m1', reply)
+    clips[0].dispatchEvent(new Event('ended'))
+    hold = new Promise((resolve) => (release = resolve))
+    await vi.waitFor(() => expect(clips).toHaveLength(2))
+    clips[1].dispatchEvent(new Event('ended'))
+    expect(useSpokenReplyStore.getState().playingMessageId).toBe('m1')
+    stopSpeaking()
+    release()
+    await requestsSettled()
+    expect(clips).toHaveLength(2)
+    expect(synthesized).toHaveLength(3)
+  })
+
+  it('stopped while its first clip loads, it is not retried when that request then fails', async () => {
+    failures = () => true
+    const speaking = speakReplyOnce('m1', reply)
+    stopSpeaking()
+    await speaking
+    expect(synthesized).toHaveLength(1)
+    expect(toast.error).not.toHaveBeenCalled()
+  })
+
+  it('retries a later part once, then says so and offers the rest', async () => {
+    let part = ''
+    failures = (text) => {
+      part ||= synthesized.length === 3 ? text : ''
+      return text === part
+    }
+    await speakReply('m1', reply)
+    await vi.waitFor(() => expect(toast.error).toHaveBeenCalledTimes(1))
+    expect(synthesized.filter((text) => text === part)).toHaveLength(2)
+    expect(useSpokenReplyStore.getState().playingMessageId).toBeNull()
+    failures = null
+    const heard = synthesized.slice(0, 2)
+    synthesized.length = 0
+    Reflect.get(Object(vi.mocked(toast.error).mock.calls[0][1]?.action), 'onClick')()
+    await vi.waitFor(() => expect([...heard, ...synthesized].join(' ')).toBe(reply))
+  })
+
+  it('live, splits a sentence without punctuation that a speech client would cut', async () => {
+    const runOn = 'word '.repeat(1000).trim()
+    speakLiveReply('m1', runOn, {
+      final: true,
+      closing: CLOSING,
+      ttsOverride: { maxSpokenChars: 0 }
+    })
+    await settle('m1')
+    expect(synthesized).toHaveLength(2)
+    expect(synthesized.every((text) => text.length <= 3800)).toBe(true)
+    expect(synthesized.join(' ')).toBe(runOn)
   })
 })

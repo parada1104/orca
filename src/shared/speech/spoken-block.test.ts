@@ -100,3 +100,46 @@ describe('an unterminated spoken block', () => {
     )
   })
 })
+
+describe("a bot's own limit", () => {
+  const intro = 'Primer párrafo.'
+  const middle = 'Frase del medio. '.repeat(40).trim()
+  const reply = `${intro}\n\n${middle}\n\n${'Frase del final. '.repeat(200)}`
+
+  it('keeps the default exactly as without one', () => {
+    expect(replySpeechText(reply, closing, 450)).toBe(`Primer párrafo. ${closing}`)
+    expect(replySpeechText(reply, closing)).toBe(`Primer párrafo. ${closing}`)
+  })
+
+  it('fills a higher limit past the first paragraph with whole sentences, then closes', () => {
+    const spoken = replySpeechText(reply, closing, 2000)
+    expect(spoken.startsWith(`${intro} ${middle} Frase del final.`)).toBe(true)
+    expect(spoken.endsWith(`Frase del final. ${closing}`)).toBe(true)
+    const read = spoken.length - closing.length - 1
+    expect(read).toBeGreaterThan(1900)
+    expect(read).toBeLessThanOrEqual(2000)
+  })
+
+  it('cuts between words when whole sentences would leave most of a higher limit unused', () => {
+    const spoken = replySpeechText(`Sigue esto.\n\n${'paso '.repeat(900)}`, closing, 1000)
+    expect(spoken.length).toBeGreaterThan(900)
+    expect(spoken.endsWith(`paso… ${closing}`)).toBe(true)
+  })
+
+  it('a lower limit cuts the first paragraph and a spoken block', () => {
+    for (const markdown of ['palabra '.repeat(60), `<!-- spoken: ${'palabra '.repeat(60)} -->`]) {
+      const spoken = replySpeechText(markdown, closing, 100)
+      expect(spoken.length).toBeLessThanOrEqual(100 + 1 + closing.length + 1)
+      expect(spoken.endsWith(closing)).toBe(true)
+    }
+  })
+
+  it('reads everything without one, and never says the rest is on screen', () => {
+    const whole = replySpeechText(reply, closing, Infinity)
+    expect(whole.startsWith(`${intro} ${middle}`)).toBe(true)
+    expect(whole.match(/Frase del final\./g)).toHaveLength(200)
+    expect(whole).not.toContain(closing)
+    const block = 'palabra '.repeat(900).trim()
+    expect(replySpeechText(`<!-- spoken: ${block} -->\n\nDetalle.`, closing, Infinity)).toBe(block)
+  })
+})

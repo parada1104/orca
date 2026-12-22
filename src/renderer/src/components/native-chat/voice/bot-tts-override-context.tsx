@@ -14,17 +14,19 @@ function useStableBotTtsOverride(override: BotTtsOverride | undefined): BotTtsOv
   const model = override?.model
   const voice = override?.voice
   const chosenFor = override?.chosenFor
+  const maxSpokenChars = override?.maxSpokenChars
   return useMemo(
     () =>
-      provider || model || voice
+      provider || model || voice || maxSpokenChars !== undefined
         ? {
             ...(provider ? { provider } : {}),
             ...(model ? { model } : {}),
             ...(voice ? { voice } : {}),
-            ...(chosenFor ? { chosenFor } : {})
+            ...(chosenFor ? { chosenFor } : {}),
+            ...(maxSpokenChars !== undefined ? { maxSpokenChars } : {})
           }
         : undefined,
-    [provider, model, voice, chosenFor]
+    [provider, model, voice, chosenFor, maxSpokenChars]
   )
 }
 

@@ -1,7 +1,8 @@
-// A bot's own spoken-replies voice: only which provider, model and voice it uses, never a key or a URL.
+// A bot's own spoken-replies voice: its provider, model, voice and how much it reads, never a key or a URL.
 import * as z from 'zod'
 import { lazyZodSchema } from '../schema/lazy-zod-schema'
 import type { SpokenRepliesVendor } from './speech-types'
+import { SPOKEN_REPLY_LIMIT } from './spoken-block'
 
 export const SPOKEN_REPLIES_VENDORS = [
   'openai-compatible',
@@ -9,9 +10,16 @@ export const SPOKEN_REPLIES_VENDORS = [
 ] as const satisfies readonly SpokenRepliesVendor[]
 
 export const BOT_TTS_TEXT_MAX = 256
+export const BOT_TTS_MAX_SPOKEN_CHARS_MIN = 100
+export const BOT_TTS_MAX_SPOKEN_CHARS_MAX = 10000
 
 const vendorField = () => z.enum(SPOKEN_REPLIES_VENDORS)
 const textField = () => z.string().trim().max(BOT_TTS_TEXT_MAX)
+const maxSpokenCharsField = () =>
+  z.union([
+    z.literal(0),
+    z.number().int().min(BOT_TTS_MAX_SPOKEN_CHARS_MIN).max(BOT_TTS_MAX_SPOKEN_CHARS_MAX)
+  ])
 
 /** As stored on the bot: unknown keys are dropped, so a key or URL can never be persisted with it,
  *  and a malformed field reads as unset rather than losing the bot. */
@@ -24,7 +32,9 @@ export const BotTtsOverrideSchema = lazyZodSchema(() =>
     /** Absent uses that provider's saved voice. */
     voice: textField().optional().catch(undefined),
     /** The provider model and voice were picked for, so they never reach another provider. */
-    chosenFor: vendorField().optional().catch(undefined)
+    chosenFor: vendorField().optional().catch(undefined),
+    /** Characters read of one reply: absent is SPOKEN_REPLY_LIMIT, 0 reads it whole. */
+    maxSpokenChars: maxSpokenCharsField().optional().catch(undefined)
   })
 )
 
@@ -36,7 +46,8 @@ export const BotTtsOverrideUpdateSchema = lazyZodSchema(() =>
       provider: vendorField().optional(),
       model: textField().optional(),
       voice: textField().optional(),
-      chosenFor: vendorField().optional()
+      chosenFor: vendorField().optional(),
+      maxSpokenChars: maxSpokenCharsField().optional()
     })
     .strict()
 )
@@ -55,9 +66,11 @@ export function normalizeBotTtsOverride(
   const next: BotTtsOverride = {
     ...(override.provider ? { provider: override.provider } : {}),
     ...(model ? { model } : {}),
-    ...(voice ? { voice } : {})
+    ...(voice ? { voice } : {}),
+    // 0 is a choice (no limit), not a blank.
+    ...(override.maxSpokenChars !== undefined ? { maxSpokenChars: override.maxSpokenChars } : {})
   }
-  if (next.provider === undefined && next.model === undefined && next.voice === undefined) {
+  if (Object.keys(next).length === 0) {
     return undefined
   }
   const chosenFor = override.provider ?? override.chosenFor
@@ -74,6 +87,20 @@ export function parseBotTtsOverride(value: unknown): BotTtsOverride | undefined 
   }
   const parsed = BotTtsOverrideSchema.safeParse(value)
   return parsed.success ? normalizeBotTtsOverride(parsed.data) : undefined
+}
+
+/** The most characters one reply speaks: the bot's own limit, Infinity for none, else the default. */
+export function resolveSpokenReplyLimit(override?: BotTtsOverride | null): number {
+  const chars = override?.maxSpokenChars
+  if (chars === 0) {
+    return Infinity
+  }
+  return chars !== undefined &&
+    Number.isInteger(chars) &&
+    chars >= BOT_TTS_MAX_SPOKEN_CHARS_MIN &&
+    chars <= BOT_TTS_MAX_SPOKEN_CHARS_MAX
+    ? chars
+    : SPOKEN_REPLY_LIMIT
 }
 
 type ProviderView = {

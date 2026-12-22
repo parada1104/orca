@@ -7,7 +7,10 @@ import {
   BotTtsOverrideSchema,
   BotTtsOverrideUpdateSchema,
   globalTtsView,
+  normalizeBotTtsOverride,
+  parseBotTtsOverride,
   resolveEffectiveTtsConfig,
+  resolveSpokenReplyLimit,
   type GlobalTtsView
 } from './bot-tts-override'
 
@@ -126,4 +129,47 @@ it('rejects a malformed update instead of parsing it to nothing, while a stored 
       chosenFor: 'fish-audio'
     })
   }
+})
+
+describe('the reading limit', () => {
+  it('survives alone and as 0 through normalize, bots.update, disk and IPC, with no provider tied to it', () => {
+    for (const maxSpokenChars of [0, 100, 2000, 10000]) {
+      const only = { maxSpokenChars }
+      expect(normalizeBotTtsOverride({ ...only, chosenFor: 'fish-audio' })).toEqual(only)
+      expect(BotTtsOverrideUpdateSchema.parse(only)).toEqual(only)
+      const params = BotUpdate.parse({ botId: 'bot-1', updates: { ttsOverride: only } })
+      const updated = applyBotUpdates(makeTestBot(), params.updates)
+      expect(updated.ttsOverride).toEqual(only)
+      expect(BotSchema.parse(JSON.parse(JSON.stringify(updated))).ttsOverride).toEqual(only)
+      expect(parseBotTtsOverride(only)).toEqual(only)
+    }
+  })
+
+  it('refuses a bad limit in an update, and reads one on disk as unset without losing the voice', () => {
+    for (const maxSpokenChars of [-1, 1, 99, 10001, 450.5, Number.NaN, Infinity, '500', null]) {
+      expect(BotTtsOverrideUpdateSchema.safeParse({ maxSpokenChars }).success).toBe(false)
+      expect(BotTtsOverrideSchema.parse({ voice: 'nova', maxSpokenChars })).toEqual({
+        voice: 'nova'
+      })
+    }
+  })
+
+  it('never changes the voice nor reads as a voice fallback', () => {
+    for (const global of [OPENAI_GLOBAL, FISH_GLOBAL]) {
+      expect(resolveEffectiveTtsConfig(global, { maxSpokenChars: 0 })).toEqual(
+        resolveEffectiveTtsConfig(global, undefined)
+      )
+    }
+  })
+
+  it('resolves to the default, no limit, or its own number', () => {
+    expect(resolveSpokenReplyLimit()).toBe(450)
+    expect(resolveSpokenReplyLimit(null)).toBe(450)
+    expect(resolveSpokenReplyLimit({ voice: 'nova' })).toBe(450)
+    expect(resolveSpokenReplyLimit({ maxSpokenChars: 0 })).toBe(Infinity)
+    expect(resolveSpokenReplyLimit({ maxSpokenChars: 2000 })).toBe(2000)
+    for (const maxSpokenChars of [-5, 50, 20000, 450.5, Number.NaN]) {
+      expect(resolveSpokenReplyLimit({ maxSpokenChars })).toBe(450)
+    }
+  })
 })

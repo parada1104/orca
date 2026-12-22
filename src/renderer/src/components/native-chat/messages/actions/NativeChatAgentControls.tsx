@@ -9,6 +9,8 @@ import { NativeChatReplyBotContext } from '../../composer/reply/native-chat-repl
 import { NativeChatSpeakButton } from './NativeChatSpeakButton'
 import { NativeChatMessageTimestamp } from '../rows/NativeChatMessageTimestamp'
 import { withoutNativeChatVisualDirectiveLines } from '../../../../../../shared/native-chat/visuals/native-chat-visual-directive'
+import { resolveSpokenReplyLimit } from '../../../../../../shared/speech/bot-tts-override'
+import { useNativeChatBotTtsOverride } from '@/components/native-chat/voice/bot-tts-override-context'
 import { replySpeechText, withoutSpokenBlock } from '../../../../../../shared/speech/spoken-block'
 
 // Row actions sit a step paler than faint text (about 3:1), so they read as chrome under the reply.
@@ -36,6 +38,7 @@ export function NativeChatAgentControls({
 }): React.JSX.Element {
   const t = useTranslate()
   const replyBot = useContext(NativeChatReplyBotContext)
+  const ttsOverride = useNativeChatBotTtsOverride()
   const scrollToTopLabel = t(
     'components.native-chat.scrollMessageToTop',
     'Scroll this message to top'
@@ -71,7 +74,8 @@ export function NativeChatAgentControls({
           messageId={spokenMessageId}
           text={replySpeechText(
             withoutNativeChatVisualDirectiveLines(markdown),
-            t('components.native-chat.speakReply.restOnScreen', 'The rest is on screen.')
+            t('components.native-chat.speakReply.restOnScreen', 'The rest is on screen.'),
+            resolveSpokenReplyLimit(ttsOverride)
           )}
         />
       ) : null}

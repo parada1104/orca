@@ -114,6 +114,33 @@ describe('live voice reply stream', () => {
     expect(step).toMatchObject({ dropped: false, say: ['Epsilon four.'], done: true })
   })
 
+  it("keeps to a bot's own limit, and without one says everything and never closes", () => {
+    const sentences = Array.from({ length: 100 }, (_, index) => `Sentence number ${index}.`)
+    const plan = (maxChars: number) =>
+      planLiveReplyStream(initialLiveReplyStream(), sentences.join(' '), {
+        final: true,
+        closing: CLOSING,
+        maxChars
+      })
+    const custom = plan(1000)
+    expect(custom.say.at(-1)).toBe(CLOSING)
+    expect(custom.state).toMatchObject({ capped: true })
+    expect(custom.state.chars).toBeGreaterThan(950)
+    expect(custom.state.chars).toBeLessThanOrEqual(1000)
+    const unlimited = plan(Infinity)
+    expect(unlimited.say).toEqual(sentences)
+    expect(unlimited.state.capped).toBe(false)
+    const runOn = 'word '.repeat(1000).trim()
+    const long = { final: true, closing: CLOSING }
+    expect(
+      planLiveReplyStream(initialLiveReplyStream(), runOn, { ...long, maxChars: Infinity }).say
+    ).toEqual([runOn])
+    expect(
+      planLiveReplyStream(initialLiveReplyStream(), runOn, { ...long, maxChars: 2000 }).say[0]
+        .length
+    ).toBeGreaterThan(1900)
+  })
+
   it('does not drop anything for a plain append', () => {
     const step = run(['One. Two. Th'], false).state
     expect(
