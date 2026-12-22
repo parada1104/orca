@@ -1,14 +1,14 @@
 import { app, BrowserWindow, nativeTheme, screen, type WebContents } from 'electron'
 import { readFile, writeFile } from 'node:fs/promises'
 import { join } from 'node:path'
+import { LIVE_VOICE_FLOAT_SIZE } from '../../../shared/speech/live-voice/live-voice-float-contract'
 import { desktopPreloadPath, desktopRendererHtmlPath } from '../desktop-bundle-paths'
 import { isWindowlessLaunch } from '../activation/foreground-activation-policy'
 import { rectHasVisibleAreaOnAnyDisplay } from '../presentation/window-bounds-validation'
 import { installPrivilegedWindowNavigationPolicy } from '../security/privileged-window-navigation'
 import { sharedPreloadWindowArguments } from '../shared-preload-window-arguments'
 
-const WIDTH = 300
-const HEIGHT = 72
+const { width: WIDTH, height: HEIGHT } = LIVE_VOICE_FLOAT_SIZE
 const MARGIN = 16
 const PARTITION = 'orca-live-voice-float'
 const BOUNDS_FILE = 'live-voice-float-position.json'
@@ -47,9 +47,13 @@ async function readSavedPosition(): Promise<Position | null> {
     if (typeof x !== 'number' || typeof y !== 'number' || !Number.isFinite(x + y)) {
       return null
     }
-    return rectHasVisibleAreaOnAnyDisplay({ x, y, width: WIDTH, height: HEIGHT }, WIDTH / 2, HEIGHT)
-      ? { x, y }
-      : null
+    const saved = { x, y, width: WIDTH, height: HEIGHT }
+    if (!rectHasVisibleAreaOnAnyDisplay(saved, WIDTH / 2, HEIGHT)) {
+      return null
+    }
+    // Saved by a narrower pill at the right edge, it would now hide its last buttons.
+    const area = screen.getDisplayMatching(saved).workArea
+    return { x: Math.max(area.x, Math.min(x, area.x + area.width - WIDTH)), y }
   } catch {
     return null
   }

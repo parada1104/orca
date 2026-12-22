@@ -5,7 +5,10 @@ import {
   formatLiveVoiceElapsed,
   liveVoiceStatusKind
 } from '../../../../../shared/speech/live-voice/live-voice-status-display'
-import type { LiveVoiceState } from '../../../../../shared/speech/live-voice/live-voice-state'
+import type {
+  LiveVoiceMode,
+  LiveVoiceState
+} from '../../../../../shared/speech/live-voice/live-voice-state'
 
 /** The wall clock the counter reads; a clock nobody can see may pause and catches up from startedAt. */
 export function useLiveVoiceNow(): number {
@@ -34,5 +37,22 @@ export function useLiveVoiceStatus(
   return {
     label: labels[liveVoiceStatusKind(state)],
     elapsed: formatLiveVoiceElapsed(state.startedAt, now)
+  }
+}
+
+/** The quick mode toggle of every live-mode surface: pressed while the session waits for the wake word. */
+export function useLiveVoiceModeToggle(mode: LiveVoiceMode): {
+  pressed: boolean
+  label: string
+  hint: string
+} {
+  const t = useTranslate()
+  const pressed = mode === 'wake-word'
+  return {
+    pressed,
+    label: t('components.native-chat.liveVoice.wakeWordMode', 'Wake word mode'),
+    hint: pressed
+      ? t('components.native-chat.liveVoice.switchToContinuous', 'Switch to continuous listening')
+      : t('components.native-chat.liveVoice.switchToWakeWord', 'Switch to the wake word')
   }
 }

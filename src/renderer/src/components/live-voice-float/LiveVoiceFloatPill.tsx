@@ -1,8 +1,11 @@
-import { Mic, MicOff, X } from 'lucide-react'
+import { Ear, Mic, MicOff, X } from 'lucide-react'
 import { Button } from '@/components/ui/button'
 import { useTranslate } from '@/i18n/use-translate'
 import { cn } from '@/lib/class-names'
-import { useLiveVoiceStatus } from '../native-chat/voice/use-live-voice-status'
+import {
+  useLiveVoiceModeToggle,
+  useLiveVoiceStatus
+} from '../native-chat/voice/use-live-voice-status'
 import type {
   LiveVoiceFloatCommand,
   LiveVoiceFloatState
@@ -25,6 +28,7 @@ export function LiveVoiceFloatPill({
   const { phase, muted } = state
   const level = phase === 'listening' && !muted ? state.micLevel : 0
   const { label, elapsed } = useLiveVoiceStatus(state, now)
+  const modeToggle = useLiveVoiceModeToggle(state.mode)
   const muteLabel = muted
     ? t('components.native-chat.liveVoice.unmute', 'Unmute the microphone')
     : t('components.native-chat.liveVoice.mute', 'Mute the microphone')
@@ -83,6 +87,18 @@ export function LiveVoiceFloatPill({
           <span className="shrink-0">· {elapsed}</span>
         </span>
       </span>
+      <Button
+        type="button"
+        variant={modeToggle.pressed ? 'secondary' : 'ghost'}
+        size="icon-sm"
+        className="[-webkit-app-region:no-drag]"
+        aria-label={modeToggle.label}
+        title={modeToggle.hint}
+        aria-pressed={modeToggle.pressed}
+        onClick={() => onCommand('toggleMode')}
+      >
+        <Ear className="size-4" />
+      </Button>
       <Button
         type="button"
         variant="ghost"

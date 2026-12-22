@@ -24722,6 +24722,9 @@
         "ack7": "Voy con eso.",
         "ack8": "Lo estoy mirando.",
         "standby": "Esperando la palabra de activación",
+        "wakeWordMode": "Modo palabra de activación",
+        "switchToWakeWord": "Cambiar a palabra de activación",
+        "switchToContinuous": "Cambiar a escucha continua",
         "wakeWord": {
           "notConfigured": "El modo con palabra de activación necesita un proveedor. Elige uno en Ajustes → Voz.",
           "noAccessKey": "Añade tu AccessKey de Picovoice en Ajustes → Voz para usar el modo con palabra de activación.",

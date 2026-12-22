@@ -1,4 +1,4 @@
-import { Mic, MicOff, X } from 'lucide-react'
+import { Ear, Mic, MicOff, X } from 'lucide-react'
 import { Button } from '@/components/ui/button'
 import { Tooltip, TooltipContent, TooltipTrigger } from '@/components/ui/tooltip'
 import { useTranslate } from '@/i18n/use-translate'
@@ -6,13 +6,19 @@ import { useDictationMeter } from '@/components/dictation/dictation-meter-store'
 import { cn } from '@/lib/class-names'
 import { useChatVoiceStore } from './chat-voice-store'
 import { liveVoiceSessionCommands } from './live-voice-session-api'
-import { useLiveVoiceNow, useLiveVoiceStatus } from './use-live-voice-status'
+import {
+  useLiveVoiceModeToggle,
+  useLiveVoiceNow,
+  useLiveVoiceStatus
+} from './use-live-voice-status'
 
 /** Live mode's status line: one monochrome orb that grows with the voice, mute, and leave. */
 export function NativeChatLiveVoiceBar(): React.JSX.Element {
   const t = useTranslate()
   const phase = useChatVoiceStore((store) => store.liveVoice.phase)
   const muted = useChatVoiceStore((store) => store.liveVoice.muted)
+  const mode = useChatVoiceStore((store) => store.liveVoice.mode ?? 'continuous')
+  const modeToggle = useLiveVoiceModeToggle(mode)
   const meter = useDictationMeter()
   const listening = phase === 'listening' && !muted
   const level = listening ? Math.min(1, Math.max(0, meter.level)) : 0
@@ -41,6 +47,24 @@ export function NativeChatLiveVoiceBar(): React.JSX.Element {
       <span className="text-chat-foreground">{label}</span>
       <span className="tabular-nums">{elapsed}</span>
       <span className="ml-auto flex items-center gap-0.5">
+        <Tooltip>
+          <TooltipTrigger asChild>
+            <Button
+              type="button"
+              variant={modeToggle.pressed ? 'secondary' : 'ghost'}
+              size="icon-sm"
+              className="pointer-coarse:size-11"
+              aria-label={modeToggle.label}
+              aria-pressed={modeToggle.pressed}
+              onClick={liveVoiceSessionCommands.toggleMode}
+            >
+              <Ear className="size-4" />
+            </Button>
+          </TooltipTrigger>
+          <TooltipContent side="top" sideOffset={4}>
+            {modeToggle.hint}
+          </TooltipContent>
+        </Tooltip>
         <Tooltip>
           <TooltipTrigger asChild>
             <Button

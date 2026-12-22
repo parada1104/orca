@@ -47,7 +47,10 @@ vi.mock('electron', () => ({
   app: mocks.app,
   BrowserWindow: mocks.FakeWindow,
   nativeTheme: { shouldUseDarkColors: false },
-  screen: { getPrimaryDisplay: () => ({ workArea: { x: 0, y: 0, width: 1440, height: 900 } }) }
+  screen: {
+    getPrimaryDisplay: () => ({ workArea: { x: 0, y: 0, width: 1440, height: 900 } }),
+    getDisplayMatching: () => ({ workArea: { x: 0, y: 0, width: 1440, height: 900 } })
+  }
 }))
 vi.mock('node:fs/promises', () => ({
   readFile: vi.fn(async () => {
@@ -68,6 +71,7 @@ vi.mock('../security/privileged-window-navigation', () => ({
 }))
 vi.mock('../shared-preload-window-arguments', () => ({ sharedPreloadWindowArguments: () => [] }))
 
+import { readFile } from 'node:fs/promises'
 import { closeLiveVoiceFloatWindow, openLiveVoiceFloatWindow } from './live-voice-float-window'
 
 const platform = process.platform
@@ -101,4 +105,18 @@ it('floats on every space without turning Orca into an accessory app or taking f
   expect(mocks.app.dock.hide).not.toHaveBeenCalled()
   expect(mocks.app.setActivationPolicy).not.toHaveBeenCalled()
   expect(mocks.app.focus).not.toHaveBeenCalled()
+})
+
+it('keeps the whole pill on screen when its position was saved by a narrower one', async () => {
+  // Where the 300px pill sat by default on this display.
+  vi.mocked(readFile).mockResolvedValueOnce(JSON.stringify({ x: 1124, y: 812 }))
+  await openLiveVoiceFloatWindow()
+  const { x, y, width } = mocks.windows[0].options
+  expect(Number(x) + Number(width)).toBe(1440)
+  expect(y).toBe(812)
+  closeLiveVoiceFloatWindow()
+
+  vi.mocked(readFile).mockResolvedValueOnce(JSON.stringify({ x: 200, y: 50 }))
+  await openLiveVoiceFloatWindow()
+  expect(mocks.windows[1].options).toMatchObject({ x: 200, y: 50 })
 })

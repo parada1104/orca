@@ -104,3 +104,34 @@ describe('continuous live mode is unchanged', () => {
     expect(run(listening, { type: 'stand-by' })).toBe(listening)
   })
 })
+
+describe('switching modes in a running session', () => {
+  const listening = run(initialLiveVoiceState, { type: 'start' })
+  const toWakeWord = { type: 'set-mode', mode: 'wake-word' } as const
+  const toContinuous = { type: 'set-mode', mode: 'continuous' } as const
+
+  it('swaps the open mic and standby at once, keeping a muted mic muted', () => {
+    expect(run(listening, toWakeWord)).toEqual(standby)
+    expect(run(standby, toContinuous)).toEqual(listening)
+    const muted = run(listening, { type: 'mute' }, toWakeWord)
+    expect(muted).toEqual({ ...standby, muted: true })
+    expect(run(muted, toContinuous)).toEqual({ ...listening, muted: true })
+  })
+
+  it('lets a turn under way finish, then rests as the new mode does', () => {
+    const turn: LiveVoiceEvent[] = [{ type: 'turn-closed' }, { type: 'turn-sent' }]
+    const speaking = run(listening, ...turn, { type: 'speech-start' }, toWakeWord)
+    expect(speaking.phase).toBe('speaking')
+    expect(shouldMonitorBargeIn(speaking)).toBe(false)
+    expect(run(speaking, { type: 'speech-end' })).toEqual(standby)
+    const thinking = run(standby, { type: 'wake' }, ...turn, toContinuous)
+    expect(thinking.phase).toBe('thinking')
+    expect(run(thinking, { type: 'reply-idle' })).toEqual(listening)
+  })
+
+  it('does nothing while off or already in that mode', () => {
+    expect(run(initialLiveVoiceState, toWakeWord)).toBe(initialLiveVoiceState)
+    expect(run(standby, toWakeWord)).toBe(standby)
+    expect(run(listening, toContinuous)).toBe(listening)
+  })
+})

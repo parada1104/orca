@@ -1,8 +1,9 @@
 import { subscribeDictationMeter } from '@/components/dictation/dictation-meter-store'
 import { useAppStore } from '@/store/index'
-import type {
-  LiveVoiceMode,
-  LiveVoicePhase
+import {
+  isWakeWordMode,
+  type LiveVoiceMode,
+  type LiveVoicePhase
 } from '../../../../../shared/speech/live-voice/live-voice-state'
 import { liveVoiceListenMode } from '../../../../../shared/speech/wake-word/wake-word-config'
 import { useChatVoiceStore } from './chat-voice-store'
@@ -14,6 +15,7 @@ export type LiveVoiceSessionSnapshot = {
   owner: Pick<LiveVoiceOwner, 'sessionId' | 'label'> | null
   phase: LiveVoicePhase
   muted: boolean
+  mode: LiveVoiceMode
   /** Date.now() of the start; 0 while off. */
   startedAt: number
   /** 0..1 */
@@ -31,6 +33,7 @@ export function liveVoiceSessionSnapshot(): LiveVoiceSessionSnapshot {
     owner: liveVoiceOwner && { sessionId: liveVoiceOwner.sessionId, label: liveVoiceOwner.label },
     phase: liveVoice.phase,
     muted: liveVoice.muted,
+    mode: liveVoice.mode ?? 'continuous',
     startedAt: liveVoiceStartedAt,
     micLevel: Math.min(1, Math.max(0, micLevel))
   }
@@ -46,6 +49,19 @@ export const liveVoiceSessionCommands = {
   toggleMute: (): void => {
     const { liveVoice, dispatchLiveVoice } = useChatVoiceStore.getState()
     dispatchLiveVoice({ type: liveVoice.muted ? 'unmute' : 'mute' })
+  },
+  /** Swaps continuous listening and the wake word in the running session, and for the next ones. */
+  toggleMode: (): void => {
+    const { liveVoice, liveVoiceOwner, setLiveVoiceMode } = useChatVoiceStore.getState()
+    if (!liveVoiceOwner) {
+      return
+    }
+    const mode: LiveVoiceMode = isWakeWordMode(liveVoice) ? 'continuous' : 'wake-word'
+    setLiveVoiceMode(mode)
+    const { settings, updateSettings } = useAppStore.getState()
+    if (settings?.voice) {
+      void updateSettings({ voice: { ...settings.voice, liveVoiceListenMode: mode } })
+    }
   },
   /** Cuts the reply being spoken and hands the turn back to the user. */
   interrupt: (): void => {

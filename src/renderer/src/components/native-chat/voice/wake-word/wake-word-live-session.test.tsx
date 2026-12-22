@@ -13,6 +13,7 @@ import type { DictationState } from '../../../../../../shared/speech/speech-type
 import type { WakeWordStartResult } from '../../../../../../shared/speech/wake-word/wake-word-protocol'
 import { useChatVoiceStore } from '../chat-voice-store'
 import { LiveVoiceSessionController } from '../LiveVoiceSessionController'
+import { liveVoiceSessionCommands } from '../live-voice-session-api'
 import { useSpokenReplyStore } from '../spoken-reply'
 import type * as SpokenReply from '../spoken-reply'
 
@@ -105,6 +106,7 @@ function setUp(engine: ReturnType<typeof fakeEngine> | undefined): () => void {
   })
   useAppStore.setState({
     dictationState: 'idle',
+    updateSettings: vi.fn(async () => undefined),
     // oxlint-disable-next-line typescript/consistent-type-assertions -- SAFETY: the controller reads only settings.voice
     settings: {
       voice: {
@@ -251,5 +253,54 @@ describe('wake-word live session', () => {
     expect(phase()).toBe('listening')
     expect(actions()).toEqual(['start'])
     expect(engine.start).not.toHaveBeenCalled()
+  })
+
+  it('switches a running session to the wake word and back, one capture at a time', async () => {
+    const engine = fakeEngine({ ok: true, frameLength: FRAME, sampleRate: 16000 })
+    setUp(engine)
+    act(() => useChatVoiceStore.getState().startLiveVoice(owner, 'continuous'))
+    await advance(0)
+    act(() => liveVoiceSessionCommands.toggleMode())
+    await advance(0)
+    expect(phase()).toBe('standby')
+    expect(actions()).toEqual(['start', 'cancel'])
+    expect(engine.start).toHaveBeenCalledTimes(1)
+    expect(capture.start).toHaveBeenCalledTimes(1)
+    // The engine really is in charge: its detection opens the turn.
+    act(() => engine.hear())
+    await advance(0)
+    expect(phase()).toBe('listening')
+    await advance(8100)
+    expect(phase()).toBe('standby')
+    await advance(700)
+
+    capture.stop.mockClear()
+    act(() => liveVoiceSessionCommands.toggleMode())
+    await advance(0)
+    expect(phase()).toBe('listening')
+    expect(capture.stop).toHaveBeenCalled()
+    expect(engine.stop).toHaveBeenCalledWith('wake-s-irma')
+    expect(actions()).toEqual(['start', 'cancel', 'start', 'cancel', 'start'])
+    // Continuous again: a quiet mic stays open and a late detection means nothing.
+    act(() => engine.hear())
+    await advance(9000)
+    expect(phase()).toBe('listening')
+    expect(cuesPlayed()).toEqual(['start'])
+    expect(useChatVoiceStore.getState().liveVoiceOwner).toEqual(owner)
+  })
+
+  it('a wake word that cannot run says why, and one press goes back to a working open mic', async () => {
+    setUp(fakeEngine({ ok: false, reason: 'no-access-key', message: 'Add your AccessKey' }))
+    act(() => useChatVoiceStore.getState().startLiveVoice(owner, 'continuous'))
+    await advance(0)
+    act(() => liveVoiceSessionCommands.toggleMode())
+    await advance(0)
+    expect(phase()).toBe('standby')
+    expect(useChatVoiceStore.getState().wakeWordFailure?.reason).toBe('no-access-key')
+    act(() => liveVoiceSessionCommands.toggleMode())
+    await advance(0)
+    expect(phase()).toBe('listening')
+    expect(useChatVoiceStore.getState().wakeWordFailure).toBeNull()
+    expect(actions()).toEqual(['start', 'cancel', 'start'])
   })
 })
