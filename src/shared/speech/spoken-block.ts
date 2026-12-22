@@ -1,4 +1,5 @@
 import { speakableText } from './speakable-text'
+import { replySentences } from './speech-sentences'
 
 /** Roughly 30 seconds of speech: past it, a reply is summarized instead of read whole. */
 export const SPOKEN_REPLY_LIMIT = 450
@@ -81,13 +82,27 @@ function speakableParagraphs(markdown: string): string[] {
   return paragraphs
 }
 
-export function withinLimit(text: string): string {
-  if (text.length <= SPOKEN_REPLY_LIMIT) {
+/** An infinite limit never cuts. */
+export function withinLimit(text: string, limit: number = SPOKEN_REPLY_LIMIT): string {
+  if (!Number.isFinite(limit) || text.length <= limit) {
     return text
   }
-  const cut = text.slice(0, SPOKEN_REPLY_LIMIT)
+  const cut = text.slice(0, limit)
   const lastSpace = cut.lastIndexOf(' ')
   return `${(lastSpace > 0 ? cut.slice(0, lastSpace) : cut).trimEnd()}…`
+}
+
+/** Whole sentences up to the limit, or a cut between words when they would leave most of it unused. */
+function sentencesWithinLimit(text: string, limit: number): string {
+  let spoken = ''
+  for (const sentence of replySentences(text)) {
+    const next = spoken ? `${spoken} ${sentence}` : sentence
+    if (next.length > limit) {
+      break
+    }
+    spoken = next
+  }
+  return spoken.length >= limit / 2 ? spoken : withinLimit(text, limit)
 }
 
 /** What to say for a short pre-tool note: its prose, or null when it is long enough to be content. */
@@ -99,17 +114,25 @@ export function spokenProgressText(markdown: string): string | null {
 /**
  * What to say for one reply: its own spoken block when it has one, the whole speakable text when it
  * is short, and otherwise the first speakable paragraph plus the caller's localized closing line.
+ * A bot's larger `maxChars` is filled past that paragraph; an infinite one reads everything.
  */
-export function replySpeechText(markdown: string, closingSentence: string): string {
+export function replySpeechText(
+  markdown: string,
+  closingSentence: string,
+  maxChars: number = SPOKEN_REPLY_LIMIT
+): string {
   const block = spokenBlockText(markdown)
   if (block) {
     // A block is no licence to exceed the provider's input limit or the caller's patience.
-    return block.length <= SPOKEN_REPLY_LIMIT ? block : `${withinLimit(block)} ${closingSentence}`
+    return block.length <= maxChars ? block : `${withinLimit(block, maxChars)} ${closingSentence}`
   }
   const whole = speakableText(markdown)
-  if (whole.length <= SPOKEN_REPLY_LIMIT) {
+  if (whole.length <= maxChars) {
     return whole
   }
+  if (maxChars > SPOKEN_REPLY_LIMIT) {
+    return `${sentencesWithinLimit(whole, maxChars)} ${closingSentence}`
+  }
   const first = speakableParagraphs(markdown)[0] ?? whole
-  return `${withinLimit(first)} ${closingSentence}`
+  return `${withinLimit(first, maxChars)} ${closingSentence}`
 }

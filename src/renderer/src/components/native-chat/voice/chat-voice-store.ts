@@ -28,6 +28,8 @@ type ChatVoiceState = {
   dispatchLiveVoice: (event: LiveVoiceEvent) => void
   /** One session at a time: starting for another conversation replaces the running one. */
   startLiveVoice: (owner: LiveVoiceOwner, mode?: LiveVoiceMode) => void
+  /** Changes how the running session waits for the user, without ending it. */
+  setLiveVoiceMode: (mode: LiveVoiceMode) => void
   stopLiveVoice: () => void
   setLiveVoiceWorking: (working: boolean) => void
   setChatReadAloud: (on: boolean) => void
@@ -66,6 +68,12 @@ export const useChatVoiceStore = create<ChatVoiceState>((set) => ({
             })
           }
     ),
+  setLiveVoiceMode: (mode) =>
+    set((store) => {
+      const liveVoice = transitionLiveVoice(store.liveVoice, { type: 'set-mode', mode })
+      // The engine starts over with the mode, so an old failure says nothing about it.
+      return liveVoice === store.liveVoice ? store : { liveVoice, wakeWordFailure: null }
+    }),
   stopLiveVoice: () =>
     set((store) => ({
       liveVoiceOwner: null,

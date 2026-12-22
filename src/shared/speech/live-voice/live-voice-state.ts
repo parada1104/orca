@@ -19,6 +19,8 @@ export type LiveVoiceEvent =
   | { type: 'wake' }
   /** Wake-word mode: a capture that heard nobody goes back to waiting for the wake word. */
   | { type: 'stand-by' }
+  /** The quick toggle: the running session keeps its owner and its turn, only how it waits changes. */
+  | { type: 'set-mode'; mode: LiveVoiceMode }
   /** The mode's own button, its Leave control, or Esc. */
   | { type: 'stop' }
   | { type: 'mute' }
@@ -55,6 +57,20 @@ export function isWakeWordMode(state: LiveVoiceState): boolean {
 /** Where the conversation rests between turns: the open mic, or standby for the wake word. */
 function restingPhase(state: LiveVoiceState): LiveVoicePhase {
   return isWakeWordMode(state) ? 'standby' : 'listening'
+}
+
+/** An open mic goes to standby, and standby to an open mic; a turn under way finishes first. */
+function withMode(state: LiveVoiceState, mode: LiveVoiceMode): LiveVoiceState {
+  if (state.phase === 'off' || isWakeWordMode(state) === (mode === 'wake-word')) {
+    return state
+  }
+  const next: LiveVoiceState = {
+    phase: state.phase,
+    muted: state.muted,
+    ...(mode === 'wake-word' ? { mode } : {})
+  }
+  const waiting = state.phase === 'listening' || state.phase === 'standby'
+  return waiting ? { ...next, phase: restingPhase(next) } : next
 }
 
 /** Only standby hears the wake word, so the bot's own reply can never wake it. */
@@ -100,6 +116,8 @@ export function transitionLiveVoice(state: LiveVoiceState, event: LiveVoiceEvent
       return isWakeWordMode(state) && state.phase === 'listening'
         ? { ...state, phase: 'standby' }
         : state
+    case 'set-mode':
+      return withMode(state, event.mode)
     case 'stop':
       return state.phase === 'off' ? state : initialLiveVoiceState
     case 'mute':

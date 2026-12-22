@@ -25,8 +25,8 @@ export function installLiveVoiceFloatBridge(): () => void {
   }
   // Level moves are paced; everything else goes out at once, and an idle session sends nothing.
   const sync = (): void => {
-    const { owner, phase, muted, startedAt } = liveVoiceSessionSnapshot()
-    const key = JSON.stringify([owner, phase, muted, startedAt, owner && showFloat()])
+    const { owner, phase, muted, mode, startedAt } = liveVoiceSessionSnapshot()
+    const key = JSON.stringify([owner, phase, muted, mode, startedAt, owner && showFloat()])
     if (key !== lastKey) {
       lastKey = key
       publish()

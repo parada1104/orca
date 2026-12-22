@@ -56,6 +56,7 @@ import { BotSharingGroup } from './BotSharingPage'
 import { useBotComputerName } from './BotComputerPage'
 import type { BotSettingsPage } from './bot-settings-place'
 import { SettingsControlsOffContext, SettingsInsetGroup, SettingsInsetRow } from './BotSettingsRows'
+import { BotVoiceSummary } from './BotVoiceOverrideFields'
 import { BotItemsSettingsGroup } from './BotItemsSettingsGroup'
 import { BotProjectBindingGroup } from './BotProjectBindingGroup'
 import { appStoreActions } from '@/store/actions'
@@ -362,11 +363,7 @@ export function BotSettingsRoot({
         <SettingsInsetRow
           icon={<Volume2 />}
           title={t('bots.settingsView.voice.title', 'Voice (TTS override)')}
-          value={
-            bot.ttsOverride
-              ? t('bots.settingsView.voice.custom', 'Own voice')
-              : t('bots.settingsView.voice.global', 'Global settings')
-          }
+          value={<BotVoiceSummary override={bot.ttsOverride} />}
           page="voice"
           onOpen={() => open('voice')}
         />

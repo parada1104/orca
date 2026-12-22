@@ -1,32 +1,24 @@
-// Bot settings › Voice: this bot's own spoken-replies provider, model and voice over Settings › Voice.
+// Bot settings › Voice: this bot's own spoken-replies provider, model, voice and reading limit over Settings › Voice.
 import { useContext, useEffect, useRef, useState } from 'react'
 import { Loader2, Play, RotateCcw } from 'lucide-react'
 import { toast } from 'sonner'
 import { Button } from '@/components/ui/button'
-import { Input } from '@/components/ui/input'
-import {
-  Select,
-  SelectContent,
-  SelectItem,
-  SelectTrigger,
-  SelectValue
-} from '@/components/ui/select'
 import { useTranslate } from '@/i18n/use-translate'
 import type { Bot } from '../../../../../shared/bot-types'
 import type { BotUpdateParams } from '../../../../../shared/rpc-contract/bots-params'
 import { FISH_AUDIO_MODELS } from '../../../../../shared/speech/fish-audio'
 import {
-  BOT_TTS_TEXT_MAX,
   normalizeBotTtsOverride,
   resolveEffectiveTtsConfig,
   type BotTtsOverride
 } from '../../../../../shared/speech/bot-tts-override'
 import type { SpokenRepliesVendor } from '../../../../../shared/speech/speech-types'
 import { playSample } from '../../settings/voice/voice-sample-playback'
+import { BotSpokenLimitRows } from './BotSpokenLimitRows'
+import { OverrideSelect, OverrideText } from './BotVoiceOverrideFields'
 import { SettingsControlsOffContext, SettingsInsetGroup, SettingsInsetRow } from './BotSettingsRows'
 import { useGlobalTtsView } from './use-global-tts-view'
 
-const GLOBAL = 'global'
 const SAMPLE_TEXT = 'This is how your bot will sound in live mode.'
 
 type Update = (updates: BotUpdateParams['updates']) => Promise<Bot | null>
@@ -37,13 +29,13 @@ function isVendor(value: string): value is SpokenRepliesVendor {
 
 type OverrideField = 'model' | 'voice'
 
-/** Its model and voice, unless they were picked for another provider than `vendor`, which speaks now. */
+/** The override without a model and voice picked for another provider than `vendor`, which speaks now. */
 function liveFields(
   override: BotTtsOverride | undefined,
   vendor: SpokenRepliesVendor
 ): BotTtsOverride | undefined {
   const stale = !override?.provider && override?.chosenFor && override.chosenFor !== vendor
-  return stale ? undefined : override
+  return stale ? { maxSpokenChars: override.maxSpokenChars } : override
 }
 
 function withField(
@@ -57,82 +49,6 @@ function withField(
     [field]: value,
     chosenFor: vendor
   })
-}
-
-/** A typed value saved on blur or Enter; blank goes back to the global one. */
-function OverrideText({
-  value,
-  placeholder,
-  label,
-  onDraft,
-  onCommit
-}: {
-  value: string
-  placeholder: string
-  label: string
-  onDraft: (value: string) => void
-  onCommit: (value: string) => void
-}): React.JSX.Element {
-  const [draft, setDraft] = useState(value)
-  const commit = (): void => {
-    if (draft.trim() !== value) {
-      onCommit(draft.trim())
-    }
-  }
-  return (
-    <Input
-      density="compact"
-      className="w-48 max-w-full"
-      aria-label={label}
-      value={draft}
-      maxLength={BOT_TTS_TEXT_MAX}
-      placeholder={placeholder}
-      spellCheck={false}
-      onChange={(event) => {
-        setDraft(event.target.value)
-        onDraft(event.target.value)
-      }}
-      onBlur={commit}
-      onKeyDown={(event) => {
-        if (event.key === 'Enter') {
-          commit()
-        }
-      }}
-    />
-  )
-}
-
-function OverrideSelect({
-  value,
-  label,
-  globalLabel,
-  choices,
-  onChange
-}: {
-  value: string | undefined
-  label: string
-  globalLabel: string
-  choices: readonly { value: string; label: string; disabled?: boolean }[]
-  onChange: (value: string | undefined) => void
-}): React.JSX.Element {
-  return (
-    <Select
-      value={value ?? GLOBAL}
-      onValueChange={(next) => onChange(next === GLOBAL ? undefined : next)}
-    >
-      <SelectTrigger size="xs" aria-label={label}>
-        <SelectValue />
-      </SelectTrigger>
-      <SelectContent position="popper" align="end">
-        <SelectItem value={GLOBAL}>{globalLabel}</SelectItem>
-        {choices.map((choice) => (
-          <SelectItem key={choice.value} value={choice.value} disabled={choice.disabled}>
-            {choice.label}
-          </SelectItem>
-        ))}
-      </SelectContent>
-    </Select>
-  )
 }
 
 export function BotVoiceOverridePage({
@@ -293,10 +209,13 @@ export function BotVoiceOverridePage({
               label: vendorName(vendor),
               disabled: missing.includes(vendor)
             }))}
-            // Model and voice belong to one provider, so switching starts them over.
+            // Model and voice belong to one provider, so switching starts them over; the limit does not.
             onChange={(next) => {
               drafts.current = {}
-              save(next && isVendor(next) ? { provider: next } : undefined)
+              save({
+                provider: next && isVendor(next) ? next : undefined,
+                maxSpokenChars: latest.current?.maxSpokenChars
+              })
             }}
           />
         }
@@ -350,6 +269,11 @@ export function BotVoiceOverridePage({
             />
           )
         }
+      />
+      <BotSpokenLimitRows
+        key={`limit:${generation}`}
+        value={saved?.maxSpokenChars}
+        onChange={(maxSpokenChars) => save({ ...latest.current, maxSpokenChars })}
       />
       <SettingsInsetRow
         title={t('bots.settingsView.voice.speaksWith', 'Speaks with')}

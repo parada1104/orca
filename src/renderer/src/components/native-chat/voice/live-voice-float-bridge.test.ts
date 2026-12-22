@@ -2,13 +2,17 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import { useChatVoiceStore } from './chat-voice-store'
 import { installLiveVoiceFloatBridge } from './live-voice-float-bridge'
-import type { LiveVoiceFloatState } from '../../../../../shared/speech/live-voice/live-voice-float-contract'
+import type {
+  LiveVoiceFloatCommand,
+  LiveVoiceFloatState
+} from '../../../../../shared/speech/live-voice/live-voice-float-contract'
 
 const owner = { worktreeId: 'wt', tabId: 'tab', sessionId: 's1', label: 'Irma' }
 const store = () => useChatVoiceStore.getState()
 
 describe('live voice float bridge', () => {
   const published: LiveVoiceFloatState[] = []
+  let press = (_command: LiveVoiceFloatCommand): void => {}
   let uninstall = (): void => {}
 
   beforeEach(() => {
@@ -23,7 +27,10 @@ describe('live voice float bridge', () => {
             published.push(state)
             return Promise.resolve()
           }),
-          onCommand: () => () => undefined
+          onCommand: (callback: (command: LiveVoiceFloatCommand) => void) => {
+            press = callback
+            return () => undefined
+          }
         }
       }
     })
@@ -54,6 +61,15 @@ describe('live voice float bridge', () => {
       { phase: 'speaking', muted: true, startedAt: at },
       { phase: 'off', muted: false, startedAt: 0 }
     ])
+  })
+
+  it('switches mode on a press in the float and publishes it, even mid-reply', () => {
+    store().startLiveVoice(owner)
+    store().dispatchLiveVoice({ type: 'speech-start' })
+    press('toggleMode')
+    expect(published.at(-1)).toMatchObject({ phase: 'speaking', mode: 'wake-word' })
+    press('toggleMode')
+    expect(published.at(-1)).toMatchObject({ phase: 'speaking', mode: 'continuous' })
   })
 
   it('publishes the thinking the working edge causes', () => {

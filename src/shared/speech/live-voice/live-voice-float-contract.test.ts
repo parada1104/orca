@@ -5,6 +5,7 @@ const live = {
   owner: { sessionId: 's-irma', label: 'Irma' },
   phase: 'listening',
   muted: false,
+  mode: 'continuous',
   startedAt: 1_700_000_000_000,
   micLevel: 0.4,
   showFloat: true
@@ -19,6 +20,12 @@ describe('live voice float contract', () => {
     ).toBeNull()
   })
 
+  it('admits both ways of waiting for the user', () => {
+    for (const mode of ['continuous', 'wake-word']) {
+      expect(admitLiveVoiceFloatState({ ...live, mode })?.mode).toBe(mode)
+    }
+  })
+
   it('admits every phase of the session, sending included', () => {
     for (const phase of ['off', 'listening', 'sending', 'thinking', 'speaking']) {
       expect(admitLiveVoiceFloatState({ ...live, phase })?.phase).toBe(phase)
@@ -31,6 +38,8 @@ describe('live voice float contract', () => {
       'state',
       { ...live, phase: 'shouting' },
       { ...live, muted: 'no' },
+      { ...live, mode: 'push-to-talk' },
+      { ...live, mode: undefined },
       { ...live, owner: { sessionId: 7, label: 'Irma' } },
       { ...live, owner: { sessionId: 's', label: 'x'.repeat(500) } },
       { ...live, startedAt: Number.NaN },
@@ -42,7 +51,7 @@ describe('live voice float contract', () => {
   })
 
   it('knows exactly the floating window commands', () => {
-    for (const command of ['stop', 'toggleMute', 'interrupt', 'focusOwner']) {
+    for (const command of ['stop', 'toggleMute', 'toggleMode', 'interrupt', 'focusOwner']) {
       expect(isLiveVoiceFloatCommand(command)).toBe(true)
     }
     for (const command of ['start', 'delete', '', null, { command: 'stop' }]) {

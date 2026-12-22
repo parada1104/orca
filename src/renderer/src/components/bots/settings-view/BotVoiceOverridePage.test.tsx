@@ -3,6 +3,7 @@ import { cleanup, fireEvent, render, screen } from '@testing-library/react'
 import { afterEach, beforeEach, expect, it, vi } from 'vitest'
 import { makeTestBot } from '../../../../../shared/bots/bot.test-fixture'
 import type { Bot } from '../../../../../shared/bot-types'
+import { i18n, setRendererUiLanguage } from '@/i18n/i18n'
 import { BotVoiceOverridePage } from './BotVoiceOverridePage'
 
 const OPENAI_SUMMARY = {
@@ -144,4 +145,85 @@ it('Test voice keeps focus in a typed field on mousedown and still speaks the dr
   expect(update).toHaveBeenCalledTimes(1)
   expect(update).toHaveBeenLastCalledWith({ ttsOverride: typed })
   expect(speech.synthesizeSpeech).toHaveBeenLastCalledWith(expect.any(String), typed)
+})
+
+function pick(name: string, option: string): void {
+  fireEvent.keyDown(screen.getByRole('combobox', { name }), { key: 'ArrowDown' })
+  fireEvent.keyDown(screen.getByRole('option', { name: option }), { key: 'Enter' })
+}
+
+it('saves each reading-limit mode next to the voice, and a typed limit only when valid', async () => {
+  const update = vi.fn(async (): Promise<Bot | null> => null)
+  const voice = { voice: 'af_heart', chosenFor: 'openai-compatible' as const }
+  const page = (maxSpokenChars?: number) => (
+    <BotVoiceOverridePage
+      bot={makeTestBot({ ttsOverride: { ...voice, maxSpokenChars } })}
+      update={update}
+    />
+  )
+  const { rerender } = render(page())
+  await screen.findByText('Default (450 characters)')
+  expect(screen.queryByRole('textbox', { name: 'Character limit' })).toBeNull()
+  pick('Spoken reply length', 'No limit (read full reply)')
+  expect(update).toHaveBeenLastCalledWith({ ttsOverride: { ...voice, maxSpokenChars: 0 } })
+  rerender(page(0))
+  pick('Spoken reply length', 'Custom limit')
+  expect(update).toHaveBeenLastCalledWith({ ttsOverride: { ...voice, maxSpokenChars: 1000 } })
+  rerender(page(1000))
+  update.mockClear()
+  for (const bad of ['99', '10001', '0', '-200', '450.5', 'abc', '']) {
+    typeInto('Character limit', bad)
+    expect(screen.getByRole('alert').textContent).toContain('from 100 to 10000')
+  }
+  expect(update).not.toHaveBeenCalled()
+  typeInto('Character limit', '2500')
+  expect(screen.queryByRole('alert')).toBeNull()
+  expect(update).toHaveBeenLastCalledWith({ ttsOverride: { ...voice, maxSpokenChars: 2500 } })
+  rerender(page(2500))
+  pick('Spoken reply length', 'Default (450 characters)')
+  expect(update).toHaveBeenLastCalledWith({ ttsOverride: voice })
+})
+
+it('keeps the reading limit when the provider changes, the bot’s or the global one', async () => {
+  speech.getOpenAiCompatibleTtsProvider.mockResolvedValue(FISH_SUMMARY)
+  const update = vi.fn(async (): Promise<Bot | null> => null)
+  const stale = { voice: 'af_heart', chosenFor: 'openai-compatible' as const, maxSpokenChars: 0 }
+  const { rerender } = render(
+    <BotVoiceOverridePage bot={makeTestBot({ ttsOverride: stale })} update={update} />
+  )
+  await screen.findByText('Use global (Fish Audio)')
+  typeInto('Voice', 'english-coach')
+  expect(update).toHaveBeenLastCalledWith({
+    ttsOverride: { voice: 'english-coach', chosenFor: 'fish-audio', maxSpokenChars: 0 }
+  })
+  pick('Provider', 'OpenAI-compatible')
+  expect(update).toHaveBeenLastCalledWith({
+    ttsOverride: { provider: 'openai-compatible', maxSpokenChars: 0 }
+  })
+  const own = makeTestBot({ ttsOverride: { provider: 'openai-compatible', maxSpokenChars: 0 } })
+  rerender(<BotVoiceOverridePage bot={own} update={update} />)
+  pick('Provider', 'Use global (Fish Audio)')
+  expect(update).toHaveBeenLastCalledWith({ ttsOverride: { maxSpokenChars: 0 } })
+  speech.getOpenAiCompatibleTtsProvider.mockResolvedValue(OPENAI_SUMMARY)
+})
+
+it('in Spanish, resets a bot whose only override is its reading limit', async () => {
+  await setRendererUiLanguage('es')
+  try {
+    const update = vi.fn(async (): Promise<Bot | null> => null)
+    render(
+      <BotVoiceOverridePage
+        bot={makeTestBot({ ttsOverride: { maxSpokenChars: 0 } })}
+        update={update}
+      />
+    )
+    await screen.findByText('Sin límite (leer la respuesta completa)')
+    expect(screen.getByRole('combobox', { name: 'Límite de lectura en voz alta' })).toBeTruthy()
+    const reset = screen.getByRole('button', { name: 'Usar configuración global' })
+    expect(reset.hasAttribute('disabled')).toBe(false)
+    fireEvent.click(reset)
+    expect(update).toHaveBeenLastCalledWith({ ttsOverride: null })
+  } finally {
+    await i18n.changeLanguage('en')
+  }
 })

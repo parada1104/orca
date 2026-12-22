@@ -22,7 +22,12 @@ const bot: Bot = {
   chatSessionId: null,
   createdAt: 1,
   updatedAt: 1,
-  ttsOverride: { model: 'kokoro-multilingual', voice: 'af_heart', chosenFor: 'openai-compatible' }
+  ttsOverride: {
+    model: 'kokoro-multilingual',
+    voice: 'af_heart',
+    chosenFor: 'openai-compatible',
+    maxSpokenChars: 2000
+  }
 }
 
 type Recorded = { updates: unknown[]; synthesized: unknown[] }

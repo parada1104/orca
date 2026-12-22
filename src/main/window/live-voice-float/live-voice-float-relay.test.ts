@@ -6,6 +6,7 @@ const ACTIVE: LiveVoiceFloatState = {
   owner: { sessionId: 's1', label: 'Bot' },
   phase: 'listening',
   muted: false,
+  mode: 'continuous',
   startedAt: 1,
   micLevel: 0.2,
   showFloat: true

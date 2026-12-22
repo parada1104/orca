@@ -1,10 +1,11 @@
-import type { LiveVoicePhase } from './live-voice-state'
+import type { LiveVoiceMode, LiveVoicePhase } from './live-voice-state'
 
 /** What the floating window draws; the main window renderer publishes it, main relays it. */
 export type LiveVoiceFloatState = {
   owner: { sessionId: string; label: string } | null
   phase: LiveVoicePhase
   muted: boolean
+  mode: LiveVoiceMode
   /** Date.now() of the session start; 0 while off. */
   startedAt: number
   /** 0..1 */
@@ -13,7 +14,13 @@ export type LiveVoiceFloatState = {
   showFloat: boolean
 }
 
-export const LIVE_VOICE_FLOAT_COMMANDS = ['stop', 'toggleMute', 'interrupt', 'focusOwner'] as const
+export const LIVE_VOICE_FLOAT_COMMANDS = [
+  'stop',
+  'toggleMute',
+  'toggleMode',
+  'interrupt',
+  'focusOwner'
+] as const
 export type LiveVoiceFloatCommand = (typeof LIVE_VOICE_FLOAT_COMMANDS)[number]
 
 export const LIVE_VOICE_FLOAT_CHANNELS = {
@@ -37,7 +44,11 @@ const PHASES: readonly LiveVoicePhase[] = [
   'thinking',
   'speaking'
 ]
+const MODES: readonly LiveVoiceMode[] = ['continuous', 'wake-word']
 const MAX_TEXT = 200
+
+/** The floating window's size, which its pill is laid out for. */
+export const LIVE_VOICE_FLOAT_SIZE = { width: 344, height: 72 } as const
 
 function isShortText(value: unknown): value is string {
   return typeof value === 'string' && value.length <= MAX_TEXT
@@ -62,9 +73,11 @@ export function admitLiveVoiceFloatState(value: unknown): LiveVoiceFloatState | 
   const state: Record<string, unknown> = Object.fromEntries(Object.entries(value))
   const owner = admitOwner(state.owner)
   const phase = PHASES.find((candidate) => candidate === state.phase)
+  const mode = MODES.find((candidate) => candidate === state.mode)
   if (
     owner === undefined ||
     phase === undefined ||
+    mode === undefined ||
     typeof state.muted !== 'boolean' ||
     typeof state.showFloat !== 'boolean' ||
     typeof state.startedAt !== 'number' ||
@@ -78,6 +91,7 @@ export function admitLiveVoiceFloatState(value: unknown): LiveVoiceFloatState | 
     owner,
     phase,
     muted: state.muted,
+    mode,
     startedAt: state.startedAt,
     micLevel: Math.min(1, Math.max(0, state.micLevel)),
     showFloat: state.showFloat

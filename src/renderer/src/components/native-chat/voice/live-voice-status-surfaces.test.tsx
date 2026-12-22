@@ -1,8 +1,11 @@
 // @vitest-environment happy-dom
-import { cleanup, render } from '@testing-library/react'
+import { cleanup, fireEvent, render, screen } from '@testing-library/react'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import { TooltipProvider } from '@/components/ui/tooltip'
 import { LiveVoiceFloatPill } from '@/components/live-voice-float/LiveVoiceFloatPill'
+import { useAppStore } from '@/store/index'
+import { getDefaultSettings } from '../../../../../shared/orca-profiles/constants'
+import { liveVoiceListenMode } from '../../../../../shared/speech/wake-word/wake-word-config'
 import { useChatVoiceStore } from './chat-voice-store'
 import { NativeChatLiveVoiceBar } from './NativeChatLiveVoiceBar'
 import { liveVoiceSessionSnapshot } from './live-voice-session-api'
@@ -60,5 +63,43 @@ describe('live voice status surfaces', () => {
     expect(barText).toContain('02:38')
     expect(pillText).toContain(label)
     expect(pillText).toContain('02:38')
+  })
+
+  it('the bar switches the running session and the saved mode with one press each way', () => {
+    const updateSettings = vi.fn(async (updates: object) =>
+      useAppStore.setState((state) => ({
+        settings: state.settings && { ...state.settings, ...updates }
+      }))
+    )
+    useAppStore.setState({ settings: getDefaultSettings('/tmp'), updateSettings })
+    const saved = () => liveVoiceListenMode(useAppStore.getState().settings?.voice)
+    render(
+      <TooltipProvider>
+        <NativeChatLiveVoiceBar />
+      </TooltipProvider>
+    )
+    const toggle = screen.getByRole('button', { name: 'Wake word mode' })
+    expect(toggle.getAttribute('aria-pressed')).toBe('false')
+    fireEvent.click(toggle)
+    expect(toggle.getAttribute('aria-pressed')).toBe('true')
+    expect(store().liveVoice).toEqual({ phase: 'standby', muted: false, mode: 'wake-word' })
+    expect(saved()).toBe('wake-word')
+    fireEvent.click(toggle)
+    expect(toggle.getAttribute('aria-pressed')).toBe('false')
+    expect(store().liveVoice).toEqual({ phase: 'listening', muted: false })
+    expect(saved()).toBe('continuous')
+    expect(store()).toMatchObject({ liveVoiceOwner: owner, liveVoiceStartedAt: START })
+  })
+
+  it('the float shows the mode and asks for the switch', () => {
+    const onCommand = vi.fn()
+    store().setLiveVoiceMode('wake-word')
+    const state = { ...liveVoiceSessionSnapshot(), showFloat: true }
+    render(<LiveVoiceFloatPill state={state} now={NOW} onCommand={onCommand} />)
+    const toggle = screen.getByRole('button', { name: 'Wake word mode' })
+    expect(toggle.getAttribute('aria-pressed')).toBe('true')
+    expect(toggle.title).toBe('Switch to continuous listening')
+    fireEvent.click(toggle)
+    expect(onCommand.mock.calls).toEqual([['toggleMode']])
   })
 })

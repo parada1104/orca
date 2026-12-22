@@ -2,6 +2,7 @@ import { useEffect, useState } from 'react'
 import { useAppStoreKey } from '@/store/use-app-store-keys'
 import { useTranslate } from '@/i18n/use-translate'
 import { getDefaultVoiceSettings } from '../../../../../../shared/orca-profiles/constants'
+import { resolveSpokenReplyLimit } from '../../../../../../shared/speech/bot-tts-override'
 import { replySpeechText, spokenProgressText } from '../../../../../../shared/speech/spoken-block'
 import {
   isLiveVoiceActive,
@@ -62,7 +63,8 @@ export function ReadAloudSpokenReply({
     const spoken = settled
       ? replySpeechText(
           text,
-          t('components.native-chat.speakReply.restOnScreen', 'The rest is on screen.')
+          t('components.native-chat.speakReply.restOnScreen', 'The rest is on screen.'),
+          resolveSpokenReplyLimit(ttsOverride)
         )
       : progress
         ? spokenProgressText(text)
