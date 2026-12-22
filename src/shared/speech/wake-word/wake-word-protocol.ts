@@ -7,6 +7,8 @@ export type WakeWordFailureReason =
   | 'invalid-access-key'
   | 'keyword-file'
   | 'model-file'
+  /** openWakeWord's shared models could not be downloaded or failed their checksum. */
+  | 'model-download'
   | 'engine-unavailable'
   | 'failed'
 
@@ -19,6 +21,14 @@ export type WakeWordStartResult =
 export type WakeWordDetectedEvent = { sessionId: string; keywordIndex: number }
 
 export type WakeWordErrorEvent = WakeWordFailure & { sessionId: string }
+
+/** The openWakeWord files a choice needs; `downloadBytes` is what is still missing. */
+export type OpenWakeWordModelStatus = {
+  state: 'ready' | 'missing' | 'downloading'
+  downloadBytes: number
+}
+
+export type OpenWakeWordDownloadResult = { ok: true } | { ok: false; message: string }
 
 /** Never the key itself: only whether one is saved and how it is sealed. */
 export type WakeWordStatus = {
@@ -33,6 +43,9 @@ export const WAKE_WORD_IPC = {
   getStatus: 'wakeWord:getStatus',
   saveAccessKey: 'wakeWord:saveAccessKey',
   clearAccessKey: 'wakeWord:clearAccessKey',
+  getModelStatus: 'wakeWord:getModelStatus',
+  downloadModels: 'wakeWord:downloadModels',
+  pickModelFile: 'wakeWord:pickModelFile',
   start: 'wakeWord:start',
   stop: 'wakeWord:stop',
   /** Renderer → main, fire-and-forget: one engine frame of 16-bit PCM. */
@@ -45,6 +58,9 @@ export const WAKE_WORD_INVOKE_CHANNELS = [
   WAKE_WORD_IPC.getStatus,
   WAKE_WORD_IPC.saveAccessKey,
   WAKE_WORD_IPC.clearAccessKey,
+  WAKE_WORD_IPC.getModelStatus,
+  WAKE_WORD_IPC.downloadModels,
+  WAKE_WORD_IPC.pickModelFile,
   WAKE_WORD_IPC.start,
   WAKE_WORD_IPC.stop
 ] as const

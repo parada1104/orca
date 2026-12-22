@@ -46,6 +46,7 @@ const PACKAGED_RUNTIME_PACKAGE_ROOTS = [
   'i18next',
   'jsonc-parser',
   'node-pty',
+  'onnxruntime-web',
   'smol-toml',
   'ssh2',
   'tweetnacl',
@@ -162,6 +163,12 @@ function resolvePackageJsonPath(packageName, fromDir = projectDir) {
   return packageJsonPath
 }
 
+// Declared by a package but never required by the files Orca ships of it.
+const UNUSED_RUNTIME_DEPENDENCIES = {
+  // Its Node entry inlines the rest and requires only onnxruntime-common.
+  'onnxruntime-web': ['flatbuffers', 'guid-typescript', 'long', 'platform', 'protobufjs']
+}
+
 function readPackage(packageName, fromDir = projectDir) {
   const packageJsonPath = resolvePackageJsonPath(packageName, fromDir)
   const packageDir = realpathSync(dirname(packageJsonPath))
@@ -169,7 +176,9 @@ function readPackage(packageName, fromDir = projectDir) {
   return {
     name: packageJson.name ?? packageName,
     packageDir,
-    dependencies: Object.keys(packageJson.dependencies ?? {})
+    dependencies: Object.keys(packageJson.dependencies ?? {}).filter(
+      (name) => !UNUSED_RUNTIME_DEPENDENCIES[packageName]?.includes(name)
+    )
   }
 }
 

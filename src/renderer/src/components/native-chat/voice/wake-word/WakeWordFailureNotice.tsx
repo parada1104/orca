@@ -8,6 +8,7 @@ import { useChatVoiceStore } from '../chat-voice-store'
 const DETAILED_REASONS: ReadonlySet<WakeWordFailureReason> = new Set([
   'keyword-file',
   'model-file',
+  'model-download',
   'failed'
 ])
 
@@ -22,7 +23,7 @@ export function WakeWordFailureNotice(): React.JSX.Element | null {
   const messages: Record<WakeWordFailureReason, string> = {
     'not-configured': t(
       'components.native-chat.liveVoice.wakeWord.notConfigured',
-      'Wake word mode needs a provider. Choose Picovoice in Settings → Voice.'
+      'Wake word mode needs a provider. Choose one in Settings → Voice.'
     ),
     'no-access-key': t(
       'components.native-chat.liveVoice.wakeWord.noAccessKey',
@@ -38,7 +39,11 @@ export function WakeWordFailureNotice(): React.JSX.Element | null {
     ),
     'model-file': t(
       'components.native-chat.liveVoice.wakeWord.modelFile',
-      'The wake word language model could not be used. Check its path in Settings → Voice.'
+      'A wake word model file could not be used. Check it in Settings → Voice.'
+    ),
+    'model-download': t(
+      'components.native-chat.liveVoice.wakeWord.modelDownload',
+      'The wake word models could not be downloaded. Check your connection, then start live mode again.'
     ),
     'engine-unavailable': t(
       'components.native-chat.liveVoice.wakeWord.engineUnavailable',

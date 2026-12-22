@@ -1,10 +1,12 @@
+import type { OpenWakeWordEngineConfig } from '../../../shared/speech/wake-word/openwakeword-config'
 import type { WakeWordEngineConfig } from '../../../shared/speech/wake-word/wake-word-config'
 import type {
   WakeWordDetectedEvent,
   WakeWordErrorEvent,
   WakeWordStartResult
 } from '../../../shared/speech/wake-word/wake-word-protocol'
-import { wakeWordFailureOf } from './wake-word-provider'
+import type { OpenWakeWordModelFiles } from './openwakeword/openwakeword-networks'
+import { wakeWordFailureOf, type WakeWordLaunchConfig } from './wake-word-provider'
 import type { StartWakeWordEngine, WakeWordEngine } from './wake-word-worker-engine'
 
 export type WakeWordSessionSink = {
@@ -15,8 +17,11 @@ export type WakeWordSessionSink = {
 type Session = { engine: WakeWordEngine | null; stopped: boolean }
 
 type WakeWordSessionHostDeps = {
+  /** Whether Porcupine ships for this computer; openWakeWord runs anywhere. */
   available: () => boolean
   readAccessKey: () => Promise<string | null>
+  /** Makes sure the model files exist, downloading the shared ones on first use. */
+  openWakeWordFiles: (model: OpenWakeWordEngineConfig['model']) => Promise<OpenWakeWordModelFiles>
   startEngine: StartWakeWordEngine
 }
 
@@ -54,10 +59,21 @@ export function createWakeWordSessionHost(deps: WakeWordSessionHostDeps): WakeWo
     session.engine?.stop()
   }
 
+  /** What the engine needs beyond its config; a null key means Porcupine has none saved. */
+  const prepare = async (
+    config: WakeWordEngineConfig
+  ): Promise<{ launch: WakeWordLaunchConfig; accessKey: string | null }> =>
+    config.provider === 'openwakeword'
+      ? {
+          launch: { ...config, files: await deps.openWakeWordFiles(config.model) },
+          accessKey: ''
+        }
+      : { launch: config, accessKey: await deps.readAccessKey() }
+
   return {
     start: async (sessionId, config, sink) => {
       stop(sessionId)
-      if (!deps.available()) {
+      if (config.provider === 'picovoice' && !deps.available()) {
         return {
           ok: false,
           reason: 'engine-unavailable',
@@ -68,12 +84,13 @@ export function createWakeWordSessionHost(deps: WakeWordSessionHostDeps): WakeWo
       sessions.set(sessionId, session)
       let accessKey: string | null = null
       try {
-        accessKey = await deps.readAccessKey()
-        // A stop or a newer start while the key was read owns the id now.
+        const prepared = await prepare(config)
+        accessKey = prepared.accessKey
+        // A stop or a newer start while the key or models were fetched owns the id now.
         if (session.stopped || sessions.get(sessionId) !== session) {
           return { ok: false, reason: 'failed', message: 'Stopped before the engine was ready' }
         }
-        if (!accessKey) {
+        if (accessKey === null) {
           sessions.delete(sessionId)
           return {
             ok: false,
@@ -81,7 +98,7 @@ export function createWakeWordSessionHost(deps: WakeWordSessionHostDeps): WakeWo
             message: 'Add your Picovoice AccessKey in Settings → Voice'
           }
         }
-        const engine = await deps.startEngine(config, accessKey, {
+        const engine = await deps.startEngine(prepared.launch, accessKey, {
           onDetected: (keywordIndex) => {
             if (!session.stopped) {
               sink.detected({ sessionId, keywordIndex })

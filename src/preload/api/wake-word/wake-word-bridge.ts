@@ -1,8 +1,11 @@
 import { ipcRenderer } from 'electron'
 import { subscribeToIpc } from '../subscribe-to-ipc'
+import type { OpenWakeWordPreset } from '../../../shared/speech/wake-word/openwakeword-config'
 import type { WakeWordEngineConfig } from '../../../shared/speech/wake-word/wake-word-config'
 import {
   WAKE_WORD_IPC,
+  type OpenWakeWordDownloadResult,
+  type OpenWakeWordModelStatus,
   type WakeWordDetectedEvent,
   type WakeWordErrorEvent,
   type WakeWordStartResult,
@@ -15,6 +18,11 @@ export const wakeWordApi = {
   saveAccessKey: (accessKey: string): Promise<void> =>
     ipcRenderer.invoke(WAKE_WORD_IPC.saveAccessKey, accessKey),
   clearAccessKey: (): Promise<void> => ipcRenderer.invoke(WAKE_WORD_IPC.clearAccessKey),
+  getModelStatus: (preset: OpenWakeWordPreset | null): Promise<OpenWakeWordModelStatus> =>
+    ipcRenderer.invoke(WAKE_WORD_IPC.getModelStatus, preset),
+  downloadModels: (preset: OpenWakeWordPreset | null): Promise<OpenWakeWordDownloadResult> =>
+    ipcRenderer.invoke(WAKE_WORD_IPC.downloadModels, preset),
+  pickModelFile: (): Promise<string | null> => ipcRenderer.invoke(WAKE_WORD_IPC.pickModelFile),
   start: (sessionId: string, config: WakeWordEngineConfig): Promise<WakeWordStartResult> =>
     ipcRenderer.invoke(WAKE_WORD_IPC.start, sessionId, config),
   feed: (sessionId: string, frame: Int16Array): void => {

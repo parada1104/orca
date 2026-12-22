@@ -1,8 +1,16 @@
 import type { VoiceSettings } from '../speech-types'
 import type { LiveVoiceMode } from '../live-voice/live-voice-state'
+import {
+  admitOpenWakeWordEngineConfig,
+  resolveOpenWakeWordEngineConfig,
+  type OpenWakeWordEngineConfig
+} from './openwakeword-config'
+import { expandHomePath, isWakeWordFilePath } from './wake-word-file-paths'
 import type { WakeWordFailureReason } from './wake-word-protocol'
 
-export type WakeWordProviderId = 'none' | 'picovoice'
+export type WakeWordProviderId = 'openwakeword' | 'picovoice'
+/** Free, offline and keyless, so wake word works without any setup. */
+export const DEFAULT_WAKE_WORD_PROVIDER: WakeWordProviderId = 'openwakeword'
 
 /** Porcupine's bundled English keywords; each ships as a .ppn inside @picovoice/porcupine-node. */
 export const PICOVOICE_BUILTIN_KEYWORDS = [
@@ -32,20 +40,20 @@ export const PICOVOICE_CONSOLE_URL = 'https://console.picovoice.ai/'
 /** Language models (.pv) for non-English keywords, such as porcupine_params_es.pv. */
 export const PICOVOICE_MODELS_URL = 'https://github.com/Picovoice/porcupine/tree/master/lib/common'
 
-const MAX_PATH_CHARS = 4096
-
 export type WakeWordKeyword =
   | { kind: 'builtin'; name: PicovoiceBuiltinKeyword }
   | { kind: 'file'; path: string }
 
-/** Everything the engine needs but the AccessKey, which main reads from its sealed file. */
-export type WakeWordEngineConfig = {
+/** Everything Porcupine needs but the AccessKey, which main reads from its sealed file. */
+export type PicovoiceEngineConfig = {
   provider: 'picovoice'
   keyword: WakeWordKeyword
   /** Porcupine language model (.pv); empty uses the bundled English one. */
   modelPath: string
   sensitivity: number
 }
+
+export type WakeWordEngineConfig = OpenWakeWordEngineConfig | PicovoiceEngineConfig
 
 export function isPicovoiceBuiltinKeyword(value: unknown): value is PicovoiceBuiltinKeyword {
   return PICOVOICE_BUILTIN_KEYWORDS.some((keyword) => keyword === value)
@@ -60,29 +68,11 @@ export function clampWakeWordSensitivity(value: unknown): number {
 }
 
 export function wakeWordProviderOf(voice: VoiceSettings | undefined): WakeWordProviderId {
-  return voice?.wakeWordProvider === 'picovoice' ? 'picovoice' : 'none'
+  return voice?.wakeWordProvider === 'picovoice' ? 'picovoice' : DEFAULT_WAKE_WORD_PROVIDER
 }
 
 export function liveVoiceListenMode(voice: VoiceSettings | undefined): LiveVoiceMode {
   return voice?.liveVoiceListenMode === 'wake-word' ? 'wake-word' : 'continuous'
-}
-
-function hasExtension(path: string, extension: string): boolean {
-  return path.toLowerCase().endsWith(extension)
-}
-
-function isAbsolutePath(path: string): boolean {
-  return path.startsWith('/') || /^[A-Za-z]:[\\/]/.test(path) || path.startsWith('\\\\')
-}
-
-/** A keyword file the engine may open: absolute, a .ppn, and of sane length. */
-export function isKeywordFilePath(path: string): boolean {
-  return path.length <= MAX_PATH_CHARS && isAbsolutePath(path) && hasExtension(path, '.ppn')
-}
-
-/** A language model the engine may open: absolute, a .pv, and of sane length. */
-export function isModelFilePath(path: string): boolean {
-  return path.length <= MAX_PATH_CHARS && isAbsolutePath(path) && hasExtension(path, '.pv')
 }
 
 /** The bot's own keyword file, then the shared custom one, then a built-in keyword. */
@@ -103,13 +93,16 @@ function resolveKeyword(voice: VoiceSettings, botId: string | null): WakeWordKey
   }
 }
 
-/** The engine config for one session, or null while no wake-word provider is chosen. */
+/** The engine config for one session, or null before the voice settings load. */
 export function resolveWakeWordEngineConfig(
   voice: VoiceSettings | undefined,
   botId: string | null = null
 ): WakeWordEngineConfig | null {
-  if (!voice || wakeWordProviderOf(voice) === 'none') {
+  if (!voice) {
     return null
+  }
+  if (wakeWordProviderOf(voice) === 'openwakeword') {
+    return resolveOpenWakeWordEngineConfig(voice, botId)
   }
   return {
     provider: 'picovoice',
@@ -117,14 +110,6 @@ export function resolveWakeWordEngineConfig(
     modelPath: voice.wakeWordModelPath?.trim() ?? '',
     sensitivity: clampWakeWordSensitivity(voice.wakeWordSensitivity)
   }
-}
-
-/** A leading ~ means the user's home, as in a shell; the renderer cannot know where that is. */
-export function expandHomePath(path: string, homeDir: string | null): string {
-  if (!homeDir || !path.startsWith('~/')) {
-    return path
-  }
-  return homeDir.replace(/[\\/]+$/, '') + path.slice(1)
 }
 
 export type WakeWordConfigAdmission =
@@ -140,7 +125,7 @@ function admitKeyword(value: unknown, homeDir: string | null): WakeWordKeyword |
   }
   if (value.kind === 'file' && 'path' in value && typeof value.path === 'string') {
     const path = expandHomePath(value.path, homeDir)
-    return isKeywordFilePath(path) ? { kind: 'file', path } : value.path
+    return isWakeWordFilePath(path, '.ppn') ? { kind: 'file', path } : value.path
   }
   return null
 }
@@ -158,6 +143,9 @@ export function admitWakeWordEngineConfig(
     return malformed
   }
   const record: Record<string, unknown> = Object.fromEntries(Object.entries(value))
+  if (record.provider === 'openwakeword') {
+    return admitOpenWakeWordEngineConfig(record, homeDir)
+  }
   if (record.provider !== 'picovoice') {
     return { ok: false, reason: 'not-configured', message: 'Choose a wake-word provider' }
   }
@@ -173,7 +161,7 @@ export function admitWakeWordEngineConfig(
     return malformed
   }
   const modelPath = expandHomePath(record.modelPath, homeDir)
-  if (modelPath !== '' && !isModelFilePath(modelPath)) {
+  if (modelPath !== '' && !isWakeWordFilePath(modelPath, '.pv')) {
     return {
       ok: false,
       reason: 'model-file',

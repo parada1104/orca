@@ -24723,14 +24723,15 @@
         "ack8": "Lo estoy mirando.",
         "standby": "Esperando la palabra de activación",
         "wakeWord": {
-          "notConfigured": "El modo con palabra de activación necesita un proveedor. Elige Picovoice en Ajustes → Voz.",
+          "notConfigured": "El modo con palabra de activación necesita un proveedor. Elige uno en Ajustes → Voz.",
           "noAccessKey": "Añade tu AccessKey de Picovoice en Ajustes → Voz para usar el modo con palabra de activación.",
           "invalidAccessKey": "Picovoice no aceptó la AccessKey. Revísala en Ajustes → Voz.",
           "keywordFile": "No se pudo usar el archivo de la palabra de activación. Revisa su ruta en Ajustes → Voz.",
-          "modelFile": "No se pudo usar el modelo de idioma de la palabra de activación. Revisa su ruta en Ajustes → Voz.",
+          "modelFile": "No se pudo usar un archivo de modelo de la palabra de activación. Revísalo en Ajustes → Voz.",
           "engineUnavailable": "El motor de palabra de activación no está disponible en este equipo.",
           "failed": "El motor de palabra de activación se detuvo. Sal del modo en vivo y vuelve a iniciarlo.",
-          "openSettings": "Ajustes de voz"
+          "openSettings": "Ajustes de voz",
+          "modelDownload": "No se pudieron descargar los modelos de la palabra de activación. Revisa tu conexión y vuelve a iniciar el modo en vivo."
         }
       }
     },
@@ -25458,9 +25459,8 @@
           "listenMode": "El modo en vivo escucha",
           "modeContinuous": "Todo el tiempo",
           "modeWakeWord": "Tras la palabra de activación",
-          "unconfigured": "El modo con palabra de activación necesita Picovoice y tu AccessKey (abajo). Mientras tanto, el modo en vivo espera sin escuchar; el modo en vivo continuo, el dictado y la lectura en voz alta siguen funcionando.",
+          "unconfigured": "Picovoice necesita tu AccessKey (abajo). Mientras tanto, el modo en vivo espera sin escuchar; el modo en vivo continuo, el dictado y la lectura en voz alta siguen funcionando.",
           "provider": "Motor de palabra de activación",
-          "providerNone": "Ninguno",
           "unavailable": "Porcupine no funciona en este equipo (es compatible con macOS, Windows y Linux Intel de 64 bits).",
           "keyword": "Palabra de activación",
           "customKeyword": "Archivo de palabra personalizado",
@@ -25486,7 +25486,27 @@
           "perBotPlaceholder": "Palabra compartida",
           "perBotAria": "Archivo de palabra para {{name}}",
           "providerPicovoice": "Picovoice Porcupine",
-          "keywordFilePlaceholder": "/Users/yo/oye-irma_es_mac.ppn"
+          "keywordFilePlaceholder": "/Users/yo/oye-irma_es_mac.ppn",
+          "providerOpenWakeWord": "openWakeWord (Local · Gratis)",
+          "chooseFile": "Elegir…",
+          "perBotChooseFile": "Elegir un archivo de palabra para {{name}}",
+          "chooseModelFile": "Elegir un archivo de modelo",
+          "models": "Modelos de voz",
+          "modelsHelp": "openWakeWord escucha en este equipo y no necesita cuenta. Sus modelos se descargan una sola vez, ahora o la primera vez que el modo en vivo espere la palabra de activación.",
+          "modelsFailed": "No se pudieron descargar los modelos. Revisa tu conexión e inténtalo de nuevo.",
+          "modelsReady": "Descargados",
+          "modelsDownloading": "Descargando…",
+          "modelsDownload": "Descargar ({{size}} MB)",
+          "modelsDownloadPlain": "Descargar",
+          "presetHelp": "Las frases incluidas están en inglés y su licencia es de uso no comercial (CC BY-NC-SA 4.0). Tu propio modelo puede ser cualquier frase.",
+          "customModel": "Mi propio modelo (.onnx)",
+          "onnxFile": "Archivo del modelo (.onnx)",
+          "onnxFileHelp": "Entrena gratis una frase como \"oye Irma\" en Google Colab: abre el cuaderno, escribe la frase, ejecútalo, descarga el .onnx y elígelo aquí. Mientras tanto, la palabra de activación es \"hey jarvis\".",
+          "colabGuide": "Guía de Colab paso a paso",
+          "onnxFileInvalid": "Usa la ruta completa a un archivo .onnx, como ~/wake-words/oye-irma.onnx.",
+          "onnxFilePlaceholder": "~/wake-words/oye-irma.onnx",
+          "threshold": "Umbral de detección",
+          "thresholdHelp": "Qué tan segura debe ser la detección para activarse. Súbelo si se activa por error; bájalo si no te detecta."
         }
       },
       "advanced": {

@@ -86,6 +86,8 @@ allowBuilds:
   koffi: false
   msw: false
   node-pty: true
+  # onnxruntime-web's Node entry never loads it; its postinstall only prints a version warning.
+  protobufjs: false
   ssh2: false
   '@orca/windows-notifications': false
   '@orca/windows-power': false

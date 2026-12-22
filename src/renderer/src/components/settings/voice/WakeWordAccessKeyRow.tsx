@@ -80,10 +80,10 @@ export function WakeWordAccessKeyRow({
         </>
       }
       control={
-        <div className="flex items-center gap-2">
+        <div className="flex max-w-full items-center gap-2">
           <Input
             type="password"
-            className="h-8 w-56"
+            className="h-8 w-56 min-w-0"
             value={draft}
             autoComplete="off"
             aria-label={t('components.settings.voice.wakeWord.accessKey', 'Picovoice AccessKey')}

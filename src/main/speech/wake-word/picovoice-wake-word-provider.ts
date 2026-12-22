@@ -1,4 +1,4 @@
-import type { WakeWordEngineConfig } from '../../../shared/speech/wake-word/wake-word-config'
+import type { PicovoiceEngineConfig } from '../../../shared/speech/wake-word/wake-word-config'
 import { clampWakeWordSensitivity } from '../../../shared/speech/wake-word/wake-word-config'
 import {
   WakeWordStartError,
@@ -72,7 +72,7 @@ function porcupineStartError(error: unknown, accessKey: string): WakeWordStartEr
 }
 
 async function keywordArgument(
-  config: WakeWordEngineConfig,
+  config: PicovoiceEngineConfig,
   fileExists: PicovoiceProviderDeps['fileExists']
 ): Promise<string> {
   if (config.keyword.kind === 'builtin') {
@@ -86,7 +86,9 @@ async function keywordArgument(
 }
 
 /** Picovoice Porcupine: on-device wake words, licensed per AccessKey. */
-export function createPicovoiceWakeWordProvider(deps: PicovoiceProviderDeps): WakeWordProvider {
+export function createPicovoiceWakeWordProvider(
+  deps: PicovoiceProviderDeps
+): WakeWordProvider<PicovoiceEngineConfig> {
   return {
     id: 'picovoice',
     create: async (config, accessKey): Promise<WakeWordDetector> => {

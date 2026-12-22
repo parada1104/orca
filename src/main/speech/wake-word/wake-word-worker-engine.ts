@@ -1,18 +1,19 @@
 import type { Worker } from 'node:worker_threads'
-import type { WakeWordEngineConfig } from '../../../shared/speech/wake-word/wake-word-config'
 import type { WakeWordFailure } from '../../../shared/speech/wake-word/wake-word-protocol'
 import { spawnWorkerThread } from '../../worker-threads/worker-thread-spawn'
 import {
   currentWorkerEntryLayout,
   resolveWorkerThreadEntryPath
 } from '../../worker-threads/worker-thread-entry-path'
-import { WakeWordStartError } from './wake-word-provider'
+import { WakeWordStartError, type WakeWordLaunchConfig } from './wake-word-provider'
 import type { WakeWordWorkerReply, WakeWordWorkerRequest } from './wake-word-worker-protocol'
 
 // Porcupine validates the AccessKey online while it starts; a dead network must not hang standby.
 const START_TIMEOUT_MS = 20_000
 // How long a new run waits for an earlier run's release before it goes ahead anyway.
 const STOP_GRACE_MS = 1000
+// Two to five seconds of audio, by engine; a worker further behind loses frames, not memory.
+const MAX_UNHEARD_FRAMES = 64
 
 export type WakeWordEngine = {
   readonly frameLength: number
@@ -27,7 +28,7 @@ export type WakeWordEngineEvents = {
 }
 
 export type StartWakeWordEngine = (
-  config: WakeWordEngineConfig,
+  config: WakeWordLaunchConfig,
   accessKey: string,
   events: WakeWordEngineEvents
 ) => Promise<WakeWordEngine>
@@ -48,6 +49,8 @@ type Run = {
   events: WakeWordEngineEvents
   ready: boolean
   ended: boolean
+  /** Frames sent and not yet heard: in the port's queue or being scored. */
+  unheard: number
   resolve: (engine: WakeWordEngine) => void
   reject: (error: Error) => void
   startTimer?: ReturnType<typeof setTimeout>
@@ -139,14 +142,17 @@ export function createSharedWakeWordWorkerEngine(
     if (run.ended) {
       return
     }
-    if (reply.type === 'ready' && !run.ready) {
+    if (reply.type === 'heard') {
+      run.unheard -= 1
+    } else if (reply.type === 'ready' && !run.ready) {
       run.ready = true
       clearTimeout(run.startTimer)
       run.resolve({
         frameLength: reply.frameLength,
         sampleRate: reply.sampleRate,
         feed: (frame) => {
-          if (!run.ended && worker) {
+          if (!run.ended && worker && run.unheard < MAX_UNHEARD_FRAMES) {
+            run.unheard += 1
             worker.postMessage({
               type: 'frame',
               runId: run.id,
@@ -209,6 +215,7 @@ export function createSharedWakeWordWorkerEngine(
         events,
         ready: false,
         ended: false,
+        unheard: 0,
         resolve,
         reject,
         stopSettled,

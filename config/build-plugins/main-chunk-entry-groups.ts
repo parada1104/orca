@@ -74,7 +74,7 @@ export const WATCHDOG_WORKER_ENTRY_NAMES = ['main-thread-hang-watchdog-entry'] a
 // The dictation worker reaches only a few KB of speech helpers it shares with main; its own bucket
 // keeps it from loading the ~1 MB codex/profile-state/scanner closure behind packed-worker-zodfree.
 export const STT_WORKER_ENTRY_NAMES = ['stt-worker'] as const
-// The wake-word worker needs only its Porcupine adapter; like stt-worker it stays off packed-worker-zodfree.
+// The wake-word worker needs only its engine adapters; like stt-worker it stays off packed-worker-zodfree.
 export const WAKE_WORD_WORKER_ENTRY_NAMES = ['wake-word-worker-entry'] as const
 
 // Isolate session-scanner and session-search workers from mega CLI/daemon/worker startup bundles

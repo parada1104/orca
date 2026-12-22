@@ -23,8 +23,24 @@ const RUNTIME_PACKAGE_EXCLUDED_FILES = {
   }
 }
 
+/** The only files a runtime package needs, for one that also ships every other build of itself. */
+const RUNTIME_PACKAGE_INCLUDED_FILES = {
+  // 150 MB of browser, WebGPU and WebGL builds; the wake-word worker loads the Node entry on plain WASM.
+  'onnxruntime-web': [
+    'package.json',
+    'dist/ort.node.min.js',
+    'dist/ort.node.min.mjs',
+    'dist/ort-wasm-simd-threaded.mjs',
+    'dist/ort-wasm-simd-threaded.wasm'
+  ]
+}
+
 /** extraResources filter patterns that keep `packageName`'s excluded files out of the copy. */
 function runtimePackageExcludeFilter(packageName, electronPlatformName) {
+  const included = RUNTIME_PACKAGE_INCLUDED_FILES[packageName]
+  if (included) {
+    return included
+  }
   const excluded = RUNTIME_PACKAGE_EXCLUDED_FILES[packageName]
   if (!excluded) {
     return []

@@ -3,11 +3,12 @@ import {
   existsSync,
   mkdirSync,
   mkdtempSync,
+  readFileSync,
   realpathSync,
   rmSync,
   writeFileSync
 } from 'node:fs'
-import { createRequire } from 'node:module'
+import { createRequire, isBuiltin } from 'node:module'
 import { tmpdir } from 'node:os'
 import { join, relative, sep } from 'node:path'
 import { afterEach, describe, expect, it } from 'vitest'
@@ -31,6 +32,27 @@ describe('packaged runtime node_modules prune', () => {
 
   afterEach(() => {
     rmSync(resourcesDir, { recursive: true, force: true })
+  })
+
+  it('ships of onnxruntime-web only files that exist and import nothing left out', () => {
+    resourcesDir = realpathSync(mkdtempSync(join(tmpdir(), 'orca-onnxruntime-')))
+    const resources = createPackagedRuntimeNodeModuleResources('darwin')
+    const { from, filter } = resources.find(
+      ({ to }) => to === join('node_modules', 'onnxruntime-web')
+    )
+    expect(filter.filter((file) => !existsSync(join(from, file)))).toEqual([])
+    const shipped = new Set(resources.map(({ to }) => to.split(sep).slice(1).join('/')))
+    const imported = filter
+      .filter((file) => /\.m?js$/.test(file))
+      .flatMap((file) => [
+        ...readFileSync(join(from, file), 'utf8').matchAll(
+          /(?:from|require\(|import\() *"([^"]+)"/g
+        )
+      ])
+      .map(([, specifier]) => specifier)
+      .filter((specifier) => !isBuiltin(specifier) && !specifier.startsWith('.'))
+    expect([...new Set(imported)]).toEqual(['onnxruntime-common'])
+    expect(shipped).toContain('onnxruntime-common')
   })
 
   it('flags only imports whose target the prune deleted', () => {
