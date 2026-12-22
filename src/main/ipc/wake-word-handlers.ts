@@ -1,6 +1,7 @@
 import { app, ipcMain, type WebContents } from 'electron'
 import { access } from 'node:fs/promises'
 import { homedir } from 'node:os'
+import { join } from 'node:path'
 import { admitWakeWordEngineConfig } from '../../shared/speech/wake-word/wake-word-config'
 import {
   WAKE_WORD_INVOKE_CHANNELS,
@@ -8,6 +9,8 @@ import {
   type WakeWordStartResult,
   type WakeWordStatus
 } from '../../shared/speech/wake-word/wake-word-protocol'
+import type { VoiceSettings } from '../../shared/speech/speech-types'
+import type { OpenWakeWordModelStore } from '../speech/wake-word/openwakeword/openwakeword-model-store'
 import type { WakeWordSessionHost } from '../speech/wake-word/wake-word-session-host'
 import { registerLazyIpcHandleGroup } from './lazy-ipc-handle-group'
 
@@ -15,8 +18,26 @@ function sessionIdOf(value: unknown): string | null {
   return typeof value === 'string' && value.length > 0 && value.length <= 200 ? value : null
 }
 
+/** The model store sits beside the speech models, wherever the user keeps those. */
+async function openModelStore(settings: WakeWordSettingsStore): Promise<OpenWakeWordModelStore> {
+  const [{ OpenWakeWordModelStore }, speech, { openElectronSpeechDownloadRequest }] =
+    await Promise.all([
+      import('../speech/wake-word/openwakeword/openwakeword-model-store'),
+      import('../speech/speech-runtime-service'),
+      import('../host/electron-speech-services')
+    ])
+  await speech.ensureSpeechServiceFactories()
+  const modelsDir = speech.getSpeechModelManager(settings).getModelsDir()
+  return new OpenWakeWordModelStore(
+    join(modelsDir, 'wake-word', 'openwakeword'),
+    openElectronSpeechDownloadRequest
+  )
+}
+
+type WakeWordSettingsStore = { getSettings: () => { voice?: VoiceSettings } }
+
 /** Wake-word IPC: the engine and its key load on first use; frames before a start are dropped. */
-export function registerLazyWakeWordHandlers(): void {
+export function registerLazyWakeWordHandlers(settings: WakeWordSettingsStore): void {
   let host: WakeWordSessionHost | null = null
   const watchedSenders = new WeakSet<WebContents>()
   const owners = new Map<string, WebContents>()
@@ -29,13 +50,28 @@ export function registerLazyWakeWordHandlers(): void {
   })
 
   registerLazyIpcHandleGroup(WAKE_WORD_INVOKE_CHANNELS, async (ipc) => {
-    const [keys, { createWakeWordSessionHost }, { createSharedWakeWordWorkerEngine }, picovoice] =
-      await Promise.all([
-        import('../speech/wake-word/picovoice-access-key-store'),
-        import('../speech/wake-word/wake-word-session-host'),
-        import('../speech/wake-word/wake-word-worker-engine'),
-        import('../speech/wake-word/picovoice-wake-word-provider')
-      ])
+    const [
+      keys,
+      { createWakeWordSessionHost },
+      { createSharedWakeWordWorkerEngine },
+      picovoice,
+      { registerWakeWordModelHandlers }
+    ] = await Promise.all([
+      import('../speech/wake-word/picovoice-access-key-store'),
+      import('../speech/wake-word/wake-word-session-host'),
+      import('../speech/wake-word/wake-word-worker-engine'),
+      import('../speech/wake-word/picovoice-wake-word-provider'),
+      import('./wake-word-model-handlers')
+    ])
+    let modelStore: Promise<OpenWakeWordModelStore> | null = null
+    const models = (): Promise<OpenWakeWordModelStore> => {
+      modelStore ??= openModelStore(settings).catch((error: unknown) => {
+        modelStore = null
+        throw error
+      })
+      return modelStore
+    }
+    registerWakeWordModelHandlers(ipc, models)
     const available = (): boolean =>
       picovoice.picovoiceSupportsPlatform(process.platform, process.arch)
     const engine = createSharedWakeWordWorkerEngine()
@@ -44,6 +80,7 @@ export function registerLazyWakeWordHandlers(): void {
     const sessions = createWakeWordSessionHost({
       available,
       readAccessKey: keys.readPicovoiceAccessKey,
+      openWakeWordFiles: async (model) => (await models()).filesForModel(model),
       startEngine: engine.start
     })
     host = sessions
@@ -104,8 +141,9 @@ export function registerLazyWakeWordHandlers(): void {
         const { config } = admission
         const sender = event.sender
         watchSender(sender)
-        if (config.keyword.kind === 'file') {
-          const exists = await access(config.keyword.path).then(
+        const keyword = config.provider === 'openwakeword' ? config.model : config.keyword
+        if (keyword.kind === 'file') {
+          const exists = await access(keyword.path).then(
             () => true,
             () => false
           )
@@ -113,7 +151,7 @@ export function registerLazyWakeWordHandlers(): void {
             return {
               ok: false,
               reason: 'keyword-file',
-              message: `Keyword file not found: ${config.keyword.path}`
+              message: `Keyword file not found: ${keyword.path}`
             }
           }
         }

@@ -1,4 +1,5 @@
 import { useEffect, useState } from 'react'
+import { Button } from '../../ui/button'
 import { Input } from '../../ui/input'
 
 type WakeWordPathInputProps = {
@@ -7,6 +8,8 @@ type WakeWordPathInputProps = {
   placeholder: string
   ariaLabel: string
   disabled?: boolean
+  /** Opens a file picker beside the field; null from it means canceled. */
+  picker?: { label: string; ariaLabel: string; pick: () => Promise<string | null> }
   /** Saved on blur or Enter, so typing a path never writes settings per keystroke. */
   onCommit: (value: string) => void
 }
@@ -17,6 +20,7 @@ export function WakeWordPathInput({
   placeholder,
   ariaLabel,
   disabled,
+  picker,
   onCommit
 }: WakeWordPathInputProps): React.JSX.Element {
   const [draft, setDraft] = useState(value)
@@ -27,11 +31,11 @@ export function WakeWordPathInput({
       onCommit(next)
     }
   }
-  return (
+  const input = (
     <Input
       id={id}
       variant="code"
-      className="h-8 w-72"
+      className="h-8 w-72 max-w-full min-w-0"
       value={draft}
       placeholder={placeholder}
       aria-label={ariaLabel}
@@ -45,5 +49,29 @@ export function WakeWordPathInput({
         }
       }}
     />
+  )
+  if (!picker) {
+    return input
+  }
+  return (
+    <div className="flex max-w-full items-center gap-2">
+      {input}
+      <Button
+        type="button"
+        size="sm"
+        variant="outline"
+        disabled={disabled}
+        aria-label={picker.ariaLabel}
+        onClick={() => {
+          void picker.pick().then((path) => {
+            if (path) {
+              onCommit(path)
+            }
+          })
+        }}
+      >
+        {picker.label}
+      </Button>
+    </div>
   )
 }

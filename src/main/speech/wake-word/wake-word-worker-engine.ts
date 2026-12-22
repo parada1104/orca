@@ -1,12 +1,11 @@
 import type { Worker } from 'node:worker_threads'
-import type { WakeWordEngineConfig } from '../../../shared/speech/wake-word/wake-word-config'
 import type { WakeWordFailure } from '../../../shared/speech/wake-word/wake-word-protocol'
 import { spawnWorkerThread } from '../../worker-threads/worker-thread-spawn'
 import {
   currentWorkerEntryLayout,
   resolveWorkerThreadEntryPath
 } from '../../worker-threads/worker-thread-entry-path'
-import { WakeWordStartError } from './wake-word-provider'
+import { WakeWordStartError, type WakeWordLaunchConfig } from './wake-word-provider'
 import type { WakeWordWorkerReply, WakeWordWorkerRequest } from './wake-word-worker-protocol'
 
 // Porcupine validates the AccessKey online while it starts; a dead network must not hang standby.
@@ -27,7 +26,7 @@ export type WakeWordEngineEvents = {
 }
 
 export type StartWakeWordEngine = (
-  config: WakeWordEngineConfig,
+  config: WakeWordLaunchConfig,
   accessKey: string,
   events: WakeWordEngineEvents
 ) => Promise<WakeWordEngine>

@@ -1,21 +1,26 @@
-import type { WakeWordEngineConfig } from '../../../shared/speech/wake-word/wake-word-config'
+import type { PicovoiceEngineConfig } from '../../../shared/speech/wake-word/wake-word-config'
 import type {
   WakeWordFailure,
   WakeWordFailureReason
 } from '../../../shared/speech/wake-word/wake-word-protocol'
+import type { OpenWakeWordLaunchConfig } from './openwakeword/openwakeword-wake-word-provider'
+
+/** An engine config with everything main had to look up, ready for the worker. */
+export type WakeWordLaunchConfig = OpenWakeWordLaunchConfig | PicovoiceEngineConfig
 
 /** One running detector: it takes fixed PCM frames and names the keyword that ended in one, or -1. */
 export type WakeWordDetector = {
   readonly frameLength: number
   readonly sampleRate: number
-  process: (frame: Int16Array) => number
-  release: () => void
+  process: (frame: Int16Array) => number | Promise<number>
+  /** Settles once the engine's memory is free. */
+  release: () => void | Promise<void>
 }
 
-/** A wake-word engine Orca can run; Picovoice Porcupine is the first. */
-export type WakeWordProvider = {
-  readonly id: WakeWordEngineConfig['provider']
-  create: (config: WakeWordEngineConfig, accessKey: string) => Promise<WakeWordDetector>
+/** A wake-word engine Orca can run; the key is empty for one that needs none. */
+export type WakeWordProvider<Config extends WakeWordLaunchConfig = WakeWordLaunchConfig> = {
+  readonly id: Config['provider']
+  create: (config: Config, accessKey: string) => Promise<WakeWordDetector>
 }
 
 export class WakeWordStartError extends Error {

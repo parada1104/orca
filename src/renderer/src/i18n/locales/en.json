@@ -25547,14 +25547,15 @@
         "ack8": "Checking now.",
         "standby": "Waiting for the wake word",
         "wakeWord": {
-          "notConfigured": "Wake word mode needs a provider. Choose Picovoice in Settings → Voice.",
+          "notConfigured": "Wake word mode needs a provider. Choose one in Settings → Voice.",
           "noAccessKey": "Add your Picovoice AccessKey in Settings → Voice to use wake word mode.",
           "invalidAccessKey": "Picovoice did not accept the AccessKey. Check it in Settings → Voice.",
           "keywordFile": "The wake word keyword file could not be used. Check its path in Settings → Voice.",
-          "modelFile": "The wake word language model could not be used. Check its path in Settings → Voice.",
+          "modelFile": "A wake word model file could not be used. Check it in Settings → Voice.",
           "engineUnavailable": "The wake word engine is not available on this computer.",
           "failed": "The wake word engine stopped. Leave live mode and start it again.",
-          "openSettings": "Voice settings"
+          "openSettings": "Voice settings",
+          "modelDownload": "The wake word models could not be downloaded. Check your connection, then start live mode again."
         }
       }
     },
@@ -26288,9 +26289,8 @@
           "listenMode": "Live mode listens",
           "modeContinuous": "All the time",
           "modeWakeWord": "After the wake word",
-          "unconfigured": "Wake word mode needs Picovoice and your AccessKey below. Until then, live mode waits without listening; continuous live mode, dictation and read aloud keep working.",
+          "unconfigured": "Picovoice needs your AccessKey below. Until then, live mode waits without listening; continuous live mode, dictation and read aloud keep working.",
           "provider": "Wake word engine",
-          "providerNone": "None",
           "unavailable": "Porcupine does not run on this computer (it supports macOS, Windows and 64-bit Intel Linux).",
           "keyword": "Wake word",
           "customKeyword": "Custom keyword file",
@@ -26316,7 +26316,27 @@
           "perBotPlaceholder": "Shared keyword",
           "perBotAria": "Keyword file for {{name}}",
           "providerPicovoice": "Picovoice Porcupine",
-          "keywordFilePlaceholder": "/Users/me/oye-irma_es_mac.ppn"
+          "keywordFilePlaceholder": "/Users/me/oye-irma_es_mac.ppn",
+          "providerOpenWakeWord": "openWakeWord (Local · Free)",
+          "chooseFile": "Choose…",
+          "perBotChooseFile": "Choose a keyword file for {{name}}",
+          "chooseModelFile": "Choose a model file",
+          "models": "Speech models",
+          "modelsHelp": "openWakeWord listens on this computer and needs no account. Its models download once, now or the first time live mode waits for the wake word.",
+          "modelsFailed": "The models could not be downloaded. Check your connection and try again.",
+          "modelsReady": "Downloaded",
+          "modelsDownloading": "Downloading…",
+          "modelsDownload": "Download ({{size}} MB)",
+          "modelsDownloadPlain": "Download",
+          "presetHelp": "The built-in phrases are in English and licensed for non-commercial use (CC BY-NC-SA 4.0). Your own model can be any phrase.",
+          "customModel": "My own model (.onnx)",
+          "onnxFile": "Model file (.onnx)",
+          "onnxFileHelp": "Train a phrase such as \"oye Irma\" for free in Google Colab: open the notebook, type the phrase, run it, download the .onnx and choose it here. Until then the wake word is \"hey jarvis\".",
+          "colabGuide": "Step-by-step Colab guide",
+          "onnxFileInvalid": "Use the full path to a .onnx file, such as ~/wake-words/oye-irma.onnx.",
+          "onnxFilePlaceholder": "~/wake-words/oye-irma.onnx",
+          "threshold": "Detection threshold",
+          "thresholdHelp": "How sure it must be before it wakes. Raise it if it wakes by mistake; lower it if it misses you."
         }
       },
       "advanced": {

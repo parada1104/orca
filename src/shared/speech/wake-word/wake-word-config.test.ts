@@ -2,20 +2,49 @@ import { describe, expect, it } from 'vitest'
 import type { VoiceSettings } from '../speech-types'
 import {
   admitWakeWordEngineConfig,
-  expandHomePath,
   clampWakeWordSensitivity,
   liveVoiceListenMode,
   resolveWakeWordEngineConfig
 } from './wake-word-config'
+import { expandHomePath } from './wake-word-file-paths'
 import { getDefaultVoiceSettings } from '../../orca-profiles/constants'
 
 const base: VoiceSettings = { ...getDefaultVoiceSettings(), enabled: true }
 
 describe('resolveWakeWordEngineConfig', () => {
-  it('is null until a provider is chosen', () => {
+  it('uses openWakeWord unless Picovoice was chosen, including for a saved none', () => {
     expect(resolveWakeWordEngineConfig(undefined)).toBeNull()
-    expect(resolveWakeWordEngineConfig(base)).toBeNull()
-    expect(resolveWakeWordEngineConfig({ ...base, wakeWordProvider: 'none' })).toBeNull()
+    const byDefault = {
+      provider: 'openwakeword',
+      model: { kind: 'preset', name: 'hey_jarvis' },
+      threshold: 0.5
+    }
+    expect(resolveWakeWordEngineConfig(base)).toEqual(byDefault)
+    expect(resolveWakeWordEngineConfig({ ...base, wakeWordProvider: 'none' })).toEqual(byDefault)
+  })
+
+  it('prefers the bot model, then the custom file, then a preset, and never a .ppn', () => {
+    const voice: VoiceSettings = {
+      ...base,
+      openWakeWordModel: 'custom',
+      openWakeWordModelPath: ' ~/w/shared.onnx ',
+      openWakeWordModelPathByBot: { irma: '~/w/oye-irma.onnx' },
+      openWakeWordThreshold: 4,
+      wakeWordKeyword: 'custom',
+      wakeWordKeywordPath: '/k/shared.ppn',
+      wakeWordKeywordPathByBot: { cody: '/k/oye-cody.ppn' }
+    }
+    expect(resolveWakeWordEngineConfig(voice, 'irma')).toEqual({
+      provider: 'openwakeword',
+      model: { kind: 'file', path: '~/w/oye-irma.onnx' },
+      threshold: 0.95
+    })
+    expect(resolveWakeWordEngineConfig(voice, 'cody')).toMatchObject({
+      model: { kind: 'file', path: '~/w/shared.onnx' }
+    })
+    expect(
+      resolveWakeWordEngineConfig({ ...voice, openWakeWordModelPath: '' }, 'cody')
+    ).toMatchObject({ model: { kind: 'preset', name: 'hey_jarvis' } })
   })
 
   it('falls back to the default built-in keyword and sensitivity', () => {
@@ -30,8 +59,8 @@ describe('resolveWakeWordEngineConfig', () => {
         ...base,
         wakeWordProvider: 'picovoice',
         wakeWordKeyword: 'not-a-keyword'
-      })?.keyword
-    ).toEqual({ kind: 'builtin', name: 'porcupine' })
+      })
+    ).toMatchObject({ keyword: { kind: 'builtin', name: 'porcupine' } })
   })
 
   it('prefers the bot keyword, then the custom file, then the built-in', () => {
@@ -43,22 +72,20 @@ describe('resolveWakeWordEngineConfig', () => {
       wakeWordModelPath: '/k/porcupine_params_es.pv',
       wakeWordKeywordPathByBot: { irma: '/k/oye-irma.ppn' }
     }
-    expect(resolveWakeWordEngineConfig(voice, 'irma')?.keyword).toEqual({
-      kind: 'file',
-      path: '/k/oye-irma.ppn'
+    expect(resolveWakeWordEngineConfig(voice, 'irma')).toMatchObject({
+      keyword: { kind: 'file', path: '/k/oye-irma.ppn' }
     })
-    expect(resolveWakeWordEngineConfig(voice, 'other')?.keyword).toEqual({
-      kind: 'file',
-      path: '/k/shared.ppn'
+    expect(resolveWakeWordEngineConfig(voice, 'other')).toMatchObject({
+      keyword: { kind: 'file', path: '/k/shared.ppn' },
+      modelPath: '/k/porcupine_params_es.pv'
     })
-    expect(resolveWakeWordEngineConfig(voice)?.modelPath).toBe('/k/porcupine_params_es.pv')
     // A custom choice with no file keeps a working built-in instead of failing.
     expect(
-      resolveWakeWordEngineConfig({ ...voice, wakeWordKeywordPath: '' }, 'other')?.keyword
-    ).toEqual({ kind: 'builtin', name: 'porcupine' })
+      resolveWakeWordEngineConfig({ ...voice, wakeWordKeywordPath: '' }, 'other')
+    ).toMatchObject({ keyword: { kind: 'builtin', name: 'porcupine' } })
     expect(
-      resolveWakeWordEngineConfig({ ...voice, wakeWordKeyword: 'jarvis' }, 'other')?.keyword
-    ).toEqual({ kind: 'builtin', name: 'jarvis' })
+      resolveWakeWordEngineConfig({ ...voice, wakeWordKeyword: 'jarvis' }, 'other')
+    ).toMatchObject({ keyword: { kind: 'builtin', name: 'jarvis' } })
   })
 })
 
@@ -139,6 +166,56 @@ describe('admitWakeWordEngineConfig', () => {
       null,
       { ...valid, keyword: { kind: 'builtin', name: 'unknown' } },
       { ...valid, sensitivity: '0.5' }
+    ]) {
+      expect(admitWakeWordEngineConfig(input)).toMatchObject({ ok: false, reason: 'failed' })
+    }
+  })
+})
+
+describe('admitWakeWordEngineConfig for openWakeWord', () => {
+  const own = (path: unknown) => ({
+    provider: 'openwakeword',
+    model: { kind: 'file', path },
+    threshold: 0.6
+  })
+
+  it('admits presets and .onnx files, expanding ~ and clamping the threshold', () => {
+    expect(admitWakeWordEngineConfig(own('~/w/oye-irma.ONNX'), '/Users/me')).toEqual({
+      ok: true,
+      config: {
+        provider: 'openwakeword',
+        model: { kind: 'file', path: '/Users/me/w/oye-irma.ONNX' },
+        threshold: 0.6
+      }
+    })
+    expect(
+      admitWakeWordEngineConfig({
+        provider: 'openwakeword',
+        model: { kind: 'preset', name: 'alexa', path: '/ignored' },
+        threshold: 0
+      })
+    ).toEqual({
+      ok: true,
+      config: {
+        provider: 'openwakeword',
+        model: { kind: 'preset', name: 'alexa' },
+        threshold: 0.1
+      }
+    })
+  })
+
+  it('refuses paths that are not a full .onnx path, and malformed input', () => {
+    for (const path of ['oye.onnx', '../oye.onnx', '/etc/passwd', '/k/oye.ppn', '/k/oye.tflite']) {
+      expect(admitWakeWordEngineConfig(own(path), '/Users/me')).toMatchObject({
+        ok: false,
+        reason: 'keyword-file'
+      })
+    }
+    for (const input of [
+      own(7),
+      { ...own('/k/a.onnx'), threshold: '0.5' },
+      { ...own('/k/a.onnx'), model: null },
+      { ...own('/k/a.onnx'), model: { kind: 'preset', name: '../../evil' } }
     ]) {
       expect(admitWakeWordEngineConfig(input)).toMatchObject({ ok: false, reason: 'failed' })
     }

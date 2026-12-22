@@ -1,35 +1,35 @@
 import { useBots } from '@/lib/bot-catalog'
 import { useTranslate } from '@/i18n/use-translate'
-import type { VoiceSettings } from '../../../../../shared/speech/speech-types'
 import { SettingsRow, SettingsSubsectionHeader } from '../form-controls/SettingsFormControls'
 import { WakeWordPathInput } from './WakeWordPathInput'
 
 type WakeWordBotKeywordRowsProps = {
-  voiceSettings: VoiceSettings
-  disabled: boolean
-  onUpdateVoiceSettings: (updates: Partial<VoiceSettings>) => void
+  /** A keyword or model file per bot id. */
+  paths: Record<string, string> | undefined
+  /** Offered where the desktop can open a file picker for this engine's files. */
+  pickFile?: () => Promise<string | null>
+  onChange: (paths: Record<string, string>) => void
 }
 
 /** A keyword file per bot, such as "oye <bot>"; a bot without one uses the shared keyword. */
 export function WakeWordBotKeywordRows({
-  voiceSettings,
-  disabled,
-  onUpdateVoiceSettings
+  paths,
+  pickFile,
+  onChange
 }: WakeWordBotKeywordRowsProps): React.JSX.Element | null {
   const t = useTranslate()
   const bots = useBots()
   if (bots.length === 0) {
     return null
   }
-  const byBot = voiceSettings.wakeWordKeywordPathByBot ?? {}
   const setPath = (botId: string, path: string): void => {
-    const next = { ...byBot }
+    const next = { ...paths }
     if (path) {
       next[botId] = path
     } else {
       delete next[botId]
     }
-    onUpdateVoiceSettings({ wakeWordKeywordPathByBot: next })
+    onChange(next)
   }
   return (
     <>
@@ -46,7 +46,7 @@ export function WakeWordBotKeywordRows({
           label={bot.name}
           control={
             <WakeWordPathInput
-              value={byBot[bot.id] ?? ''}
+              value={paths?.[bot.id] ?? ''}
               placeholder={t(
                 'components.settings.voice.wakeWord.perBotPlaceholder',
                 'Shared keyword'
@@ -56,7 +56,17 @@ export function WakeWordBotKeywordRows({
                 'Keyword file for {{name}}',
                 { name: bot.name }
               )}
-              disabled={disabled}
+              picker={
+                pickFile && {
+                  label: t('components.settings.voice.wakeWord.chooseFile', 'Choose…'),
+                  ariaLabel: t(
+                    'components.settings.voice.wakeWord.perBotChooseFile',
+                    'Choose a keyword file for {{name}}',
+                    { name: bot.name }
+                  ),
+                  pick: pickFile
+                }
+              }
               onCommit={(path) => setPath(bot.id, path)}
             />
           }

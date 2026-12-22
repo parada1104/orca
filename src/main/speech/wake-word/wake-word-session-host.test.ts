@@ -1,4 +1,5 @@
 import { describe, expect, it, vi } from 'vitest'
+import type { OpenWakeWordEngineConfig } from '../../../shared/speech/wake-word/openwakeword-config'
 import type { WakeWordEngineConfig } from '../../../shared/speech/wake-word/wake-word-config'
 import { WakeWordStartError } from './wake-word-provider'
 import { createWakeWordSessionHost } from './wake-word-session-host'
@@ -12,11 +13,19 @@ const CONFIG: WakeWordEngineConfig = {
   sensitivity: 0.5
 }
 
+const OPENWAKEWORD: OpenWakeWordEngineConfig = {
+  provider: 'openwakeword',
+  model: { kind: 'preset', name: 'hey_jarvis' },
+  threshold: 0.5
+}
+const MODEL_FILES = { melspectrogram: '/m/mel', embedding: '/m/embed', classifier: '/m/jarvis' }
+
 function harness(
   options: {
     key?: string | null
     available?: boolean
     readAccessKey?: () => Promise<string | null>
+    openWakeWordFiles?: () => Promise<typeof MODEL_FILES>
   } = {}
 ) {
   const engine = { frameLength: 4, sampleRate: 16000, feed: vi.fn(), stop: vi.fn() }
@@ -29,6 +38,7 @@ function harness(
     available: () => options.available ?? true,
     readAccessKey:
       options.readAccessKey ?? (async () => (options.key === undefined ? ACCESS_KEY : options.key)),
+    openWakeWordFiles: options.openWakeWordFiles ?? (async () => MODEL_FILES),
     startEngine
   })
   const sink = { detected: vi.fn(), error: vi.fn() }
@@ -91,6 +101,39 @@ describe('wake-word session host', () => {
       reason: 'no-access-key'
     })
     expect(startEngine).not.toHaveBeenCalled()
+  })
+
+  it('starts openWakeWord with its files, no AccessKey and no regard for Porcupine support', async () => {
+    const readAccessKey = vi.fn(async () => null)
+    const { host, startEngine, sink } = harness({ available: false, readAccessKey })
+    expect(await host.start('s1', OPENWAKEWORD, sink)).toMatchObject({ ok: true })
+    expect(startEngine).toHaveBeenCalledWith(
+      { ...OPENWAKEWORD, files: MODEL_FILES },
+      '',
+      expect.anything()
+    )
+    expect(readAccessKey).not.toHaveBeenCalled()
+  })
+
+  it('names a failed model download, and starts nothing if stopped while downloading', async () => {
+    const failing = harness({
+      openWakeWordFiles: () => Promise.reject(new WakeWordStartError('model-download', 'offline'))
+    })
+    expect(await failing.host.start('s1', OPENWAKEWORD, failing.sink)).toEqual({
+      ok: false,
+      reason: 'model-download',
+      message: 'offline'
+    })
+
+    let downloaded: () => void = () => undefined
+    const slow = harness({
+      openWakeWordFiles: () => new Promise((resolve) => (downloaded = () => resolve(MODEL_FILES)))
+    })
+    const starting = slow.host.start('s1', OPENWAKEWORD, slow.sink)
+    slow.host.stop('s1')
+    downloaded()
+    expect(await starting).toMatchObject({ ok: false, reason: 'failed' })
+    expect(slow.startEngine).not.toHaveBeenCalled()
   })
 
   it('refuses on a platform without the engine', async () => {

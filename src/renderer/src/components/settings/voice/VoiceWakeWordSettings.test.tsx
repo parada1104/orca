@@ -6,7 +6,10 @@ import { setRendererUiLanguage } from '@/i18n/i18n'
 import { TranslationScopeProvider } from '@/i18n/translation-scope-provider'
 import { getDefaultVoiceSettings } from '../../../../../shared/orca-profiles/constants'
 import type { VoiceSettings } from '../../../../../shared/speech/speech-types'
-import type { WakeWordStatus } from '../../../../../shared/speech/wake-word/wake-word-protocol'
+import type {
+  OpenWakeWordDownloadResult,
+  WakeWordStatus
+} from '../../../../../shared/speech/wake-word/wake-word-protocol'
 import { VoiceWakeWordSettings } from './VoiceWakeWordSettings'
 
 vi.mock('@/lib/bot-catalog', () => ({ useBots: () => [{ id: 'irma', name: 'Irma' }] }))
@@ -25,7 +28,18 @@ function statusOf(hasAccessKey: boolean): WakeWordStatus {
 
 function installApi(initialKey: boolean) {
   let hasKey = initialKey
+  let modelsReady = false
   const api = {
+    getModelStatus: vi.fn(async (_preset: string | null) =>
+      modelsReady
+        ? { state: 'ready', downloadBytes: 0 }
+        : { state: 'missing', downloadBytes: 3_685_906 }
+    ),
+    downloadModels: vi.fn(async (_preset: string | null): Promise<OpenWakeWordDownloadResult> => {
+      modelsReady = true
+      return { ok: true }
+    }),
+    pickModelFile: vi.fn(async (): Promise<string | null> => '/w/oye-irma.onnx'),
     getStatus: vi.fn(async () => statusOf(hasKey)),
     saveAccessKey: vi.fn(async (_key: string) => {
       hasKey = true
@@ -84,11 +98,57 @@ describe('VoiceWakeWordSettings', () => {
     cleanup()
   })
 
-  it('prompts for setup when wake word mode has no provider, without showing Picovoice fields', () => {
+  it('is ready with openWakeWord by default, asking for no key', async () => {
     installApi(false)
     renderSection({ liveVoiceListenMode: 'wake-word' })
-    expect(screen.getByRole('alert').textContent).toMatch(/AccessKey/)
+    await settle()
+    expect(screen.getByRole('combobox', { name: 'Wake word engine' }).textContent).toBe(
+      'openWakeWord (Local · Free)'
+    )
+    expect(screen.queryByRole('alert')).toBeNull()
     expect(screen.queryByLabelText('Picovoice AccessKey')).toBeNull()
+  })
+
+  it('says why the models could not be downloaded, then downloads them on a retry', async () => {
+    const api = installApi(false)
+    api.downloadModels.mockResolvedValueOnce({ ok: false, message: 'net::ERR_FAILED' })
+    renderSection({})
+    await settle()
+    fireEvent.click(screen.getByRole('button', { name: 'Download (3.7 MB)' }))
+    await settle()
+    await settle()
+    expect(screen.getByRole('alert').textContent).toContain('net::ERR_FAILED')
+    fireEvent.click(screen.getByRole('button', { name: 'Download (3.7 MB)' }))
+    await settle()
+    await settle()
+    expect(screen.queryByRole('alert')).toBeNull()
+    expect(screen.getByText('Downloaded')).toBeTruthy()
+    expect(api.downloadModels).toHaveBeenLastCalledWith('hey_jarvis')
+  })
+
+  it("keeps the user's own models apart from Picovoice's keyword files, in Spanish too", async () => {
+    await setRendererUiLanguage('es')
+    const api = installApi(false)
+    const updates = renderSection({ wakeWordKeywordPathByBot: { irma: '/k/oye-irma.ppn' } })
+    await settle()
+    expect(
+      screen.getByRole('combobox', { name: 'Motor de palabra de activación' }).textContent
+    ).toBe('openWakeWord (Local · Gratis)')
+    choose('Palabra de activación', 'Mi propio modelo (.onnx)')
+    const path = screen.getByLabelText('Archivo del modelo (.onnx)')
+    fireEvent.change(path, { target: { value: 'oye-irma.onnx' } })
+    fireEvent.blur(path)
+    expect(screen.getByRole('alert').textContent).toContain('ruta completa')
+    fireEvent.click(screen.getByRole('button', { name: 'Elegir un archivo de modelo' }))
+    await settle()
+    expect(updates).toContainEqual({ openWakeWordModelPath: '/w/oye-irma.onnx' })
+    expect(screen.queryByRole('alert')).toBeNull()
+    // Only the shared models matter once the wake word is the user's own.
+    expect(api.getModelStatus).toHaveBeenLastCalledWith(null)
+
+    fireEvent.click(screen.getByRole('button', { name: 'Elegir un archivo de palabra para Irma' }))
+    await settle()
+    expect(updates.at(-1)).toEqual({ openWakeWordModelPathByBot: { irma: '/w/oye-irma.onnx' } })
   })
 
   it('selects Picovoice, saves the AccessKey without ever showing it, and clears the prompt', async () => {

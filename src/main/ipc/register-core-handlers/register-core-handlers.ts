@@ -260,7 +260,7 @@ export async function registerCoreHandlers(
     })
     registerUpdaterHandlers()
     registerLazySpeechHandlers(store, commitMessageAgentEnv)
-    registerLazyWakeWordHandlers()
+    registerLazyWakeWordHandlers(store)
     void hostsReady.catch((error: unknown) =>
       console.warn('[startup] Host initialization failed:', error)
     )

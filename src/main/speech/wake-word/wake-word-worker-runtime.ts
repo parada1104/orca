@@ -14,7 +14,7 @@ type Run = {
 
 /** The worker's message loop, apart from its port so it runs without a thread. */
 export function createWakeWordWorkerRuntime(
-  provider: WakeWordProvider,
+  provider: Pick<WakeWordProvider, 'create'>,
   post: (reply: WakeWordWorkerReply) => void
 ): { handle: (request: WakeWordWorkerRequest) => Promise<void> } {
   const runs = new Map<number, Run>()
@@ -38,7 +38,7 @@ export function createWakeWordWorkerRuntime(
       const created = await creating
       // A stop that landed while the engine started wins over it.
       if (run.stopped) {
-        created.release()
+        await created.release()
         return
       }
       run.detector = created
@@ -63,27 +63,32 @@ export function createWakeWordWorkerRuntime(
       run.stopped = true
       // An engine still starting is released by its own start once it lands.
       await run.starting
-      run.detector?.release()
+      await run.detector?.release()
       run.detector = null
       runs.delete(runId)
     }
     post({ type: 'stopped', runId })
   }
 
-  const frame = (request: Extract<WakeWordWorkerRequest, { type: 'frame' }>): void => {
+  const frame = async (
+    request: Extract<WakeWordWorkerRequest, { type: 'frame' }>
+  ): Promise<void> => {
     const run = runs.get(request.runId)
     const detector = run?.detector
     if (!run || !detector || request.frame.length !== detector.frameLength) {
       return
     }
     try {
-      const keywordIndex = detector.process(request.frame)
-      if (keywordIndex >= 0) {
+      const keywordIndex = await detector.process(request.frame)
+      if (keywordIndex >= 0 && !run.stopped) {
         post({ type: 'detected', runId: request.runId, keywordIndex })
       }
     } catch (error) {
-      detector.release()
-      runs.delete(request.runId)
+      // A stop, or an earlier frame's failure, already ended this run.
+      if (run.stopped || !runs.delete(request.runId)) {
+        return
+      }
+      await detector.release()
       post({ type: 'error', runId: request.runId, ...wakeWordFailureOf(error, run.accessKey) })
     }
   }
@@ -95,7 +100,7 @@ export function createWakeWordWorkerRuntime(
       } else if (request.type === 'stop') {
         await stop(request.runId)
       } else {
-        frame(request)
+        await frame(request)
       }
     }
   }

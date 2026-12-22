@@ -1,5 +1,5 @@
 import { describe, expect, it, vi } from 'vitest'
-import type { WakeWordEngineConfig } from '../../../shared/speech/wake-word/wake-word-config'
+import type { PicovoiceEngineConfig } from '../../../shared/speech/wake-word/wake-word-config'
 import {
   createPicovoiceWakeWordProvider,
   picovoiceSupportsPlatform,
@@ -44,7 +44,7 @@ function fakePorcupine(options: { throwOnCreate?: Error; detectOnFrame?: number 
   return { module, constructed, release }
 }
 
-function config(overrides: Partial<WakeWordEngineConfig> = {}): WakeWordEngineConfig {
+function config(overrides: Partial<PicovoiceEngineConfig> = {}): PicovoiceEngineConfig {
   return {
     provider: 'picovoice',
     keyword: { kind: 'builtin', name: 'jarvis' },

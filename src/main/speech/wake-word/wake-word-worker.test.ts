@@ -1,6 +1,6 @@
 import { EventEmitter } from 'node:events'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
-import type { WakeWordEngineConfig } from '../../../shared/speech/wake-word/wake-word-config'
+import type { PicovoiceEngineConfig } from '../../../shared/speech/wake-word/wake-word-config'
 import {
   WakeWordStartError,
   type WakeWordDetector,
@@ -15,7 +15,7 @@ import {
 import type { WakeWordWorkerReply, WakeWordWorkerRequest } from './wake-word-worker-protocol'
 
 const ACCESS_KEY = 'pv-secret-AccessKey=='
-const CONFIG: WakeWordEngineConfig = {
+const CONFIG: PicovoiceEngineConfig = {
   provider: 'picovoice',
   keyword: { kind: 'builtin', name: 'porcupine' },
   modelPath: '',
@@ -33,9 +33,7 @@ function fakeDetector(results: number[] = []) {
 
 function runtimeWith(create: WakeWordProvider['create']) {
   const replies: WakeWordWorkerReply[] = []
-  const runtime = createWakeWordWorkerRuntime({ id: 'picovoice', create }, (reply) =>
-    replies.push(reply)
-  )
+  const runtime = createWakeWordWorkerRuntime({ create }, (reply) => replies.push(reply))
   return { runtime, replies }
 }
 
@@ -113,6 +111,43 @@ describe('wake-word worker runtime', () => {
     await Promise.all([starting, stopping])
     expect(detector.release).toHaveBeenCalledTimes(1)
     expect(replies).toEqual([{ type: 'stopped', runId: 1 }])
+  })
+})
+
+describe('wake-word worker runtime with an async engine', () => {
+  it('reports nothing for a frame still scoring when its run stops, and acks after the release', async () => {
+    let score: (keywordIndex: number) => void = () => undefined
+    const order: string[] = []
+    const { runtime, replies } = runtimeWith(async () => ({
+      ...fakeDetector(),
+      process: () => new Promise<number>((resolve) => (score = resolve)),
+      release: async () => {
+        await Promise.resolve()
+        order.push('released')
+      }
+    }))
+    await runtime.handle(start(1))
+    const scoring = runtime.handle(frame(1))
+    const stopping = runtime.handle({ type: 'stop', runId: 1 }).then(() => order.push('stopped'))
+    score(0)
+    await Promise.all([scoring, stopping])
+    expect(order).toEqual(['released', 'stopped'])
+    expect(replies.map(({ type }) => type)).toEqual(['ready', 'stopped'])
+  })
+
+  it('reports one failure when several queued frames reject', async () => {
+    const release = vi.fn<() => void>()
+    const { runtime, replies } = runtimeWith(async () => ({
+      ...fakeDetector(),
+      process: () => Promise.reject(new Error('inference failed')),
+      release
+    }))
+    await runtime.handle(start(1))
+    await Promise.all([runtime.handle(frame(1)), runtime.handle(frame(1))])
+    expect(replies.slice(1)).toEqual([
+      { type: 'error', runId: 1, reason: 'failed', message: 'inference failed' }
+    ])
+    expect(release).toHaveBeenCalledTimes(1)
   })
 })
 

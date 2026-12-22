@@ -221,8 +221,16 @@ export type VoiceSettings = {
   liveVoiceDevicePolicy?: 'only_speakerphone' | 'no_bluetooth' | 'everywhere' | 'nowhere'
   /** 'wake-word' waits for the wake word before each turn instead of listening after every reply. Absent = 'continuous'. */
   liveVoiceListenMode?: 'continuous' | 'wake-word'
-  /** The wake-word engine; its AccessKey stays sealed on the desktop, never in settings. Absent = 'none'. */
-  wakeWordProvider?: 'none' | 'picovoice'
+  /** The wake-word engine. Absent, or a 'none' saved before openWakeWord existed = 'openwakeword'. */
+  wakeWordProvider?: 'none' | 'openwakeword' | 'picovoice'
+  /** An openWakeWord preset, or 'custom' for openWakeWordModelPath. Absent = 'hey_jarvis'. */
+  openWakeWordModel?: string
+  /** Path to the user's own openWakeWord model (.onnx), used when openWakeWordModel is 'custom'. */
+  openWakeWordModelPath?: string
+  /** An openWakeWord model (.onnx) per bot id; it wins over the shared model. */
+  openWakeWordModelPathByBot?: Record<string, string>
+  /** 0.1..0.95: the score that counts as the wake word; higher wakes less by mistake. Absent = 0.5. */
+  openWakeWordThreshold?: number
   /** A Porcupine built-in keyword, or 'custom' for wakeWordKeywordPath. Absent = 'porcupine'. */
   wakeWordKeyword?: string
   /** Absolute path to a custom Porcupine keyword file (.ppn), used when wakeWordKeyword is 'custom'. */
