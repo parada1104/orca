@@ -6,6 +6,7 @@ import { dictationSeparators } from '../../../../../shared/speech/dictation/dict
 import { readNativeChatComposerDraft } from '../drafts/native-chat-composer-draft-store'
 import { appendNativeChatDraftCache } from '../drafts/native-chat-draft-views'
 import { structuredAgentSessionDraftScopeKey } from '../drafts/native-chat-draft-scope'
+import { useChatVoiceStore } from './chat-voice-store'
 import { createLiveVoiceTurns, type LiveVoiceOwner } from './live-voice-turns'
 import { liveVoiceCancelSettled } from './live-voice-turn-cancel'
 
@@ -39,16 +40,38 @@ export function sendLiveVoiceTurn(
   const turn = (async () => {
     await boundedWait(previous, undefined)
     // A cancel the host did not take leaves the turn running: the correction must not steer it.
-    const cancelTaken = await boundedWait(liveVoiceCancelSettled(), false)
-    const mode = delivery ?? (cancelTaken ? undefined : 'queue-if-active')
-    const result = await sendMessageToAgent({
-      worktreeId: owner.worktreeId,
-      target: { kind: 'structured-session', sessionId: owner.sessionId },
-      prompt: text,
-      submit: true,
-      ...(mode ? { delivery: mode } : {})
-    })
-    return result.status === 'sent'
+    const cancel = await boundedWait(liveVoiceCancelSettled(), 'refused')
+    const { liveVoiceAgent, liveVoiceOwner, markLiveVoiceAsked } = useChatVoiceStore.getState()
+    // The wait can outlive the session: what the store knows is then about another conversation.
+    const live = liveVoiceOwner?.sessionId === owner.sessionId
+    const working = live && liveVoiceAgent.working
+    // Joining an update's turn, the words could end in its answer to someone else, or in none.
+    const behindUpdate = working && !liveVoiceAgent.asked
+    const mode = delivery ?? (cancel === 'refused' || behindUpdate ? 'queue-if-active' : undefined)
+    // A cancelled turn may still read as working here, but these words open the one after it.
+    const asks = working && (mode || cancel === 'taken') ? 'nextAsked' : 'asked'
+    const markAsked = (asked: boolean): void => {
+      if (useChatVoiceStore.getState().liveVoiceOwner?.sessionId === owner.sessionId) {
+        markLiveVoiceAsked(asks, asked)
+      }
+    }
+    markAsked(true)
+    let sent = false
+    try {
+      const result = await sendMessageToAgent({
+        worktreeId: owner.worktreeId,
+        target: { kind: 'structured-session', sessionId: owner.sessionId },
+        prompt: text,
+        submit: true,
+        ...(mode ? { delivery: mode } : {})
+      })
+      sent = result.status === 'sent'
+      return sent
+    } finally {
+      if (!sent) {
+        markAsked(false)
+      }
+    }
   })()
   lastSend = turn.catch(() => undefined)
   return turn

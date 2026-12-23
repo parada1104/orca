@@ -39,6 +39,11 @@ export function NativeChatAgentControls({
   const t = useTranslate()
   const replyBot = useContext(NativeChatReplyBotContext)
   const ttsOverride = useNativeChatBotTtsOverride()
+  const speech = replySpeechText(
+    withoutNativeChatVisualDirectiveLines(markdown),
+    t('components.native-chat.speakReply.restOnScreen', 'The rest is on screen.'),
+    resolveSpokenReplyLimit(ttsOverride)
+  )
   const scrollToTopLabel = t(
     'components.native-chat.scrollMessageToTop',
     'Scroll this message to top'
@@ -69,16 +74,7 @@ export function NativeChatAgentControls({
           className={ROW_ACTION_TONE}
         />
       ) : null}
-      {markdown.length > 0 ? (
-        <NativeChatSpeakButton
-          messageId={spokenMessageId}
-          text={replySpeechText(
-            withoutNativeChatVisualDirectiveLines(markdown),
-            t('components.native-chat.speakReply.restOnScreen', 'The rest is on screen.'),
-            resolveSpokenReplyLimit(ttsOverride)
-          )}
-        />
-      ) : null}
+      {speech ? <NativeChatSpeakButton messageId={spokenMessageId} text={speech} /> : null}
       {action}
       <Tooltip>
         <TooltipTrigger asChild aria-describedby={undefined}>

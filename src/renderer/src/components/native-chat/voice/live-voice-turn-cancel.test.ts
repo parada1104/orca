@@ -2,7 +2,8 @@ import { describe, expect, it } from 'vitest'
 import {
   cancelLiveVoiceTurn,
   liveVoiceCancelSettled,
-  registerLiveVoiceTurnCancel
+  registerLiveVoiceTurnCancel,
+  type LiveVoiceCancelOutcome
 } from './live-voice-turn-cancel'
 
 describe('live voice turn cancel', () => {
@@ -11,8 +12,8 @@ describe('live voice turn cancel', () => {
     registerLiveVoiceTurnCancel(() => new Promise<boolean>((resolve) => resolvers.push(resolve)))
     void cancelLiveVoiceTurn()
     void cancelLiveVoiceTurn()
-    let outcome: boolean | undefined
-    void liveVoiceCancelSettled().then((taken) => (outcome = taken))
+    let outcome: LiveVoiceCancelOutcome | undefined
+    void liveVoiceCancelSettled().then((settled) => (outcome = settled))
 
     resolvers[1](true)
     await new Promise((resolve) => setTimeout(resolve, 0))
@@ -20,7 +21,7 @@ describe('live voice turn cancel', () => {
 
     resolvers[0](false)
     await new Promise((resolve) => setTimeout(resolve, 0))
-    expect(outcome).toBe(false)
-    await expect(liveVoiceCancelSettled()).resolves.toBe(true)
+    expect(outcome).toBe('refused')
+    await expect(liveVoiceCancelSettled()).resolves.toBe('none')
   })
 })

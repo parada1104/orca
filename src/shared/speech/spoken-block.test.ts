@@ -1,6 +1,7 @@
 import { describe, expect, it } from 'vitest'
 import {
   SPOKEN_REPLY_LIMIT,
+  liveSpokenSource,
   replySpeechText,
   spokenBlockText,
   withoutSpokenBlock,
@@ -141,5 +142,28 @@ describe("a bot's own limit", () => {
     expect(whole).not.toContain(closing)
     const block = 'palabra '.repeat(900).trim()
     expect(replySpeechText(`<!-- spoken: ${block} -->\n\nDetalle.`, closing, Infinity)).toBe(block)
+  })
+})
+
+describe("a bot's quiet marker", () => {
+  it.each([
+    ['NO_REPLY', ''],
+    ['\n\n**NO_REPLY.**\n', ''],
+    ['NO_REPLYgm\nNO_REPLY', ''],
+    ['<!-- spoken: NO_REPLY -->', ''],
+    ['Listo el PR.\n\nNO_REPLY', 'Listo el PR.'],
+    ['Uso NO_REPLY cuando no hay nada que decir.', 'Uso NO_REPLY cuando no hay nada que decir.']
+  ])('is never said by any reader, unlike a mention of it (%j)', (markdown, said) => {
+    expect(replySpeechText(markdown, closing)).toBe(said)
+    expect(spokenProgressText(markdown)).toBe(said || null)
+    expect(liveSpokenSource(markdown, false)).toBe(said)
+  })
+
+  it('is held back while it may still be arriving, and released once it is something else', () => {
+    for (const growing of ['N', 'NO_', '**NO_RE', 'NO_REPLY', '<!-- spoken: NO_REP']) {
+      expect(liveSpokenSource(growing, true)).toBe('')
+    }
+    expect(liveSpokenSource('Listo. NO_', true)).toBe('Listo.')
+    expect(liveSpokenSource('No hay', true)).toBe('No hay')
   })
 })

@@ -15,7 +15,7 @@ import { useChatVoiceStore } from './chat-voice-store'
 import type { LiveVoiceOwner } from './live-voice-turns'
 import { liveVoiceOwnerTarget, liveVoiceOwnerTtsOverride } from './live-voice-owner'
 import { liveVoiceSpeakable } from './live-voice-speakable'
-import { speakLiveReply } from './spoken-reply'
+import { openLiveReplyId, speakLiveReply } from './spoken-reply'
 import { useLiveVoiceTurnCancel } from './use-live-voice-turn-cancel'
 
 /**
@@ -27,7 +27,7 @@ export function LiveVoiceOwnerReply({
   onWorking
 }: {
   owner: LiveVoiceOwner
-  onWorking: (working: boolean) => void
+  onWorking: (working: boolean, turnId: string | null) => void
 }): React.JSX.Element | null {
   const t = useTranslate()
   const target = useMemo(
@@ -45,10 +45,11 @@ function Reader({
 }: {
   owner: LiveVoiceOwner
   target: NonNullable<ReturnType<typeof structuredAgentSessionTargetForTab>>
-  onWorking: (working: boolean) => void
+  onWorking: (working: boolean, turnId: string | null) => void
   t: ReturnType<typeof useTranslate>
 }): null {
   const startedAt = useChatVoiceStore((store) => store.liveVoiceStartedAt)
+  const hearing = useChatVoiceStore((store) => store.liveVoiceHearing)
   const markAgentWrote = useChatVoiceStore((store) => store.markAgentWrote)
   useStructuredAgentSessionHold({ sessionId: owner.sessionId, target, surface: 'live-voice' })
   // Not viewed: listening to a hidden chat must not mark it read.
@@ -60,17 +61,15 @@ function Reader({
     showsReplyText: true
   })
   useLiveVoiceTurnCancel(owner.sessionId, target, state)
+  const turnId = runningStructuredAgentSessionTurnId({
+    items: state.items,
+    latestTurn: state.latestTurn
+  })
   const working = structuredAgentSessionHostSaysWorking(state.working, () =>
-    isStructuredAgentSessionMainAgentWorking(
-      runningStructuredAgentSessionTurnId({ items: state.items, latestTurn: state.latestTurn }),
-      state.submissions,
-      state.fence
-    )
+    isStructuredAgentSessionMainAgentWorking(turnId, state.submissions, state.fence)
   )
-  useEffect(() => {
-    onWorking(working)
-    return () => onWorking(false)
-  }, [onWorking, working])
+  useEffect(() => onWorking(working, turnId), [onWorking, turnId, working])
+  useEffect(() => () => onWorking(false, null), [onWorking])
 
   const messages = useMemo(
     () => projectStructuredAgentSessionMessages(state.items, [], state.submissions),
@@ -99,13 +98,28 @@ function Reader({
   const speakFinal = speakable?.final ?? true
   // The row's id is kept across its chunks, so each sentence is said once as the text grows.
   useEffect(() => {
-    if (speakId && speakText) {
+    // The user is talking: the reply waits, and is said as it stands once they finish.
+    if (speakId && speakText && !hearing) {
       speakLiveReply(speakId, speakText, {
         final: speakFinal,
         closing: restOnScreen,
         ttsOverride: liveVoiceOwnerTtsOverride(owner)
       })
     }
-  }, [owner, speakId, speakText, speakFinal, restOnScreen])
+  }, [hearing, owner, speakId, speakText, speakFinal, restOnScreen])
+
+  // A turn can end on nothing to say, right after a note that was still being written.
+  const endedSilent = !working && speakId === undefined
+  useEffect(() => {
+    const openId = endedSilent && !hearing ? openLiveReplyId() : null
+    if (openId) {
+      const row = messages.find((message) => message.id === openId)
+      speakLiveReply(openId, row ? wordsOf(row) : '', {
+        final: true,
+        closing: restOnScreen,
+        ttsOverride: liveVoiceOwnerTtsOverride(owner)
+      })
+    }
+  }, [endedSilent, hearing, messages, owner, restOnScreen, wordsOf])
   return null
 }

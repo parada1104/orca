@@ -46,9 +46,10 @@ export function planLiveReplyStream(
   if (state.capped) {
     return { state, say: [], dropped: false, done: true }
   }
-  const pieces = replySentences(liveSpokenSource(markdown))
+  const pieces = replySentences(liveSpokenSource(markdown, !final))
   const ready = final ? pieces : pieces.slice(0, -1)
-  const dropped = !state.consumed.every((sentence, index) => ready[index] === sentence)
+  // Against every piece: holding back a possible quiet marker can make a said sentence the last one again.
+  const dropped = !state.consumed.every((sentence, index) => pieces[index] === sentence)
   const next: LiveReplyStreamState = {
     ...state,
     consumed: dropped ? [] : state.consumed,

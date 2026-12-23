@@ -6,6 +6,12 @@ import {
   type LiveVoiceMode,
   type LiveVoiceState
 } from '../../../../../shared/speech/live-voice/live-voice-state'
+import {
+  idleLiveVoiceAgentTurn,
+  moveLiveVoiceAgentTurn,
+  owesLiveVoiceAnswer,
+  type LiveVoiceAgentTurn
+} from '../../../../../shared/speech/live-voice/live-voice-agent-turn'
 import type { WakeWordFailure } from '../../../../../shared/speech/wake-word/wake-word-protocol'
 import type { LiveVoiceOwner } from './live-voice-turns'
 
@@ -15,8 +21,10 @@ type ChatVoiceState = {
   liveVoiceOwner: LiveVoiceOwner | null
   /** Date.now() of the start, for the session's duration; 0 while off. */
   liveVoiceStartedAt: number
-  /** The owner's agent is working on the conversation; its rising edge moves listening to thinking. */
-  liveVoiceWorking: boolean
+  /** The owner's agent at work; a turn that owes the user an answer moves listening to thinking. */
+  liveVoiceAgent: LiveVoiceAgentTurn
+  /** The user is mid-utterance: nothing may take the mic or speak over them. */
+  liveVoiceHearing: boolean
   /** The composer's read-aloud button: the saved setting says the option is on, this says this session. */
   chatReadAloud: boolean
   /** This chat is on screen; a chat nobody is looking at never speaks. */
@@ -31,7 +39,10 @@ type ChatVoiceState = {
   /** Changes how the running session waits for the user, without ending it. */
   setLiveVoiceMode: (mode: LiveVoiceMode) => void
   stopLiveVoice: () => void
-  setLiveVoiceWorking: (working: boolean) => void
+  setLiveVoiceWorking: (working: boolean, turnId?: string | null) => void
+  /** The user's words went out for the running turn (`asked`) or the one after it (`nextAsked`). */
+  markLiveVoiceAsked: (turn: 'asked' | 'nextAsked', asked: boolean) => void
+  setLiveVoiceHearing: (hearing: boolean) => void
   setChatReadAloud: (on: boolean) => void
   setChatVisible: (visible: boolean) => void
   markAgentWrote: () => void
@@ -43,7 +54,8 @@ export const useChatVoiceStore = create<ChatVoiceState>((set) => ({
   liveVoice: initialLiveVoiceState,
   liveVoiceOwner: null,
   liveVoiceStartedAt: 0,
-  liveVoiceWorking: false,
+  liveVoiceAgent: idleLiveVoiceAgentTurn,
+  liveVoiceHearing: false,
   chatReadAloud: true,
   chatVisible: false,
   agentWroteAt: 0,
@@ -60,7 +72,8 @@ export const useChatVoiceStore = create<ChatVoiceState>((set) => ({
         : {
             liveVoiceOwner: owner,
             liveVoiceStartedAt: Date.now(),
-            liveVoiceWorking: false,
+            liveVoiceAgent: idleLiveVoiceAgentTurn,
+            liveVoiceHearing: false,
             wakeWordFailure: null,
             liveVoice: transitionLiveVoice(transitionLiveVoice(store.liveVoice, { type: 'stop' }), {
               type: 'start',
@@ -78,23 +91,28 @@ export const useChatVoiceStore = create<ChatVoiceState>((set) => ({
     set((store) => ({
       liveVoiceOwner: null,
       liveVoiceStartedAt: 0,
-      liveVoiceWorking: false,
+      liveVoiceAgent: idleLiveVoiceAgentTurn,
+      liveVoiceHearing: false,
       wakeWordFailure: null,
       liveVoice: transitionLiveVoice(store.liveVoice, { type: 'stop' })
     })),
-  setLiveVoiceWorking: (working) =>
+  setLiveVoiceWorking: (working, turnId = null) =>
     set((store) => {
-      if (store.liveVoiceWorking === working) {
+      const { liveVoiceAgent: before, liveVoiceHearing, liveVoice } = store
+      if (before.working === working && before.turnId === turnId) {
         return store
       }
-      // Only the rising edge speaks: a barge-in while the agent still works keeps the mic.
-      return working
-        ? {
-            liveVoiceWorking: true,
-            liveVoice: transitionLiveVoice(store.liveVoice, { type: 'working' })
-          }
-        : { liveVoiceWorking: false }
+      const liveVoiceAgent = moveLiveVoiceAgentTurn(before, { working, turnId })
+      // Edge-only: the mic a barge-in took back stays with the user.
+      const starts = owesLiveVoiceAnswer(liveVoiceAgent) && !owesLiveVoiceAnswer(before)
+      return starts && !liveVoiceHearing
+        ? { liveVoiceAgent, liveVoice: transitionLiveVoice(liveVoice, { type: 'working' }) }
+        : { liveVoiceAgent }
     }),
+  markLiveVoiceAsked: (turn, asked) =>
+    set((store) => ({ liveVoiceAgent: { ...store.liveVoiceAgent, [turn]: asked } })),
+  setLiveVoiceHearing: (hearing) =>
+    set((store) => (store.liveVoiceHearing === hearing ? store : { liveVoiceHearing: hearing })),
   setChatReadAloud: (on) => set({ chatReadAloud: on }),
   markAgentWrote: () => set({ agentWroteAt: performance.now() }),
   setWakeWordFailure: (failure) => set({ wakeWordFailure: failure }),
