@@ -1,0 +1,75 @@
+name: Lenovo desktop Linux artifact
+
+# Rama de compilacion: empaqueta el escritorio Linux x64 del commit fijado abajo. No publica releases.
+on:
+  push:
+    branches: [build/lenovo-desktop-linux]
+
+permissions:
+  contents: read
+
+concurrency:
+  group: lenovo-desktop-linux
+  cancel-in-progress: true
+
+env:
+  SOURCE_SHA: 1af7c2ae663cfd3b9e13f98c349234c853add5a7
+
+jobs:
+  appimage:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 90
+    env:
+      ORCA_BACKGROUND_LAUNCH: '1'
+      NODE_OPTIONS: --max-old-space-size=4096
+      ORCA_LOCAL_BUILD_VERSION: 1.4.316-local.20261224.1af7c2ae663c
+    steps:
+      - uses: actions/checkout@v6
+        with:
+          ref: ${{ env.SOURCE_SHA }}
+          persist-credentials: false
+      - name: Confirm the source commit
+        run: test "$(git rev-parse HEAD)" = "$SOURCE_SHA"
+      - name: Install Linux packaging dependencies
+        run: sudo apt-get update && sudo apt-get install -y python3-gi gir1.2-atspi-2.0 at-spi2-core xclip xdotool rpm
+      - uses: pnpm/setup@v2
+        with:
+          install: false
+      - uses: actions/setup-node@v6
+        with:
+          node-version-file: package.json
+          package-manager-cache: false
+      - name: Use external node-gyp
+        run: |
+          npm install -g node-gyp@11.5.0
+          echo "npm_config_node_gyp=$(npm root -g)/node-gyp/bin/node-gyp.js" >> "$GITHUB_ENV"
+      - name: Install dependencies
+        run: pnpm install --frozen-lockfile || (sleep 30 && pnpm install --frozen-lockfile)
+      - uses: ./.github/actions/install-mobile-dependencies
+      - uses: ./.github/actions/prepare-wayland-clipboard
+        with:
+          save-cache: 'true'
+      - name: Build app
+        run: pnpm build:release
+      - name: Package AppImage without publishing
+        run: |
+          node config/scripts/native-build/node-addons/ensure-native-runtime.mjs --runtime=electron
+          pnpm exec electron-builder --config config/electron-builder.config.cjs --linux AppImage --x64 --publish never
+        env:
+          ORCA_BUILD_COMMIT: ${{ env.SOURCE_SHA }}
+          ORCA_REUSE_PREPARED_NATIVE_RUNTIME: '1'
+      - name: Hash the AppImage
+        run: |
+          cd dist
+          echo "$SOURCE_SHA $ORCA_LOCAL_BUILD_VERSION" > orca-linux.commit
+          sha256sum orca-linux.AppImage | tee orca-linux.AppImage.sha256
+          cat orca-linux.AppImage.sha256 orca-linux.commit >> "$GITHUB_STEP_SUMMARY"
+      - uses: actions/upload-artifact@v7
+        with:
+          name: orca-desktop-linux-x64
+          path: |
+            dist/orca-linux.AppImage
+            dist/orca-linux.AppImage.sha256
+            dist/orca-linux.commit
+          if-no-files-found: error
+          retention-days: 14
