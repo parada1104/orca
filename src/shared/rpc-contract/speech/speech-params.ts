@@ -96,6 +96,15 @@ export const DictationSetup = lazyZodSchema(() =>
   })
 )
 
+/** `orca bot speak`: the bot named, else the calling chat's. */
+export const SpeechSynthesize = lazyZodSchema(() =>
+  z.object({
+    botId: OptionalString,
+    callerSessionId: OptionalString,
+    text: requiredString('Missing text')
+  })
+)
+
 /** Why the cap: an OpenAI key is ~200 characters; anything far longer is a paste mistake. */
 export const OPENAI_SPEECH_KEY_MAX_LENGTH = 1024
 

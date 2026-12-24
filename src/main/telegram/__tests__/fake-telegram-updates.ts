@@ -39,7 +39,7 @@ export function parseMultipartFields(
 }
 
 export function buildFakeSentMessage(
-  method: 'sendMessage' | 'sendPhoto' | 'sendDocument',
+  method: 'sendMessage' | 'sendPhoto' | 'sendVoice' | 'sendDocument',
   botInfo: TelegramBotFullInfo,
   msgId: number,
   body: Record<string, unknown>
@@ -64,6 +64,9 @@ export function buildFakeSentMessage(
             }
           ]
         }
+      : {}),
+    ...(method === 'sendVoice'
+      ? { voice: { file_id: `AwAC_fake_${msgId}`, file_unique_id: `AgAD_fake_${msgId}` } }
       : {}),
     ...(method === 'sendDocument'
       ? {

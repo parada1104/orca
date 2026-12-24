@@ -38,6 +38,9 @@ const PNG_BYTES = Buffer.from([0x89, 0x50, 0x4e, 0x47, 0x0d, 0x0a, 0x1a, 0x0a, 0
 const JPEG_BYTES = Buffer.from([0xff, 0xd8, 0xff, 0xe0, 0, 0, 0, 1])
 const WEBP_BYTES = Buffer.from('RIFF\x10\x00\x00\x00WEBPVP8 ', 'latin1')
 const GIF_BYTES = Buffer.from('GIF89a000000')
+// One-segment Ogg page header, then the codec's identification packet.
+const oggBytes = (packet: string) =>
+  Buffer.concat([Buffer.from('OggS'), Buffer.alloc(22), Buffer.from([1, 19]), Buffer.from(packet)])
 
 // oxlint-disable-next-line typescript/consistent-type-assertions -- SAFETY: real connector.reply handler invoked through RPC schema + error mapper.
 const replyHandler = CONNECTOR_METHODS.find((m) => m.name === 'connector.reply')!.handler as (
@@ -206,6 +209,39 @@ describe('Telegram outbound files (RPC -> shared owner -> Telegram Bot API)', ()
     expect(fileCalls.every((c) => c.body.caption === undefined)).toBe(true)
     expect(fileCalls.every((c) => c.body.message_thread_id === undefined)).toBe(true)
     expect(fileCalls.every((c) => c.body.reply_parameters === undefined)).toBe(true)
+  })
+
+  it('sends only OGG/Opus as a voice note, and as a document where voice notes are refused', async () => {
+    const call = makeRpc(
+      telegramConversationExternalId({ telegramBotId: TG_BOT_ID, chatId: 50010, kind: 'dm' })
+    )
+    const files = {
+      'voice.ogg': oggBytes('OpusHead'),
+      'music.ogg': oggBytes('\x01vorbis'),
+      'song.mp3': Buffer.from('ID3 OpusHead')
+    }
+    const paths = Object.entries(files).map(([name, bytes]) => {
+      writeFileSync(join(dir, name), bytes)
+      return join(dir, name)
+    })
+    expect((await call({ files: paths })).ok).toBe(true)
+    expect(server.recordedCalls.map((c) => [c.method, c.body._filename])).toEqual([
+      ['sendVoice', 'voice.ogg'],
+      ['sendDocument', 'music.ogg'],
+      ['sendDocument', 'song.mp3']
+    ])
+
+    const before = server.recordedCalls.length
+    server.injectNextError(FAKE_TOKEN, 'sendVoice', {
+      status: 400,
+      errorCode: 400,
+      description: 'Bad Request: VOICE_MESSAGES_FORBIDDEN'
+    })
+    expect((await call({ files: [paths[0]!] })).ok).toBe(true)
+    expect(server.recordedCalls.slice(before).map((c) => c.method)).toEqual([
+      'sendVoice',
+      'sendDocument'
+    ])
   })
 
   it('retries a refused photo once as a document and widens file-refused detection to photos', async () => {
