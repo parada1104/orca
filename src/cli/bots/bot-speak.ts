@@ -1,8 +1,8 @@
 // `orca bot speak`: text to an OGG/Opus file in the bot's voice; the host synthesizes, so no key reaches this process.
-import { spawn } from 'node:child_process'
 import { mkdir, mkdtemp, writeFile } from 'node:fs/promises'
 import { tmpdir } from 'node:os'
 import { dirname, join } from 'node:path'
+import { runProcess } from '@orca/process-host'
 import { isOggOpus } from '../../shared/speech/ogg-opus'
 import { resolveCallerFilePath } from '../arguments/caller-file-path'
 import { getPresentStringFlag } from '../arguments/flags'
@@ -23,35 +23,26 @@ const FFMPEG_ARGS =
 
 const failed = (message: string) => new RuntimeClientError('audio_encode_failed', message)
 
-function encodeOggOpus(audio: Buffer): Promise<Buffer> {
-  return new Promise((resolve, reject) => {
-    const child = spawn('ffmpeg', FFMPEG_ARGS.split(' '), {
-      timeout: ENCODE_TIMEOUT_MS,
-      windowsHide: true
-    })
-    const encoded: Buffer[] = []
-    let errors = ''
-    child.stdout.on('data', (chunk: Buffer) => encoded.push(chunk))
-    child.stderr.on('data', (chunk: Buffer) => (errors += chunk.toString()))
-    // ffmpeg quitting early breaks the pipe; its exit says why.
-    child.stdin.on('error', () => undefined)
-    child.on('error', (error: NodeJS.ErrnoException) =>
-      reject(
-        failed(
-          error.code === 'ENOENT'
-            ? 'The voice came back in another format and ffmpeg, which converts it, is not installed or not on PATH.'
-            : `Could not run ffmpeg: ${error.message}`
-        )
-      )
+async function encodeOggOpus(audio: Buffer): Promise<Buffer> {
+  const encoded = await runProcess({
+    program: 'ffmpeg',
+    args: FFMPEG_ARGS.split(' '),
+    input: audio,
+    timeoutMs: ENCODE_TIMEOUT_MS,
+    captureStdoutAsBytes: true
+  }).catch((error: NodeJS.ErrnoException) => {
+    throw failed(
+      error.code === 'ENOENT'
+        ? 'The voice came back in another format and ffmpeg, which converts it, is not installed or not on PATH.'
+        : `Could not run ffmpeg: ${error.message}`
     )
-    child.on('close', (code) => {
-      const ogg = Buffer.concat(encoded)
-      return code === 0 && isOggOpus(ogg)
-        ? resolve(ogg)
-        : reject(failed(`ffmpeg could not convert the audio: ${errors.trim().slice(-300)}`))
-    })
-    child.stdin.end(audio)
   })
+  const ogg = encoded.stdoutBytes
+  if (encoded.code !== 0 || encoded.outputTruncated || !ogg || !isOggOpus(ogg)) {
+    const reason = encoded.timedOut ? 'it took too long' : encoded.stderr.trim().slice(-300)
+    throw failed(`ffmpeg could not convert the audio: ${reason}`)
+  }
+  return ogg
 }
 
 export const BOT_SPEAK_HANDLERS: Record<string, CommandHandler> = {
