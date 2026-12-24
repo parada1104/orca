@@ -37,5 +37,5 @@ Desde Telegram: envía a Irma una nota de voz («Irma, ¿me escuchas? Respóndem
 - **Voz baja:** `parakeet-ultra` confundió la frase «audio mío» dicha en voz baja. La skill pide confirmar lo dudoso; el modelo no se cambia sin decisión de Robert.
 - **Proveedor sin configurar:** si el bot pide un proveedor sin clave guardada, Orca habla con la voz global, igual que en la lectura en voz alta.
 - **Textos largos:** el proveedor tiene 30 segundos para responder. Cerca de los 4000 caracteres puede agotarse.
-- **Servidores remotos:** una respuesta admite 4 MB. Un audio largo sin comprimir puede superarlos y el comando lo dice.
+- **Windows:** los comandos de la skill son para shells POSIX; no están adaptados a PowerShell.
 - **Quien bloquea las notas de voz** en Telegram recibe el audio como documento.

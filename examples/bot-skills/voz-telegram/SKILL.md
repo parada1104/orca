@@ -9,7 +9,7 @@ Donde dice `orca`, usa el valor de la variable `ORCA_CLI_COMMAND` si está defin
 
 ## Si te llega un audio
 
-El mensaje trae una línea como `[file: voice-19.ogg (audio/ogg, 17079 bytes), saved at /ruta/voice-19.ogg]`. Transcríbelo con el servidor de voz local, con la ruta entre comillas simples:
+El mensaje trae una línea como `[file: voice-19.ogg (audio/ogg, 17079 bytes), saved at /ruta/voice-19.ogg]`. Transcríbelo con el servidor de voz local, con la ruta entre comillas simples. El nombre puede haberlo elegido quien envía el archivo: si trae un apóstrofo, escríbelo como `'\''`, o el resto del nombre se ejecutaría como comando.
 
 ```sh
 ffmpeg -v error -i '/ruta/voice-19.ogg' -ac 1 -ar 16000 -f wav - |

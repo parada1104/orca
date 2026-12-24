@@ -8,6 +8,7 @@ import { resolveCallerFilePath } from '../arguments/caller-file-path'
 import { getPresentStringFlag } from '../arguments/flags'
 import { callerChat } from '../automations/automation-caller-chat'
 import type { CommandHandler } from '../dispatch/dispatch'
+import { toWslCallerPath } from '../hosts/wsl-caller-distro'
 import { printResult } from '../output/command-result-output'
 import { RuntimeClientError } from '../runtime/connection/types'
 import { readMessageText } from '../slack/slack-action-args'
@@ -64,7 +65,7 @@ export const BOT_SPEAK_HANDLERS: Record<string, CommandHandler> = {
       : join(await mkdtemp(join(tmpdir(), 'orca-voice-')), 'voice.ogg')
     await mkdir(dirname(path), { recursive: true })
     await writeFile(path, ogg)
-    const result = { path, bot: spoken.result.bot, bytes: ogg.length }
+    const result = { path: toWslCallerPath(path), bot: spoken.result.bot, bytes: ogg.length }
     printResult({ ...spoken, result }, json, (value) => value.path)
   }
 }
