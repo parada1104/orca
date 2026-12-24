@@ -270,6 +270,9 @@ export class TelegramBotApiClient {
     return this.transport.callMultipart('sendPhoto', 'photo', params.photo, params)
   }
 
+  sendVoice = (p: TelegramMediaUploadCommon & { voice: Blob }): Promise<TelegramMessage> =>
+    this.transport.callMultipart('sendVoice', 'voice', p.voice, p)
+
   sendDocument(
     params: TelegramMediaUploadCommon & { document: Uint8Array | Blob }
   ): Promise<TelegramMessage> {

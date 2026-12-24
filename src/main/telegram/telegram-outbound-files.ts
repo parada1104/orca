@@ -1,5 +1,6 @@
-// Telegram outbound file delivery: drains queued words, streams via openAsBlob, and sends photos or documents.
+// Telegram outbound file delivery: drains queued words, streams via openAsBlob, and sends photos, voice notes or documents.
 import { openAsBlob } from 'node:fs'
+import { isOggOpus, OGG_OPUS_SIGNATURE_BYTES } from '../../shared/speech/ogg-opus'
 import type {
   OutboundFileItem,
   OutboundFileRefusalReason,
@@ -12,11 +13,24 @@ import { isTelegramFileRefusedError } from './telegram-bridge-delivery'
 import type { TelegramStateStore } from './telegram-state-store'
 
 const PHOTO_MIMES = new Set(['image/png', 'image/jpeg', 'image/webp'])
-const PHOTO_FALLBACK = new Set<OutboundFileRefusalReason>([
+// Someone can block photos or voice notes and still take the same bytes as a document.
+const DOCUMENT_FALLBACK = new Set<OutboundFileRefusalReason>([
   'rejected',
   'chat_blocks_files',
   'too_large'
 ])
+
+type SendKind = 'photo' | 'voice' | 'document'
+
+async function sendKindOf(file: OutboundFileItem): Promise<SendKind> {
+  if (file.isImage) {
+    return !file.imageMimeType || PHOTO_MIMES.has(file.imageMimeType) ? 'photo' : 'document'
+  }
+  const head = await openAsBlob(file.path)
+    .then((blob) => blob.slice(0, OGG_OPUS_SIGNATURE_BYTES).arrayBuffer())
+    .catch(() => null)
+  return head && isOggOpus(new Uint8Array(head)) ? 'voice' : 'document'
+}
 
 function classify(err: unknown): OutboundFileRefusalReason {
   if (isTelegramFileRefusedError(err)) {
@@ -61,9 +75,9 @@ export async function sendTelegramFiles(
     if (deps.getClient(target.telegramBotId) !== client) {
       return { sent: index, failed: 'unreachable' }
     }
-    const asPhoto = file.isImage && (!file.imageMimeType || PHOTO_MIMES.has(file.imageMimeType))
-    const sendAs = async (photo: boolean): Promise<OutboundFileRefusalReason | null> => {
-      const mime = photo ? file.imageMimeType : undefined
+    const kind = await sendKindOf(file)
+    const sendAs = async (as: SendKind): Promise<OutboundFileRefusalReason | null> => {
+      const mime = { photo: file.imageMimeType, voice: 'audio/ogg', document: undefined }[as]
       const blob = await openAsBlob(file.path, mime ? { type: mime } : undefined).catch(() => null)
       if (!blob) {
         return 'rejected'
@@ -76,8 +90,11 @@ export async function sendTelegramFiles(
           replyToMessageId: reply,
           timeoutMs: TELEGRAM_UPLOAD_TIMEOUT_MS
         }
-        return photo
-          ? client.sendPhoto({ ...opts, photo: data })
+        if (as === 'photo') {
+          return client.sendPhoto({ ...opts, photo: data })
+        }
+        return as === 'voice'
+          ? client.sendVoice({ ...opts, voice: data })
           : client.sendDocument({ ...opts, document: data })
       }
       try {
@@ -98,9 +115,9 @@ export async function sendTelegramFiles(
         return classify(err)
       }
     }
-    let reason = await sendAs(asPhoto)
-    if (asPhoto && reason && PHOTO_FALLBACK.has(reason)) {
-      reason = await sendAs(false)
+    let reason = await sendAs(kind)
+    if (kind !== 'document' && reason && DOCUMENT_FALLBACK.has(reason)) {
+      reason = await sendAs('document')
     }
     if (reason) {
       return { sent: index, failed: reason }

@@ -10,8 +10,10 @@ import {
   SpeechModelDelete,
   SpeechSetupRead
 } from '../../../../../shared/rpc-contract/speech/speech-params'
+import { SPEECH_SYNTHESIZE_METHOD } from './speech-synthesize'
 
 export const SPEECH_METHODS = [
+  SPEECH_SYNTHESIZE_METHOD,
   defineMethod({
     name: 'speech.models.list',
     permission: 'workspace',

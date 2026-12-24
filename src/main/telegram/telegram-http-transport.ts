@@ -107,8 +107,8 @@ export class TelegramHttpTransport {
   }
 
   callMultipart<T>(
-    method: 'sendPhoto' | 'sendDocument',
-    fieldName: 'photo' | 'document',
+    method: 'sendPhoto' | 'sendVoice' | 'sendDocument',
+    fieldName: 'photo' | 'voice' | 'document',
     bytes: Uint8Array | Blob,
     params: {
       chatId: number | string

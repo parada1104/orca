@@ -1303,6 +1303,7 @@
     "speech.openAiKey.clear",
     "speech.openAiKey.set",
     "speech.openAiKey.status",
+    "speech.synthesize",
     "ssh.addTarget",
     "ssh.browseDir",
     "ssh.connect",
